@@ -897,7 +897,7 @@ static const style_t STYLE[ST_N] = {
 /* the source's level a programme (those without drums a little up, to sit near the others) */
 /* the record's air: a second lift above ~3.5 kHz (the hats, the breath: an old record's top, slowed) */
 static const float AIR[ST_N] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-static const float LVL[ST_N] = {.5f, .68f, .75f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f};
+static const float LVL[ST_N] = {.42f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f};
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
  * chance), how many bars (two choices), how often such a loop is cut off the beat; and of the fragments the tape
  * catches, how many are bursts (the window and its first half by turns), how many leave gaps, how many are stretched */
@@ -1787,10 +1787,10 @@ static void chunk(float *l, float *r, uint32_t n)
                 ev[i] = ev[--ev_n];
             else
                 i++;
-#if defined NC_DEBUG
-        fprintf(stderr, "record ends at %.1f s\n", (double)now / SR);
-#endif
         float u = frand();
+#if defined NC_DEBUG
+        fprintf(stderr, "record ends at %.1f s: %s\n", (double)now / SR, u < 0.25f ? "stop" : u < 0.55f ? "dissolve" : "fade");
+#endif
         if (u < 0.25f) {                         /* the tape stopped */
             ev_add(now + n, K_LINGER, 32, 0, (uint32_t)(1.3f * SR), 1, 1, (uint32_t)(0.4f * TAPE_SR));
             rec_next = now + (uint32_t)(4.5f * SR);
@@ -1829,8 +1829,8 @@ static void chunk(float *l, float *r, uint32_t n)
             ev_add(t1 + bar4, K_MUF, 0, 0, 0, 1, 1, 0);
         }
     }
-    if (wipe_n > 0) {                            /* the clearing, a little a chunk */
-        int k = wipe_n < 4096 ? wipe_n : 4096;
+    if (wipe_n > 0) {                            /* the clearing, a little a chunk (~45 ms in all) */
+        int k = wipe_n < 1024 ? wipe_n : 1024;
         wipe_n -= k;
         while (k--) {
             if (wipe_p >= TAPE_N)
