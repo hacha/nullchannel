@@ -543,6 +543,8 @@ int app_expect(const char *what, int *got)
         *got = nc_static;
     else if (!strcmp(what, "steals"))
         *got = (int)nc_steals;
+    else if (!strcmp(what, "loops"))
+        *got = nc_loops;
     else if (!strcmp(what, "lights"))
         *got = set.lights;
     else if (!strcmp(what, "autozap"))

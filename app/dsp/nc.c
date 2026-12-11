@@ -118,10 +118,12 @@ typedef struct {
 static voice_t vo[NC_NVOICE];
 volatile uint32_t nc_steals;
 
-static void voice_start(const patch_t *p, float midi, float vel, float r, uint32_t dur, int32_t wait, int bus)
+static void voice_start(const patch_t *p, float midi, float vel, float r, uint32_t dur, int32_t wait, int bus,
+                        uint32_t sd)
 {
     int i, best = 0;
     float lo = 1e9f;
+    uint32_t h = (sd + 1u) * 2654435761u;        /* its chance: the event's own (played again, the same) */
     voice_t *v;
     for (i = 0; i < NC_NVOICE; i++) {            /* a free voice, or the quietest (a released one first) */
         float e = vo[i].on ? vo[i].env + (vo[i].stage < 2 ? 1.0f : 0.0f) : -1.0f;
@@ -133,11 +135,11 @@ static void voice_start(const patch_t *p, float midi, float vel, float r, uint32
     v = &vo[best];
     if (v->on && v->stage < 2)
         nc_steals++;                             /* a note still held, cut for this one */
-    v->cinc = mtof(midi) * r * (1.0f / SR) * (1.0f + 0.001f * noise());
+    v->cinc = mtof(midi) * r * (1.0f / SR) * (1.0f + 0.001f * ((float)((h >> 8) & 0xFFFFu) * (2.0f / 65536.0f) - 1.0f));
     v->minc = v->cinc * p->ratio;
     v->m2inc = v->cinc * p->t2r;
     v->cph = 0.0f;
-    v->mph = 0.5f + 0.5f * noise();
+    v->mph = (float)(h >> 24) * (1.0f / 256.0f);
     v->m2ph = 0.0f;
     v->idx = p->i0 * (1.0f / FM_TWO_PI);
     v->idx_t = p->i1 * (1.0f / FM_TWO_PI);
@@ -255,12 +257,12 @@ static struct {                                  /* the snare's tone (its noise 
 static struct {
     svf_t f;
     float amp, floor_, k1, k2;
-    uint32_t hold;
+    uint32_t hold, nz;                           /* nz: its own noise (seeded by the event: a replay, the same) */
     int32_t wait;
     uint8_t hp, on;
 } hit[NHIT];
 enum { H_HAT, H_SNARE, H_BRUSH, H_CLAP, H_CLAP2, H_SHAKER };
-static void hit_start(int kind, float r, float g, int32_t wait)
+static void hit_start(int kind, float r, float g, int32_t wait, uint32_t sd)
 {
     /* the type, the tuning (unslowed), Q, the level, the fall (s), the gate (s, 0 none) */
     static const struct {
@@ -286,6 +288,7 @@ static void hit_start(int kind, float r, float g, int32_t wait)
     hit[best].k2 = 1.0f - tc(H[kind].gate > 0.0f ? 0.006f : H[kind].dec / r);
     hit[best].hold = (uint32_t)((H[kind].gate > 0.0f ? H[kind].gate : H[kind].dec) / r * SR);
     hit[best].wait = wait;
+    hit[best].nz = (sd + 7u) * 747796405u + 2891336453u;
     hit[best].on = 1;
 }
 
@@ -299,9 +302,10 @@ static void kick_start(float r, float g, int32_t wait)
     kick.ak = 1.0f - tc(0.09f / r);
     kick.wait = wait;
 }
-static void snare_start(float r, int32_t wait)   /* a gated snare: a band of noise held, then cut, and a tone */
+static void snare_start(float r, int32_t wait, uint32_t sd)   /* a gated snare: a band of noise held, then cut, and
+                                                  * a tone */
 {
-    hit_start(H_SNARE, r, 1.0f, wait);
+    hit_start(H_SNARE, r, 1.0f, wait, sd);
     snare.tri = 0.0f;
     snare.tinc = 185.0f * r / SR;
     snare.tamp = 0.3f;
@@ -350,7 +354,10 @@ static void drums_render(float *src, uint32_t n)
             hit[i].wait = 0;
         }
         for (j = j0; j < n; j++) {
-            src[j] += svf_run(&hit[i].f, noise(), hit[i].hp) * hit[i].amp;
+            float nzv;
+            hit[i].nz = hit[i].nz * 1664525u + 1013904223u;
+            nzv = (float)(int32_t)hit[i].nz * (1.0f / 2147483648.0f);
+            src[j] += svf_run(&hit[i].f, nzv, hit[i].hp) * hit[i].amp;
             if (hit[i].hold) {
                 hit[i].hold--;
                 hit[i].amp += (hit[i].floor_ - hit[i].amp) * hit[i].k1;
@@ -378,6 +385,85 @@ static const float HZ_K[2] = {0.021f, 0.037f};   /* the slide, tape samples a ta
 #define HZ_LO 3000.0f
 #define HZ_HI 58000.0f
 static float g_haze;                             /* the haze's share (the channel's) */
+/* a fragment caught: the tape is no longer written; its last L samples (the window) are read whole, again and again,
+ * the same each time, with a 3-ms seam. A burst switches between the window and its first half by a pattern; a gap
+ * leaves every other pass half silent; stretched, two grains (Hann, half a grain apart) read it at its own speed
+ * while their starting point creeps along it (the same pitch, the time drawn out: a smear) */
+static int frz, frz_s0, frz_len[2], frz_cur, frz_pass, frz_gap;
+static uint8_t frz_pat;
+static float frz_pos, frz_q, frz_rate = 1.0f, gr_s[2], gr_a[2], gr_len;
+static void frz_begin(int L, int flags, int pat)
+{
+    if (L > TAPE_N - 8)
+        L = TAPE_N - 8;
+    if (L < 64)
+        L = 64;
+    frz = 1;
+    frz_len[1] = L;
+    frz_len[0] = flags & 1 ? L / 2 : L;
+    frz_s0 = tape_w - L + 1;
+    if (frz_s0 < 0)
+        frz_s0 += TAPE_N;
+    frz_pos = 0.0f;
+    frz_pass = 0;
+    frz_pat = (uint8_t)(flags & 1 ? pat : 0xFF);
+    frz_cur = frz_pat & 1;
+    frz_gap = (flags & 2) != 0;
+    frz_rate = flags & 4 ? 0.22f + 0.003f * (float)(pat & 63) : 1.0f;
+    gr_len = 1100.0f + 8.0f * (float)(pat & 127);
+    if (gr_len > 0.45f * (float)L)
+        gr_len = 0.45f * (float)L;
+    gr_a[0] = 0.0f;
+    gr_a[1] = 0.5f * gr_len;
+    gr_s[0] = gr_s[1] = frz_q = 0.0f;
+}
+static inline float frz_tap(int i)
+{
+    i += frz_s0;
+    if (i >= TAPE_N)
+        i -= TAPE_N;
+    return (float)tape[i];
+}
+static float frz_read(void)                      /* one tape sample of the frozen window */
+{
+    float y = 0.0f;
+    if (frz_rate < 1.0f) {                       /* stretched */
+        int k, L = frz_len[1];
+        for (k = 0; k < 2; k++) {
+            float u = gr_a[k] / gr_len, w = 0.5f - 0.5f * sine(u + 0.25f);
+            int i = (int)(gr_s[k] + gr_a[k]);
+            while (i >= L)
+                i -= L;
+            y += frz_tap(i) * w;
+            gr_a[k] += 1.0f;
+            if (gr_a[k] >= gr_len) {
+                gr_a[k] = 0.0f;
+                gr_s[k] = frz_q;
+            }
+        }
+        frz_q += frz_rate;
+        if (frz_q >= (float)L)
+            frz_q -= (float)L;
+        return y * (1.0f / 12000.0f);
+    }
+    {
+        float L = (float)frz_len[frz_cur], La = frz_gap && (frz_pass & 1) ? 0.5f * L : L, g = 1.0f, fd = 33.0f;
+        if (frz_pos >= La)
+            g = 0.0f;
+        else if (frz_pos < fd)
+            g = frz_pos / fd;
+        else if (La - frz_pos < fd)
+            g = (La - frz_pos) / fd;
+        y = frz_tap((int)frz_pos) * g * (1.0f / 12000.0f);
+        frz_pos += 1.0f;
+        if (frz_pos >= L) {
+            frz_pos = 0.0f;
+            frz_pass++;
+            frz_cur = (frz_pat >> (frz_pass & 7)) & 1;
+        }
+    }
+    return y;
+}
 static float g_wr = 1.0f, g_fb = 0.28f, g_dry = 1.0f, g_rd = 0.2f;   /* now (they glide to the targets) */
 static float t_wr = 1.0f, t_fb = 0.28f, t_dry = 1.0f, t_rd = 0.2f;
 static inline float tape_read(float d)
@@ -400,14 +486,18 @@ static inline float tape_tick(float in)          /* one sample at 44.1 kHz: the 
         float d, h, w;
         tape_ph = 0;
         tape_len += (tape_len_t - tape_len) * 0.002f;
-        d = fm_clampf(tape_len, 4.0f, (float)(TAPE_N - 4));
-        h = tape_read(d);
-        tape_lp += 0.8f * (h - tape_lp);         /* each time round, a little darker */
-        w = tape_acc * 0.25f * g_wr + g_fb * tape_lp;
-        if (++tape_w >= TAPE_N)
-            tape_w = 0;
-        w *= 12000.0f;
-        tape[tape_w] = (int16_t)(w > 32767.0f ? 32767.0f : w < -32767.0f ? -32767.0f : w);
+        if (frz)
+            h = frz_read();                      /* frozen: the window, not written */
+        else {
+            d = fm_clampf(tape_len, 4.0f, (float)(TAPE_N - 4));
+            h = tape_read(d);
+            tape_lp += 0.8f * (h - tape_lp);     /* the echo: each time round, a little darker */
+            w = tape_acc * 0.25f * g_wr + g_fb * tape_lp;
+            if (++tape_w >= TAPE_N)
+                tape_w = 0;
+            w *= 12000.0f;
+            tape[tape_w] = (int16_t)(w > 32767.0f ? 32767.0f : w < -32767.0f ? -32767.0f : w);
+        }
         tape_acc = 0.0f;
         tape_c0 = tape_c1;
         tape_c1 = h;
@@ -439,23 +529,52 @@ static float tape_wow;                           /* its swing now, seconds (set 
 static float wowb[WOW_N];                        /* (not the pool: .bss has room) */
 static int wow_w;
 static float wow_ph, flut_ph;
+/* the source's own clock: the wow's swing is read from it, and a loop's pass sets it back to the loop's start, so
+ * the wow is part of what is kept (each pass wavers the same way) */
+static uint32_t src_clk, pr_clk0;
 
 /* ----------------------------------------------------------- the songs --- */
-enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_LINGER, K_DROP, K_JINGLE };
+enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM };
 typedef struct {
     uint32_t t, dur, aux;
     float r, vel;
     uint8_t kind, p, note;                       /* p: the patch (K_NOTE) or the hit (K_HIT) */
+    uint16_t sd;                                 /* its chance (a voice's detune, a hit's noise) */
 } ev_t;
 #define EVN 256
 static ev_t ev[EVN];
 static int ev_n;
+static uint32_t ev_sd = 1u;
+static void ev_push(const ev_t *e)
+{
+    if (ev_n < EVN)
+        ev[ev_n++] = *e;                         /* full: dropped */
+}
+
+/* the sampled loop: the bars just played are kept (as their events, at their offsets from the loop's start) and
+ * played again whole, the same each time, cut hard where the loop ends. Up to LOGB bars, LOGN events */
+#define LOGN 640
+#define LOGB 16
+static ev_t lg[LOGN];
+static int lg_n, lg_nb;
+static uint16_t lg_bar[LOGB + 1];                /* where each kept bar starts in lg */
+static uint32_t lg_bt[LOGB + 1];                 /* and in time, from the loop's start */
+enum { PR_PLAY, PR_REC, PR_LOOP };
+static int pr_mode, pr_bars, pr_passes, pr_pass, pr_qbar;
+static uint32_t pr_t0, pr_len, gen_limit;        /* the loop's first pass, its length; nothing made from the cut on */
+volatile uint32_t nc_loops;
+static int musical(int kind) { return kind <= K_VOX; }
+
 static void ev_add(uint32_t t, int kind, int p, int note, uint32_t dur, float vel, float r, uint32_t aux)
 {
     ev_t *e;
+    if (musical(kind) && gen_limit && (int32_t)(t - gen_limit) >= 0)
+        return;                                  /* past where the loop is cut: never heard */
     if (ev_n >= EVN)
         return;                                   /* full: dropped */
+    ev_sd = ev_sd * 1103515245u + 12345u;
     e = &ev[ev_n++];
+    e->sd = (uint16_t)(ev_sd >> 16);
     e->t = t;
     e->kind = (uint8_t)kind;
     e->p = (uint8_t)p;
@@ -464,6 +583,10 @@ static void ev_add(uint32_t t, int kind, int p, int note, uint32_t dur, float ve
     e->vel = vel;
     e->r = r;
     e->aux = aux;
+    if (pr_mode == PR_REC && musical(kind) && lg_n < LOGN) {
+        lg[lg_n] = *e;
+        lg[lg_n++].t = t - pr_t0;
+    }
 }
 
 /* the programmes' ways (three kinds a channel): the tempo (as written, before the slowing), the progressions (scale
@@ -509,11 +632,26 @@ static const style_t STYLE[ST_N] = {
 };
 /* the source's level a programme (those without drums a little up, to sit near the others) */
 static const float LVL[ST_N] = {1, 1, 1, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f};
+/* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
+ * chance), how many bars (two choices), how often such a loop is cut off the beat; and of the fragments the tape
+ * catches, how many are bursts (the window and its first half by turns), how many leave gaps, how many are stretched */
+typedef struct {
+    float loop;
+    uint8_t bars[2];
+    float odd, chop, gap, stretch;
+} prod_t;
+static const prod_t PROD[ST_N] = {
+    {.07f, {4, 8}, .2f, .5f, .15f, .15f}, {.06f, {4, 8}, .1f, .3f, .1f, .45f}, {.08f, {2, 4}, .3f, .8f, .45f, .1f},
+    {.04f, {4, 8}, .1f, .2f, .05f, .5f},  {.05f, {2, 4}, .1f, .3f, .1f, .2f},   {.04f, {4, 8}, 0, .2f, 0, .5f},
+    {.05f, {4, 8}, .1f, .3f, .05f, .25f}, {.05f, {4, 8}, .1f, .3f, .05f, .2f},  {.04f, {4, 8}, 0, .2f, 0, .3f},
+    {.06f, {2, 4}, .2f, .6f, .2f, .1f},   {.05f, {2, 4}, .1f, .4f, .1f, .1f},   {.05f, {4, 8}, .1f, .3f, .1f, .3f},
+};
 static float g_lvl = 1.0f;
 static const style_t *st_cur = &STYLE[0];
 static int st_kind;
 
 typedef struct {
+    float r;                                     /* how slow it is played: its own, kept (a record is not retuned) */
     int key, tempo, nprog;
     int8_t prog[8];
     int8_t motif[16];                            /* pentatonic degrees, -1 rests */
@@ -529,6 +667,7 @@ static void song_make(uint32_t seed, const style_t *st)
         rnd();
     song.key = 48 + irand(6);
     song.tempo = st->t0 + irand(st->t1 - st->t0);
+    song.r = st->r0 + frand() * (st->r1 - st->r0);
     p = irand(st->nprog);
     song.nprog = st->progn[p];
     for (i = 0; i < 8; i++)
@@ -820,13 +959,70 @@ static void arr_slide(void)                      /* a slide with nothing on it: 
     drum(2, K_KICK, 0, 0.35f, 0);
 }
 
+static void loop_begin(uint32_t t0)              /* keep the bars from here: a loop of 11-28 s or so, as played */
+{
+    const prod_t *pd = &PROD[st_kind];
+    float bar_s = 4.0f * c.beat / SR;
+    int w = pd->bars[irand(2)];
+    while (w > 1 && (float)w * bar_s > 28.0f)
+        w /= 2;
+    while (w < 8 && (float)w * bar_s < 6.0f)
+        w *= 2;
+    pr_bars = w;
+    pr_len = (uint32_t)((float)w * 4.0f * c.beat);
+    if (frand() < pd->odd)                       /* cut off the beat: the meter limps where it starts again */
+        pr_len -= (uint32_t)((0.5f + 0.5f * (float)irand(3)) * c.beat);
+    pr_passes = 2 + irand(3) + (S[1] > 0.6f ? 1 : 0);
+    pr_t0 = t0;
+    gen_limit = t0 + pr_len;
+    lg_n = lg_nb = 0;
+    pr_mode = PR_REC;
+    nc_loops++;
+}
+
+static void seam_at(uint32_t t, uint32_t clk)     /* clk 1: the loop's start (its clock noted), 2: a pass (the clock
+                                                  * set back) */
+{
+    ev_t e;
+    e.t = t;
+    e.dur = 0;
+    e.aux = clk;
+    e.r = e.vel = 0.0f;
+    e.kind = K_SEAM;
+    e.p = e.note = 0;
+    e.sd = 0;
+    ev_push(&e);
+}
+static uint32_t loop_queue(void)                 /* the next kept bar, played again; returns when the next is due */
+{
+    uint32_t base = pr_t0 + (uint32_t)pr_pass * pr_len;
+    int i;
+    if (pr_qbar == 0)
+        seam_at(base, 2);                        /* the loop starts again: what rang is cut */
+    for (i = lg_bar[pr_qbar]; i < lg_bar[pr_qbar + 1]; i++) {
+        ev_t e = lg[i];
+        e.t += base;
+        ev_push(&e);
+    }
+    if (++pr_qbar < lg_nb)
+        return base + lg_bt[pr_qbar];
+    pr_qbar = 0;
+    if (++pr_pass >= pr_passes) {                /* the last time round: the song goes on after it */
+        seam_at(base + pr_len, 0);
+        pr_mode = PR_PLAY;
+        gen_limit = 0;
+    }
+    return base + pr_len;
+}
+
 /* one bar of the channel's song; returns its length in samples */
 static uint32_t bar_next(uint32_t t0)
 {
     const style_t *st = st_cur;
+    uint32_t len;
     int b;
     c.t0 = t0;
-    c.r = st->r1 - S[0] * (st->r1 - st->r0);
+    c.r = fm_clampf(song.r * (1.0f + (0.4f - S[0]) * 0.25f), 0.45f, 0.97f);
     c.beat = 60.0f / (float)song.tempo / c.r * SR;
     c.deg = song.prog[bar % song.nprog];
     c.key = song.key;
@@ -838,6 +1034,25 @@ static uint32_t bar_next(uint32_t t0)
     echo_t = fm_minf(5.5f, c.beat * 1.5f / SR);
     if (!lingering)
         tape_len_t = echo_t * TAPE_SR;
+    if (pr_mode == PR_PLAY && bar > 1 && !lingering && (int32_t)(t0 - linger_plan) > 0 &&
+        frand() < PROD[st_kind].loop * (0.6f + S[1])) {
+        loop_begin(t0);
+        seam_at(t0, 1);                          /* the loop's start: a cut, the clock noted */
+    }
+    if (pr_mode == PR_REC) {
+        if (lg_n + 64 > LOGN || lg_nb >= LOGB) { /* no more room: the loop ends here, at a bar */
+            pr_len = t0 - pr_t0;
+            gen_limit = t0;
+            lg_bar[lg_nb] = (uint16_t)lg_n;
+            pr_mode = PR_LOOP;
+            pr_pass = 1;
+            pr_qbar = 0;
+            return 0;
+        }
+        lg_bar[lg_nb] = (uint16_t)lg_n;
+        lg_bt[lg_nb] = t0 - pr_t0;
+        lg_nb++;
+    }
     switch (st_kind) {
     case ST_SONG: arr_song(); break;
     case ST_WATER: arr_water(); break;
@@ -852,7 +1067,8 @@ static uint32_t bar_next(uint32_t t0)
     case ST_CHART: arr_chart(); break;
     default: arr_slide(); break;
     }
-    {   /* a fragment may catch: on a beat, a whole number of beats long, as long as the tape */
+    if (pr_mode == PR_PLAY) {   /* a fragment may catch: on a beat, a whole number of beats long, as long as the
+                                 * tape */
         float p = (0.008f + S[1] * 0.05f) * st->lp;
         for (b = 0; b < 4; b++) {
             uint32_t ts = at((float)b);
@@ -872,7 +1088,11 @@ static uint32_t bar_next(uint32_t t0)
                 L = 5.5f * SR;
             loops = 3 + (int)(frand() * (4.0f + S[1] * 10.0f));
             D = fm_minf(L * (float)loops, fm_maxf(3.0f * L, (8.0f + S[1] * 16.0f) * st->hold * SR));
-            ev_add(ts, K_LINGER, 0, 0, (uint32_t)D, 1, c.r, (uint32_t)(L / SR * TAPE_SR));
+            {
+                const prod_t *pd = &PROD[st_kind];
+                int fl = (frand() < pd->chop ? 1 : 0) | (frand() < pd->gap ? 2 : 0) | (frand() < pd->stretch ? 4 : 0);
+                ev_add(ts, K_LINGER, fl, irand(256), (uint32_t)D, 1, c.r, (uint32_t)(L / SR * TAPE_SR));
+            }
             linger_plan = ts + (uint32_t)D;
             key_req = 0;
             break;
@@ -881,7 +1101,16 @@ static uint32_t bar_next(uint32_t t0)
     if (frand() < S[3] * 0.4f)                   /* the wear: now and then the sound drops out */
         ev_add(at((float)irand(4)), K_DROP, 0, 0, (uint32_t)((0.06f + 0.15f * frand()) * SR), 1, c.r, 0);
     bar++;
-    return (uint32_t)(4.0f * c.beat);
+    len = (uint32_t)(4.0f * c.beat);
+    if (pr_mode == PR_REC && (int32_t)(t0 + len - gen_limit) >= 0) {   /* the last kept bar: from the loop's end, it
+                                                  * plays again */
+        lg_bar[lg_nb] = (uint16_t)lg_n;
+        pr_mode = PR_LOOP;
+        pr_pass = 1;
+        pr_qbar = 0;
+        return gen_limit - t0;
+    }
+    return len;
 }
 
 /* --------------------------------------------------------- the channels --- */
@@ -906,6 +1135,7 @@ static int playable(int ch, int prog) { (void)ch; (void)prog; return 1; }
 static void linger_stop(void)
 {
     lingering = 0;
+    frz = 0;
     t_wr = 1.0f;
     t_fb = 0.28f;
     t_dry = 1.0f;
@@ -919,6 +1149,9 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     ev_n = 0;
     if (lingering)
         linger_stop();
+    pr_mode = PR_PLAY;
+    gen_limit = 0;
+    lg_n = lg_nb = 0;
     linger_plan = when;
     key_req = 0;
     st_kind = (ch & 3) * 3 + prog % 3;
@@ -946,17 +1179,35 @@ static void zap(int ch, int prog)                /* the static, a jingle's fragm
                0);
 }
 
+static void seam(void)                           /* a loop's seam: everything still sounding stops (3 ms) */
+{
+    int i;
+    float k = 1.0f - tc(0.003f);
+    for (i = 0; i < NC_NVOICE; i++)
+        if (vo[i].on && !vo[i].bus) {
+            vo[i].stage = 2;
+            vo[i].r_k = tc(0.003f);
+        }
+    for (i = 0; i < NHIT; i++) {
+        hit[i].hold = 0;
+        hit[i].k2 = k;
+    }
+    kick.ak = k;
+    snare.tk = k;
+}
+
 static void fire(const ev_t *e, int32_t wait)
 {
     switch (e->kind) {
     case K_NOTE:
-        voice_start(PATCH[e->p], e->note, e->vel, e->r, e->dur, wait, 0);
+        voice_start(PATCH[e->p], e->note, e->vel, e->r, e->dur, wait, 0, e->sd);
         nc_notes++;
         break;
-    case K_JINGLE: voice_start(&BELL, e->note, e->vel, 1, e->dur, wait, 1); break;
+    case K_JINGLE: voice_start(&BELL, e->note, e->vel, 1, e->dur, wait, 1, 0); break;
     case K_KICK: kick_start(e->r, e->vel, wait); break;
-    case K_SNARE: snare_start(e->r, wait); break;
-    case K_HIT: hit_start(e->p, e->r, e->vel, wait); break;
+    case K_SNARE: snare_start(e->r, wait, e->sd); break;
+    case K_HIT: hit_start(e->p, e->r, e->vel, wait, e->sd); break;
+    case K_SEAM: seam(); break;
     case K_DROP:
         t_drop = 0.2f;
         drop_end = e->t + e->dur;
@@ -965,9 +1216,7 @@ static void fire(const ev_t *e, int32_t wait)
         if (!lingering && playing_ok) {
             lingering = 1;
             linger_end = e->t + e->dur;
-            tape_len = tape_len_t = (float)e->aux;   /* the loop's length jumps: a cut */
-            t_wr = 0.0f;
-            t_fb = 0.995f;
+            frz_begin((int)e->aux, e->p, e->note);   /* the tape stops: its last stretch, again and again */
             t_dry = 0.0f;
             t_rd = 1.0f;
             nc_stuck = 1;
@@ -1063,9 +1312,23 @@ static void chunk(float *l, float *r, uint32_t n)
     nc_static = static_end && (int32_t)(static_end - now) > 0;
     if (playing_ok)
         while ((int32_t)(next_bar - now) < (int32_t)(0.25f * SR))
-            next_bar += bar_next(next_bar);
+            next_bar = pr_mode == PR_LOOP ? loop_queue() : next_bar + bar_next(next_bar);
     else
         next_bar = now + n;
+    for (i = 0; i < ev_n;) {                     /* a seam due in this chunk first (before what starts with it) */
+        if (ev[i].kind == K_SEAM && (int32_t)(ev[i].t - now) < (int32_t)n) {
+            int32_t d = (int32_t)(ev[i].t - now);
+            if (d < 0)
+                d = 0;
+            seam();
+            if (ev[i].aux == 1)
+                pr_clk0 = src_clk + (uint32_t)d;
+            else if (ev[i].aux == 2)
+                src_clk = pr_clk0 - (uint32_t)d;
+            ev[i] = ev[--ev_n];
+        } else
+            i++;
+    }
     for (i = 0; i < ev_n;) {                     /* the events due in this chunk */
         int32_t d = (int32_t)(ev[i].t - now);
         if (d < (int32_t)n) {
@@ -1085,13 +1348,16 @@ static void chunk(float *l, float *r, uint32_t n)
     voices_render(src, jb, n);
     drums_render(src, n);
     plate_tick(0.82f);
-    wow_ph += 0.5f * (float)n / SR;
-    if (wow_ph >= 1.0f)
-        wow_ph -= 1.0f;
-    flut_ph += 6.1f * (float)n / SR;
-    if (flut_ph >= 1.0f)
-        flut_ph -= 1.0f;
+    wow_ph = (float)(src_clk % 88200u) * (1.0f / 88200.0f);   /* 0.5 Hz */
+    flut_ph = (float)(src_clk % 7230u) * (1.0f / 7230.0f);    /* 6.1 Hz */
+    src_clk += n;
     tape_wow = wowd * 0.5f * sine(wow_ph) + 0.00006f * sine(flut_ph);
+#if defined NC_DRYTEST
+    tape_wow = 0.0f;                             /* (a test: the loops' exactness without the wow) */
+    wet = 0.0f;
+    t_rd = 0.0f;
+    hiss = crackle = 0.0f;
+#endif
     mur_ph += 0.13f * (float)n / SR;             /* the murmur's swell */
     if (mur_ph >= 1.0f)
         mur_ph -= 1.0f;

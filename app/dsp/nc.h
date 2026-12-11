@@ -22,6 +22,7 @@ void nc_snow(int on);                    /* only the snow while on (the set warm
 extern volatile uint8_t nc_stuck;        /* a fragment is looping */
 extern volatile uint8_t nc_static;       /* the static between channels is on */
 extern volatile uint32_t nc_lingers;     /* fragments caught since boot */
+extern volatile uint32_t nc_loops;       /* bars kept and played again, since boot */
 extern volatile uint32_t nc_notes;       /* notes started since boot */
 extern volatile uint32_t nc_steals;      /* notes cut while still held, for a new one (8 voices) */
 extern volatile float nc_level;          /* the output's level lately, for the lights */
