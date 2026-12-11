@@ -20,7 +20,6 @@ tap GLO
 state 40 100 40 40
 mark
 wait 180000
-expect caught_new >1
 expect loops_new >0
 expect nonfinite 0
 expect peak_pm <990

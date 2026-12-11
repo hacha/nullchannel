@@ -720,7 +720,7 @@ static float wow_ph, flut_ph;
 static uint32_t src_clk, pr_clk0;
 
 /* ----------------------------------------------------------- the songs --- */
-enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM };
+enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM, K_MUF };
 typedef struct {
     uint32_t t, dur, aux;
     float r, vel;
@@ -749,6 +749,7 @@ enum { PR_PLAY, PR_REC, PR_LOOP };
 static int pr_mode, pr_bars, pr_passes, pr_pass, pr_qbar;
 static uint32_t pr_t0, pr_len, gen_limit;        /* the loop's first pass, its length; nothing made from the cut on */
 volatile uint32_t nc_loops;
+static float muf_t;                              /* the muffle's cutoff wanted (Hz; 0: open) */
 static int musical(int kind) { return kind <= K_VOX; }
 
 static void ev_add(uint32_t t, int kind, int p, int note, uint32_t dur, float vel, float r, uint32_t aux)
@@ -824,13 +825,16 @@ static const float LVL[ST_N] = {.5f, .68f, .75f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f,
 typedef struct {
     float loop;
     uint8_t bars[2];
-    float odd, chop, gap, stretch;
+    float odd, chop, gap, stretch, muf;          /* muf: how often a loop starts muffled (as if through a wall),
+                                                  * opening later */
 } prod_t;
 static const prod_t PROD[ST_N] = {
-    {.07f, {4, 8}, .2f, .5f, .15f, .15f}, {.06f, {4, 8}, .1f, .3f, .1f, .45f}, {.08f, {2, 4}, .3f, .8f, .45f, .1f},
-    {.04f, {4, 8}, .1f, .2f, .05f, .5f},  {.05f, {2, 4}, .1f, .3f, .1f, .2f},   {.04f, {4, 8}, 0, .2f, 0, .5f},
-    {.05f, {4, 8}, .1f, .3f, .05f, .25f}, {.05f, {4, 8}, .1f, .3f, .05f, .2f},  {.04f, {4, 8}, 0, .2f, 0, .3f},
-    {.06f, {2, 4}, .2f, .6f, .2f, .1f},   {.05f, {2, 4}, .1f, .4f, .1f, .1f},   {.05f, {4, 8}, .1f, .3f, .1f, .3f},
+    {.07f, {4, 8}, .2f, .5f, .15f, .15f, .3f}, {.06f, {4, 8}, .1f, .3f, .1f, .45f, .35f},
+    {.08f, {2, 4}, .3f, .8f, .45f, .1f, .2f},  {.04f, {4, 8}, .1f, .2f, .05f, .5f, .3f},
+    {.05f, {2, 4}, .1f, .3f, .1f, .2f, .2f},   {.04f, {4, 8}, 0, .2f, 0, .5f, .2f},
+    {.05f, {4, 8}, .1f, .3f, .05f, .25f, .35f}, {.05f, {4, 8}, .1f, .3f, .05f, .2f, .3f},
+    {.04f, {4, 8}, 0, .2f, 0, .3f, .2f},       {.06f, {2, 4}, .2f, .6f, .2f, .1f, .2f},
+    {.05f, {2, 4}, .1f, .4f, .1f, .1f, .15f},  {.05f, {4, 8}, .1f, .3f, .1f, .3f, .25f},
 };
 static float g_lvl = 1.0f;
 static const style_t *st_cur = &STYLE[0];
@@ -1235,6 +1239,11 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
     lg_n = lg_nb = 0;
     pr_mode = PR_REC;
     nc_loops++;
+    if (frand() < pd->muf) {                     /* muffled from here, opening at a later pass's start */
+        int k = 1 + irand(pr_passes - 1);
+        ev_add(t0, K_MUF, 0, 0, 0, 1, 1, (uint32_t)(450 + irand(500)));
+        ev_add(t0 + (uint32_t)k * pr_len, K_MUF, 0, 0, 0, 1, 1, 0);
+    }
 #if defined NC_DEBUG
     fprintf(stderr, "loop at %.1f s: %d bars, len %.2f s, %d passes\n", t0 / SR, w, pr_len / SR, pr_passes);
 #endif
@@ -1428,6 +1437,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     gen_limit = 0;
     lg_n = lg_nb = 0;
     vx.on = 0;
+    muf_t = 0.0f;
     linger_plan = when;
     key_req = 0;
     st_kind = (ch & 3) * 3 + prog % 3;
@@ -1489,6 +1499,7 @@ static void fire(const ev_t *e, int32_t wait)
     case K_SNARE: snare_start(e->r, wait, e->sd); break;
     case K_HIT: hit_start(e->p, e->r, e->vel, wait, e->sd); break;
     case K_SEAM: seam(); break;
+    case K_MUF: muf_t = e->aux ? (float)e->aux : 0.0f; break;
     case K_VOX: vox_start(e->note, e->vel, e->r, e->dur, wait, (int)e->aux, e->sd); break;
     case K_DROP:
         t_drop = 0.2f;
@@ -1510,6 +1521,9 @@ static void fire(const ev_t *e, int32_t wait)
 
 /* ------------------------------------------------------------ the room --- */
 static float dist_l, dist_r, crk, crk_s, rum, hiss_lp, tilt_lp;
+/* the muffle: two more poles after the distance, at muf_hz (gliding; 0 open) */
+static float muf_hz = 20000.0f, mf_l[2], mf_r[2];
+static int mf_on;
 static float sat_norm;
 
 void nc_init(void)
@@ -1561,7 +1575,7 @@ static void chunk(float *l, float *r, uint32_t n)
     uint32_t j;
     int i;
     float s0 = S[0], s2 = S[2], s3 = S[3];
-    float wet = st_cur->wet + s2 * 0.4f, dk = 1.0f - fm_expf(-FM_TWO_PI * st_cur->dist * (1.0f - s2 * 0.6f) / SR);
+    float wet = st_cur->wet + s2 * 0.4f, dk = 1.0f - fm_expf(-FM_TWO_PI * st_cur->dist * (1.0f - s2 * 0.6f) / SR), mk;
     float mur;
     float wowd = 0.001f + s3 * 0.003f, hiss = 0.002f + s3 * 0.01f, crackle = 0.035f + s3 * 0.07f;
     (void)s0;
@@ -1657,8 +1671,19 @@ static void chunk(float *l, float *r, uint32_t n)
         mur_ph -= 1.0f;
     g_mur += (st_cur->murmur - g_mur) * 0.01f;
     mur = g_mur * (1.0f + 0.5f * sine(mur_ph));
+    {   /* the muffle closes fast, opens over a second or so */
+        float tg = muf_t > 0.0f ? muf_t : 20000.0f;
+        muf_hz += (tg - muf_hz) * (tg < muf_hz ? 0.08f : 0.0012f + 0.00004f * muf_hz * 0.05f);
+        mk = muf_hz < 14000.0f ? 1.0f - fm_expf(-FM_TWO_PI * muf_hz / SR) : 1.0f;
+        if (mk < 0.999f && !mf_on) {
+            mf_l[0] = mf_l[1] = dist_l;
+            mf_r[0] = mf_r[1] = dist_r;
+            mf_on = 1;
+        } else if (mk >= 0.999f)
+            mf_on = 0;
+    }
     for (j = 0; j < n; j++) {
-        float x, w, w2, d, y, y2, tp, pre, pre2, wl, wr, out_l, out_r;
+        float x, w, w2, d, y, y2, tp, pre, pre2, wl, wr, out_l, out_r, ol, or_;
         int k;
         g_src += (t_src - g_src) * 0.006f;
         g_wr += (t_wr - g_wr) * 0.006f;
@@ -1709,6 +1734,16 @@ static void chunk(float *l, float *r, uint32_t n)
         out_r = pre2 + wet * 1.4f * wr;
         dist_l += dk * (out_l - dist_l);         /* the distance */
         dist_r += dk * (out_r - dist_r);
+        ol = dist_l;
+        or_ = dist_r;
+        if (mf_on) {                             /* the muffle */
+            mf_l[0] += mk * (dist_l - mf_l[0]);
+            mf_l[1] += mk * (mf_l[0] - mf_l[1]);
+            mf_r[0] += mk * (dist_r - mf_r[0]);
+            mf_r[1] += mk * (mf_r[0] - mf_r[1]);
+            ol = mf_l[1] * 1.15f;
+            or_ = mf_r[1] * 1.15f;
+        }
         {   /* the record: a click now and then (a little ringing), a low rumble; the hiss */
             float nz = noise();
             if (nz > 0.99993f) {
@@ -1728,8 +1763,8 @@ static void chunk(float *l, float *r, uint32_t n)
             st += svf_bp(&jb_bp, jb[j]) * 0.9f;
             x += st;
         }
-        out_l = (dist_l * g_drop + x) * g_out * 0.7f;
-        out_r = (dist_r * g_drop + x) * g_out * 0.7f;
+        out_l = (ol * g_drop + x) * g_out * 0.7f;
+        out_r = (or_ * g_drop + x) * g_out * 0.7f;
         l[j] = fm_tanhf(out_l * 1.5f) * 0.95f;   /* the soft limit */
         r[j] = fm_tanhf(out_r * 1.5f) * 0.95f;
     }

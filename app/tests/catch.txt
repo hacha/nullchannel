@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# CH 03's third programme (a record that skips), the set's own changing off, the second knob's state up: the tape
+# catches fragments (bursts, gaps, backwards, stretched) between the loops, and nothing goes wrong meanwhile
+wait 500
+tap GLO
+turn K1 -3
+tap GLO
+turn PRESET 2
+wait 1500
+state 40 100 70 70
+mark
+wait 300000
+expect lingers_new >2
+expect loops_new >0
+expect nonfinite 0
+expect peak_pm <990
