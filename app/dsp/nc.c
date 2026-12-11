@@ -524,9 +524,10 @@ static float g_haze;                             /* the haze's share (the channe
  * the same each time, with a 3-ms seam. A burst switches between the window and its first half by a pattern; a gap
  * leaves every other pass half silent; stretched, two grains (Hann, half a grain apart) read it at its own speed
  * while their starting point creeps along it (the same pitch, the time drawn out: a smear) */
-static int frz, frz_s0, frz_len[2], frz_cur, frz_pass, frz_gap;
+static int frz, frz_s0, frz_len[2], frz_cur, frz_pass, frz_gap, frz_rev, frz_dec;   /* dec: slowing to a stop */
 static uint8_t frz_pat;
-static float frz_pos, frz_q, frz_rate = 1.0f, gr_s[2], gr_a[2], gr_len;
+static float frz_pos, frz_q, frz_rate = 1.0f, frz_vs = 1.0f, gr_s[2], gr_a[2], gr_len;   /* vs: read slower still (the
+                                                  * window drawn out and lower) */
 static void frz_begin(int L, int flags, int pat)
 {
     if (L > TAPE_N - 8)
@@ -544,6 +545,16 @@ static void frz_begin(int L, int flags, int pat)
     frz_pat = (uint8_t)(flags & 1 ? pat : 0xFF);
     frz_cur = frz_pat & 1;
     frz_gap = (flags & 2) != 0;
+    frz_rev = (flags & 8) != 0;                  /* backwards, every other pass */
+    frz_vs = flags & 16 ? 0.78f + 0.0015f * (float)(pat & 63) : 1.0f;
+    frz_dec = (flags & 32) != 0;
+    if (frz_dec) {                               /* a stop: the window once, slowing to nothing */
+        frz_vs = 1.0f;
+        frz_pat = 0xFF;
+        frz_len[0] = frz_len[1];
+        frz_gap = frz_rev = 0;
+        frz_rate = 1.0f;
+    }
     frz_rate = flags & 4 ? 0.22f + 0.003f * (float)(pat & 63) : 1.0f;
     gr_len = 1100.0f + 8.0f * (float)(pat & 127);
     if (gr_len > 0.45f * (float)L)
@@ -589,8 +600,27 @@ static float frz_read(void)                      /* one tape sample of the froze
             g = frz_pos / fd;
         else if (La - frz_pos < fd)
             g = (La - frz_pos) / fd;
-        y = frz_tap((int)frz_pos) * g * (1.0f / 12000.0f);
-        frz_pos += 1.0f;
+        {
+            int i0 = (int)frz_pos, i1;
+            float f = frz_pos - (float)i0, a, b;
+            if (frz_rev && (frz_pass & 1)) {     /* backwards */
+                i0 = (int)L - 1 - i0;
+                i1 = i0 > 0 ? i0 - 1 : 0;
+            } else
+                i1 = i0 + 1 < (int)L ? i0 + 1 : i0;
+            a = frz_tap(i0);
+            b = frz_tap(i1);
+            y = (a + (b - a) * f) * g * (1.0f / 12000.0f);
+        }
+        frz_pos += frz_vs;
+        if (frz_dec) {
+            frz_vs *= 0.99975f;                  /* ~0.4 s to a fifth of the speed */
+            if (frz_vs < 0.04f || frz_pos >= L - 1.0f) {
+                frz_vs = 0.0f;
+                frz_pos = L - 1.0f;
+                return 0.0f;
+            }
+        }
         if (frz_pos >= L) {
             frz_pos = 0.0f;
             frz_pass++;
@@ -1233,6 +1263,9 @@ static uint32_t loop_queue(void)                 /* the next kept bar, played ag
     pr_qbar = 0;
     if (++pr_pass >= pr_passes) {                /* the last time round: the song goes on after it */
         seam_at(base + pr_len, 0);
+        if (frand() < 0.18f && !lingering)       /* sometimes the tape is stopped first (its last moment, slowing) */
+            ev_add(base + pr_len - (uint32_t)(1.1f * SR), K_LINGER, 32, 0, (uint32_t)(1.1f * SR), 1, 1,
+                   (uint32_t)(0.4f * TAPE_SR));
 #if defined NC_DEBUG
         fprintf(stderr, "loop ends at %.1f s (bars %d)\n", (base + pr_len) / SR, lg_nb);
 #endif
@@ -1262,7 +1295,8 @@ static uint32_t bar_next(uint32_t t0)
     if (!lingering)
         tape_len_t = echo_t * TAPE_SR;
     if (pr_mode == PR_PLAY && bar > 1 && !lingering && (int32_t)(t0 - linger_plan) > 0 &&
-        frand() < PROD[st_kind].loop * (0.5f + S[1])) {
+        frand() < PROD[st_kind].loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1])) {   /* (by the bar's length:
+                                                  * slow programmes as readily, a second, as fast ones) */
         loop_begin(t0);
         seam_at(t0, 1);                          /* the loop's start: a cut, the clock noted */
     }
@@ -1317,7 +1351,8 @@ static uint32_t bar_next(uint32_t t0)
             D = fm_minf(L * (float)loops, fm_maxf(3.0f * L, (8.0f + S[1] * 16.0f) * st->hold * SR));
             {
                 const prod_t *pd = &PROD[st_kind];
-                int fl = (frand() < pd->chop ? 1 : 0) | (frand() < pd->gap ? 2 : 0) | (frand() < pd->stretch ? 4 : 0);
+                int fl = (frand() < pd->chop ? 1 : 0) | (frand() < pd->gap ? 2 : 0) | (frand() < pd->stretch ? 4 : 0) |
+                         (frand() < 0.12f ? 8 : 0) | (frand() < 0.2f ? 16 : 0);   /* some backwards; some slower */
                 ev_add(ts, K_LINGER, fl, irand(256), (uint32_t)D, 1, c.r, (uint32_t)(L / SR * TAPE_SR));
             }
             linger_plan = ts + (uint32_t)D;
