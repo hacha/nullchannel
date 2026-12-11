@@ -16,22 +16,21 @@
 static const uint8_t CH_NUM[NC_NCH] = {3, 6, 9, 12};
 
 /* -------------------------------------------------------------- settings --- */
-#define SET_MAGIC 0x4E434831u                    /* "NCH1" */
+#define SET_MAGIC 0x4E434832u                    /* "NCH2" (NCH1 had a level: MASTER's, not the set's) */
 typedef struct {
     uint32_t magic;
-    uint8_t level;                               /* 0..10: the sound's level (GLO) */
-    uint8_t autozap;                             /* it changes by itself */
+    uint8_t autozap;                             /* how often it changes by itself: 0 never, 1 rarely, 2 now and then,
+                                                  * 3 often */
     uint8_t lights;                              /* the keys' lights flicker */
-    uint8_t rsv;
+    uint8_t rsv[2];
 } settings_t;
 static settings_t set;
 static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
-    set.level = 10;
-    set.autozap = 1;
+    set.autozap = 2;
     set.lights = 1;
-    set.rsv = 0;
+    set.rsv[0] = set.rsv[1] = 0;
 }
 
 /* ------------------------------------------------------------------ audio --- */
@@ -46,7 +45,7 @@ static uint32_t host_samples;
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     uint32_t i, t0 = plat_ticks24(), pct, budget;
-    float gain = (float)master_q12 / 4096.0f * 8388000.0f * (float)set.level * 0.1f;
+    float gain = (float)master_q12 / 4096.0f * 8388000.0f;
     nc_render(eng_l, eng_r, n);
     budget = n * 1000000u / 44100u * PLAT_TICKS_PER_US;
     pct = (plat_ticks24() - t0) * 1000u / budget;   /* per mille of the block's time */
@@ -110,7 +109,7 @@ void app_init(void)
     int i;
     nc_init();
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC ||
-        set.level > 10u || set.autozap > 1u || set.lights > 1u)
+        set.autozap > 3u || set.lights > 1u)
         settings_defaults();
     nc_snow(1);
     ui.ch = 0;
@@ -140,7 +139,8 @@ void app_say(const char *a, const char *b)
 
 static void zap_next(uint32_t now)               /* the next change by itself: later while a hand is near */
 {
-    float secs = 40.0f + 70.0f * ufrand();
+    static const float OFTEN[4] = {1, 2.5f, 1, 0.4f};   /* (0: never; app_frame) */
+    float secs = (40.0f + 70.0f * ufrand()) * OFTEN[set.autozap & 3u];
     if (now - ui.touched < 20000u)
         secs *= 2.5f;
     ui.next_zap = now + (uint32_t)(secs * 1000.0f);
@@ -203,14 +203,12 @@ static void input(uint32_t now)
             continue;
         if ((d = plat_enc(e)) != 0) {
             ui.touched = now;
-            if (now < ui.glo_until && e >= EN_K1 && e <= EN_K3) {   /* GLO's panel: K1 the level, K2 by itself,
-                                                  * K3 the lights */
+            if (now < ui.glo_until && e >= EN_K1 && e <= EN_K4) {   /* GLO's settings, each under its knob: K1 how
+                                                  * often by itself, K2 the lights (K3, K4: none) */
                 if (e == EN_K1) {
-                    int v = (int)set.level + (int)d;
-                    set.level = (uint8_t)(v < 0 ? 0 : v > 10 ? 10 : v);
+                    int v = (int)set.autozap + (int)d;
+                    set.autozap = (uint8_t)(v < 0 ? 0 : v > 3 ? 3 : v);
                 } else if (e == EN_K2)
-                    set.autozap = d > 0;
-                else
                     set.lights = d > 0;
                 ui.glo_row = e - EN_K1;
                 ui.set_dirty = 1;
@@ -384,21 +382,13 @@ static void draw(uint32_t now)
             for (i = 0; i < 16; i++)
                 rect(40 + i * 10, 206, 7, 10, 0x6dff8au, i < n ? 256 : 46);
         }
-        if (now < ui.glo_until) {                /* GLO: the set's own settings, the load under them */
-            static const uint8_t LBL[3] = {JP_G_LEVEL, JP_G_AUTO, JP_G_LIGHT};
-            int32_t r;
-            rect(30, 60, 180, 140, 0x080410u, 220);
-            jp_shadow(JP_GLO, 44, 84, 0xb9a4ffu);
-            for (r = 0; r < 3; r++) {
-                int32_t base = 110 + r * 24, i;
-                uint32_t vc = r == ui.glo_row ? 0xffffffu : 0xb9a4ffu;
-                jp(LBL[r], 44, base, 0xd9d2eau, 256);
-                if (r == 0)
-                    for (i = 0; i < 10; i++)
-                        rect(110 + i * 9, base - 9, 6, 9, i < set.level ? vc : 0x3a2f4fu, 256);
-                else
-                    jp((r == 1 ? set.autozap : set.lights) ? JP_G_ON : JP_G_OFF, 150, base, vc, 256);
-            }
+        if (now < ui.glo_until) {                /* GLO: the set's settings along the bottom, each under its knob
+                                                  * (K1..K4); the load above them */
+            static const uint8_t AUTO[4] = {JP_G_OFF, JP_G_RARE, JP_G_SOME, JP_G_OFTEN};
+            int32_t col;
+            rect(0, 168, 240, 72, 0x080410u, 225);
+            hspan(0, 240, 168, 0xb9a4ffu, 120);
+            jp_shadow(JP_GLO, 8, 186, 0xb9a4ffu);
             {
                 char t[40];
                 uint32_t v[4], i, n = 0;
@@ -411,8 +401,22 @@ static void draw(uint32_t now)
                     n += 3;
                     t[n++] = i < 3u ? ' ' : 0;
                 }
-                jp(JP_G_LOAD, 44, 186, 0x8f86a8u, 256);
-                cv_text(72, 176, &FONT_T, t, RGB(143, 134, 168));
+                jp(JP_G_LOAD, 120, 184, 0x8f86a8u, 256);
+                cv_text(142, 174, &FONT_T, t, RGB(143, 134, 168));
+            }
+            for (col = 0; col < 4; col++) {
+                int32_t cx = 30 + col * 60;
+                uint32_t vc = col == ui.glo_row ? 0xffffffu : 0xb9a4ffu;
+                if (col)
+                    rect(col * 60, 196, 1, 36, 0x3a2f4fu, 256);
+                if (col == 0) {
+                    jp_mid(JP_G_AUTO, cx, 210, 0xd9d2eau, 256);
+                    jp_mid(AUTO[set.autozap], cx, 230, vc, 256);
+                } else if (col == 1) {
+                    jp_mid(JP_G_LIGHT, cx, 210, 0xd9d2eau, 256);
+                    jp_mid(set.lights ? JP_G_ON : JP_G_OFF, cx, 230, vc, 256);
+                } else
+                    hspan(cx - 6, cx + 6, 222, 0x3a2f4fu, 256);
             }
         }
         if (band == 0 && ui.msg_until && now < ui.msg_until)
@@ -539,8 +543,8 @@ int app_expect(const char *what, int *got)
         *got = nc_static;
     else if (!strcmp(what, "steals"))
         *got = (int)nc_steals;
-    else if (!strcmp(what, "level"))
-        *got = set.level;
+    else if (!strcmp(what, "lights"))
+        *got = set.lights;
     else if (!strcmp(what, "autozap"))
         *got = set.autozap;
     else if (!strcmp(what, "glo"))
