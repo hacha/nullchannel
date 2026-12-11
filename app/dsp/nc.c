@@ -549,11 +549,14 @@ static const float HZ_K[2] = {0.021f, 0.037f};   /* the slide, tape samples a ta
 static float g_haze;                             /* the haze's share (the channel's) */
 /* a fragment caught: the tape is no longer written; its last L samples (the window) are read whole, again and again,
  * the same each time, with a 3-ms seam. A burst switches between the window and its first half by a pattern; a gap
- * leaves every other pass half silent; stretched, two grains (Hann, half a grain apart) read it at its own speed
- * while their starting point creeps along it (the same pitch, the time drawn out: a smear) */
+ * leaves every other pass half silent; stretched, four grains (Hann, a quarter grain apart, each started a little
+ * off the others) read it at its own speed while their starting point creeps along it (the same pitch, the time
+ * drawn out: a smear) */
+#define NGR 4
 static int frz, frz_s0, frz_len[2], frz_cur, frz_pass, frz_gap, frz_rev, frz_dec;   /* dec: slowing to a stop */
 static uint8_t frz_pat;
-static float frz_pos, frz_q, frz_rate = 1.0f, frz_vs = 1.0f, gr_s[2], gr_a[2], gr_len;   /* vs: read slower still (the
+static float frz_pos, frz_q, frz_rate = 1.0f, frz_vs = 1.0f, gr_s[NGR], gr_a[NGR], gr_len;
+static uint32_t gr_rnd;                          /* the grains' starts' jitter (seeded: a replay, the same) */   /* vs: read slower still (the
                                                   * window drawn out and lower) */
 static void frz_begin(int L, int flags, int pat)
 {
@@ -585,13 +588,19 @@ static void frz_begin(int L, int flags, int pat)
         frz_gap = frz_rev = 0;
         frz_rate = 1.0f;
     }
-    frz_rate = flags & 4 ? 0.22f + 0.003f * (float)(pat & 63) : 1.0f;
-    gr_len = 1100.0f + 8.0f * (float)(pat & 127);
+    frz_rate = flags & 4 ? 0.08f + 0.0035f * (float)(pat & 63) : 1.0f;
+    gr_len = 2600.0f + 14.0f * (float)(pat & 127);
     if (gr_len > 0.45f * (float)L)
         gr_len = 0.45f * (float)L;
-    gr_a[0] = 0.0f;
-    gr_a[1] = 0.5f * gr_len;
-    gr_s[0] = gr_s[1] = frz_q = 0.0f;
+    {
+        int k;
+        for (k = 0; k < NGR; k++) {
+            gr_a[k] = (float)k * gr_len * (1.0f / NGR);
+            gr_s[k] = 0.0f;
+        }
+    }
+    frz_q = 0.0f;
+    gr_rnd = (uint32_t)pat * 2654435761u + 1u;
 }
 static inline float frz_tap(int i)
 {
@@ -605,22 +614,25 @@ static float frz_read(void)                      /* one tape sample of the froze
     float y = 0.0f;
     if (frz_rate < 1.0f) {                       /* stretched */
         int k, L = frz_len[1];
-        for (k = 0; k < 2; k++) {
+        for (k = 0; k < NGR; k++) {
             float u = gr_a[k] / gr_len, w = 0.5f - 0.5f * sine(u + 0.25f);
             int i = (int)(gr_s[k] + gr_a[k]);
             while (i >= L)
                 i -= L;
+            while (i < 0)
+                i += L;
             y += frz_tap(i) * w;
             gr_a[k] += 1.0f;
-            if (gr_a[k] >= gr_len) {
+            if (gr_a[k] >= gr_len) {             /* a new grain: from where the smear is now, a little off */
                 gr_a[k] = 0.0f;
-                gr_s[k] = frz_q;
+                gr_rnd = gr_rnd * 1664525u + 1013904223u;
+                gr_s[k] = frz_q + (float)(int32_t)gr_rnd * (0.35f * gr_len / 2147483648.0f);
             }
         }
         frz_q += frz_rate;
         if (frz_q >= (float)L)
             frz_q -= (float)L;
-        return y * (1.0f / 12000.0f);
+        return y * (0.5f / 12000.0f);            /* (four Hann a quarter apart: twice as loud) */
     }
     {
         float L = (float)frz_len[frz_cur], La = frz_gap && (frz_pass & 1) ? 0.5f * L : L, g = 1.0f, fd = 33.0f;
@@ -780,6 +792,8 @@ static int rec_slot, rec_ending;
 static uint32_t rec_end, rec_next;               /* when this record starts to end; when the next starts (0: none) */
 static float g_rec = 1.0f, rec_fall;             /* the record's level; its fall a sample while ending */
 static float g_end = 1.0f, g_end_t = 1.0f;       /* the tape's reads, gone once a stopped tape has stopped */
+static float end_fall, g_wx;                     /* a dissolve's slow fade (a sample; 0: none); the smear's room */
+static uint32_t rec_dis;                         /* when a dissolve starts to fade (0: none) */
 static int musical(int kind) { return kind <= K_VOX; }
 
 static void ev_add(uint32_t t, int kind, int p, int note, uint32_t dur, float vel, float r, uint32_t aux)
@@ -1499,6 +1513,8 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     g_rec = 1.0f;
     rec_fall = 0.0f;
     g_end = g_end_t = 1.0f;
+    end_fall = 0.0f;
+    rec_dis = 0;
     bar = 0;
     next_bar = when;
     playing_ok = playable(ch, prog);
@@ -1573,6 +1589,8 @@ static void fire(const ev_t *e, int32_t wait)
             t_rd = 1.0f;
             nc_stuck = 1;
             nc_lingers++;
+            if (rec_ending)                      /* the record's end: the source gone (the tape heard in its place) */
+                rec_fall = 1.0f;
         }
         break;
     }
@@ -1702,15 +1720,26 @@ static void chunk(float *l, float *r, uint32_t n)
 #if defined NC_DEBUG
         fprintf(stderr, "record ends at %.1f s\n", (double)now / SR);
 #endif
-        if (frand() < 0.3f) {                    /* the tape stopped */
+        float u = frand();
+        if (u < 0.25f) {                         /* the tape stopped */
             ev_add(now + n, K_LINGER, 32, 0, (uint32_t)(1.3f * SR), 1, 1, (uint32_t)(0.4f * TAPE_SR));
-            rec_fall = 1.0f;                     /* (the source gone at once: the stop is heard in its place) */
             rec_next = now + (uint32_t)(4.5f * SR);
+        } else if (u < 0.55f) {                  /* dissolved: its last seconds drawn out into a smear, a long while,
+                                                  * fading */
+            float D = (22.0f + 16.0f * frand()) * SR;
+            ev_add(now + n, K_LINGER, 4, irand(256), (uint32_t)D, 1, 1, (uint32_t)((1.5f + 2.0f * frand()) * TAPE_SR));
+            rec_dis = now + (uint32_t)(D - 12.0f * SR);
+            rec_next = now + (uint32_t)D + (uint32_t)(2.5f * SR);
         } else {                                 /* a fade of six seconds */
             rec_fall = 1.0f / (6.0f * SR);
             rec_next = now + (uint32_t)(10.0f * SR);
         }
     }
+    if (rec_dis && (int32_t)(now - rec_dis) >= 0) {   /* the dissolve fades, twelve seconds */
+        rec_dis = 0;
+        end_fall = 1.0f / (12.0f * SR);
+    }
+    g_wx += ((frz && frz_rate < 1.0f ? 0.45f : 0.0f) - g_wx) * fm_minf(1.0f, (float)n / (1.5f * SR));
     nc_busy = (uint8_t)(pr_mode != PR_PLAY || lingering || rec_ending || (int32_t)(busy_until - now) > 0);
     if (rec_next && (int32_t)(now - rec_next) >= 0) {   /* the next record */
 #if defined NC_DEBUG
@@ -1765,6 +1794,7 @@ static void chunk(float *l, float *r, uint32_t n)
         } else if (mk >= 0.999f)
             mf_on = 0;
     }
+    wet += g_wx;                                 /* (a smear: more room) */
     for (j = 0; j < n; j++) {
         float x, w, w2, d, y, y2, tp, pre, pre2, wl, wr, out_l, out_r, ol, or_;
         int k;
@@ -1811,7 +1841,10 @@ static void chunk(float *l, float *r, uint32_t n)
         y = 1.127f * fm_tanhf(1.21f * w) * sat_norm * 0.976f;   /* the tape's warmth */
         y2 = 1.127f * fm_tanhf(1.21f * w2) * sat_norm * 0.976f;
         tp = tape_tick(0.5f * (y + y2));
-        g_end += (g_end_t - g_end) * 0.0005f;
+        if (end_fall > 0.0f)
+            g_end = fm_maxf(0.0f, g_end - end_fall);
+        else
+            g_end += (g_end_t - g_end) * 0.0005f;
         tp = (tp * g_rd + hz_lp * g_haze) * g_end;
         if (mur > 1e-5f)                         /* a shop's murmur, beyond the music */
             tp += svf_bp(&mur_bp, noise()) * mur;
