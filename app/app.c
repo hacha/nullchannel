@@ -524,7 +524,7 @@ void app_frame(void)
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-static uint32_t lingers0;
+static uint32_t lingers0, loops0;
 int app_expect(const char *what, int *got)
 {
     if (!strcmp(what, "ch"))
@@ -537,6 +537,10 @@ int app_expect(const char *what, int *got)
         *got = (int)nc_lingers;
     else if (!strcmp(what, "lingers_new"))       /* since the last "mark" */
         *got = (int)(nc_lingers - lingers0);
+    else if (!strcmp(what, "caught_new"))        /* fragments and loops, since the last "mark" */
+        *got = (int)(nc_lingers - lingers0 + nc_loops - loops0);
+    else if (!strcmp(what, "loops_new"))
+        *got = (int)(nc_loops - loops0);
     else if (!strcmp(what, "stuck"))
         *got = nc_stuck;
     else if (!strcmp(what, "static"))
@@ -570,6 +574,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     (void)d;
     if (!strcmp(cmd, "mark")) {                  /* the counts and the level from here */
         lingers0 = nc_lingers;
+        loops0 = nc_loops;
         host_peak = host_sq = 0.0;
         host_samples = 0;
         return 1;

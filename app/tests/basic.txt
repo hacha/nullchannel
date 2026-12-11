@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
 # CH 03's first programme plays: notes, a sound neither silent nor clipped, nothing not finite; fragments catch
+# and bars are kept to be played again (the second knob's state up: both more often; a loop may hold for two
+# minutes, as the longest do; the set's own changing turned off, so it stays on the programme)
 wait 500
 expect ch 0
 expect prog 0
@@ -12,10 +14,14 @@ expect peak_pm >150
 expect peak_pm <990
 expect rms_pm >20
 shot song.png
+tap GLO
+turn K1 -3
+tap GLO
 state 40 100 40 40
 mark
-wait 60000
-expect lingers_new >0
+wait 180000
+expect caught_new >1
+expect loops_new >0
 expect nonfinite 0
 expect peak_pm <990
 load

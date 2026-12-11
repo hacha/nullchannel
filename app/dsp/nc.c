@@ -10,6 +10,9 @@
  * the room (the plate, the distance's lowpass) -> the record's crackle, the hiss -> the soft clip. The tape and the
  * room are not slowed. */
 #include "nc.h"
+#if defined NC_DEBUG
+#include <stdio.h>
+#endif
 #include "fastmath.h"
 
 #if defined PLAT_HOST
@@ -240,6 +243,138 @@ static void voices_render(float *src, float *jb, uint32_t n)
         if (v->env < 1e-4f && (v->stage == 2 || (v->stage == 1 && v->sus < 1e-4f)))
             v->on = 0;
     }
+}
+
+/* ------------------------------------------------------------ the voice --- */
+/* a woman singing, slowed with the rest: a glottal source (a band-limited saw, a breath of noise) through three
+ * formants: the vowel's two and the singer's ring, all times r, so the slower it is played, the darker and more
+ * drawn the voice. One voice, a line: a note arriving while one sounds glides to it (a melisma on the same vowel; a
+ * new vowel is a new syllable: a dip, the formants moving); the vibrato comes in on a held note */
+static const float VOW[5][2] = {{850, 1220}, {560, 900}, {380, 1300}, {550, 2100}, {330, 2700}};   /* a o u e i */
+static struct {
+    svf_t b1, b2, b3;
+    float ph, inc, inc_t, gk;                    /* the pitch (turns a sample), its target, the glide */
+    float f1, f2, f1_t, f2_t, fk;                /* the formants (Hz, slowed), their targets, their glide */
+    float env, peak, a_inc, r_k, dip;
+    float vph, vinc, vdep, vg, vg_inc;
+    float r, lp, lpk;                            /* the source's softening (a one-pole, ~2.4 kHz times r) */
+    uint32_t gate, nz;
+    int32_t wait;
+    uint8_t on, stage, vow, cut;                 /* cut: a seam since (the next note starts afresh) */
+} vx;
+static void vox_start(float midi, float vel, float r, uint32_t dur, int32_t wait, int vow, uint32_t sd)
+{
+    float inc = mtof(midi) * r * (1.0f / SR);
+    int legato = vx.on && !vx.cut && (vx.stage < 2 || vx.env > 0.3f * vx.peak);
+    vx.cut = 0;
+    if (vow < 0 || vow > 4)
+        vow = 0;
+    vx.inc_t = inc;
+    vx.f1_t = VOW[vow][0] * r;
+    vx.f2_t = VOW[vow][1] * r;
+    vx.r = r;
+    if (!legato) {                               /* a breath, then the note */
+        vx.inc = inc;
+        vx.f1 = vx.f1_t;
+        vx.f2 = vx.f2_t;
+        vx.env = 0.0f;
+        vx.vg = 0.0f;
+        vx.ph = 0.0f;
+        vx.b1.ic1 = vx.b1.ic2 = vx.b2.ic1 = vx.b2.ic2 = vx.b3.ic1 = vx.b3.ic2 = 0.0f;
+        svf_set(&vx.b1, vx.f1, 6.0f);
+        svf_set(&vx.b2, vx.f2, 9.0f);
+        svf_set(&vx.b3, 2900.0f * r, 7.0f);
+        vx.nz = (sd + 3u) * 2891336453u + 1u;
+        vx.lp = 0.0f;
+        vx.lpk = 1.0f - fm_expf(-FM_TWO_PI * 2400.0f * r / SR);
+    } else if (vow != vx.vow)
+        vx.dip = 1.0f;                           /* a new syllable: a consonant's dip */
+    vx.vow = (uint8_t)vow;
+    vx.gk = tc(0.07f / r);
+    vx.fk = tc(0.05f / r);
+    vx.peak = 0.16f * vel;
+    vx.a_inc = vx.peak / (0.06f / r * SR);
+    vx.r_k = tc(0.16f / r);
+    vx.vinc = 5.3f * r * (1.0f / SR);
+    vx.vdep = 0.013f;
+    vx.vg_inc = 1.0f / (0.35f / r * SR);
+    if (!legato)
+        vx.vph = 0.0f;
+    vx.gate = dur;
+    vx.wait = legato ? 0 : wait;
+    vx.stage = 0;
+    vx.on = 1;
+}
+static inline float blep(float t, float dt)      /* the saw's corner smoothed (polyBLEP) */
+{
+    if (t < dt) {
+        t /= dt;
+        return t + t - t * t - 1.0f;
+    }
+    if (t > 1.0f - dt) {
+        t = (t - 1.0f) / dt;
+        return t * t + t + t + 1.0f;
+    }
+    return 0.0f;
+}
+static void vox_render(float *src, uint32_t n)
+{
+    uint32_t j = 0;
+    float inc, w;
+    if (!vx.on)
+        return;
+    if (vx.wait >= (int32_t)n) {
+        vx.wait -= (int32_t)n;
+        return;
+    }
+    if (vx.wait > 0) {
+        j = (uint32_t)vx.wait;
+        vx.wait = 0;
+    }
+    /* once a chunk: the glides, the formants' tuning, the vibrato */
+    vx.inc += (vx.inc_t - vx.inc) * fm_minf(1.0f, vx.gk * (float)n);
+    if (fm_fabsf(vx.f1 - vx.f1_t) > 2.0f || fm_fabsf(vx.f2 - vx.f2_t) > 2.0f) {
+        float k = fm_minf(1.0f, vx.fk * (float)n);
+        vx.f1 += (vx.f1_t - vx.f1) * k;
+        vx.f2 += (vx.f2_t - vx.f2) * k;
+        svf_set(&vx.b1, vx.f1, 6.0f);
+        svf_set(&vx.b2, vx.f2, 9.0f);
+    }
+    vx.vg = fm_minf(1.0f, vx.vg + vx.vg_inc * (float)n);
+    vx.vph += vx.vinc * (float)n;
+    if (vx.vph >= 1.0f)
+        vx.vph -= 1.0f;
+    inc = vx.inc * (1.0f + vx.vdep * vx.vg * sine(vx.vph));
+    for (; j < n; j++) {
+        float x, nz;
+        vx.ph += inc;
+        if (vx.ph >= 1.0f)
+            vx.ph -= 1.0f;
+        vx.nz = vx.nz * 1664525u + 1013904223u;
+        nz = (float)(int32_t)vx.nz * (1.0f / 2147483648.0f);
+        x = (2.0f * vx.ph - 1.0f - blep(vx.ph, inc)) + 0.18f * nz;
+        vx.lp += vx.lpk * (x - vx.lp);
+        x = vx.lp;
+        w = svf_bp(&vx.b1, x) + 0.7f * svf_bp(&vx.b2, x) + 0.3f * svf_bp(&vx.b3, x);
+        src[j] += w * vx.env * (1.0f - 0.6f * vx.dip);
+        vx.dip *= 0.9985f;
+        if (vx.stage == 0) {
+            vx.env += vx.a_inc;
+            if (vx.env >= vx.peak) {
+                vx.env = vx.peak;
+                vx.stage = 1;
+            }
+        } else if (vx.stage == 2)
+            vx.env -= vx.env * vx.r_k;
+        if (vx.stage < 2) {
+            if (vx.gate)
+                vx.gate--;
+            else
+                vx.stage = 2;
+        }
+    }
+    if (vx.stage == 2 && vx.env < 1e-4f)
+        vx.on = 0;
 }
 
 /* ---------------------------------------------------------------- drums --- */
@@ -655,6 +790,9 @@ typedef struct {
     int key, tempo, nprog;
     int8_t prog[8];
     int8_t motif[16];                            /* pentatonic degrees, -1 rests */
+    int8_t vs[2][10][4];                         /* the sung lines (0 the hook, 1 the verse): a syllable's start and
+                                                  * length (eighths of two bars), its pentatonic degree, its vowel */
+    uint8_t vn[2];
 } song_t;
 static song_t song;
 static void song_make(uint32_t seed, const style_t *st)
@@ -682,6 +820,52 @@ static void song_make(uint32_t seed, const style_t *st)
         d += STEP[irand(7)];
         d = d < 0 ? 0 : d > 9 ? 9 : d;
         song.motif[i] = (int8_t)d;
+    }
+    {   /* the sung lines: the hook, a short figure sung twice (the second time it may end elsewhere); the verse, two
+         * bars of shorter syllables with a breath in the middle. Each ends on a held note, then rests */
+        static const int8_t LEN[6] = {1, 1, 1, 2, 2, 3};
+        static const int8_t VW[20] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4};
+        int k;
+        for (k = 0; k < 2; k++) {
+            int pos = irand(2), n = 0, v = VW[irand(20)], want = k ? 6 + irand(4) : 3 + irand(3), half = 0;
+            d = 4 + irand(3);
+            while (n < want && n < 10) {
+                int len = n == want - 1 ? 2 + irand(3) : LEN[irand(6)], lim = k ? 16 : 8;
+                if (pos >= lim - 1)
+                    break;
+                if (k && !half && pos >= 6 && n >= want / 2) {   /* the verse's breath */
+                    pos += 1 + irand(2);
+                    half = 1;
+                    if (pos >= lim - 1)
+                        break;
+                }
+                if (pos + len > lim)
+                    len = lim - pos;
+                d += irand(5) - 2;
+                d = d < 2 ? 2 : d > 8 ? 8 : d;
+                if (frand() < 0.7f)
+                    v = VW[irand(20)];          /* else the same vowel: the line goes on, a melisma */
+                song.vs[k][n][0] = (int8_t)pos;
+                song.vs[k][n][1] = (int8_t)len;
+                song.vs[k][n][2] = (int8_t)d;
+                song.vs[k][n][3] = (int8_t)v;
+                n++;
+                pos += len;
+            }
+            if (!k) {                            /* the hook: the same figure again, its end maybe elsewhere */
+                int m = n;
+                for (i = 0; i < m && n < 10; i++, n++) {
+                    song.vs[0][n][0] = (int8_t)(song.vs[0][i][0] + 8);
+                    song.vs[0][n][1] = song.vs[0][i][1];
+                    song.vs[0][n][2] = song.vs[0][i][2];
+                    song.vs[0][n][3] = song.vs[0][i][3];
+                }
+                if (n > m && frand() < 0.6f)
+                    song.vs[0][n - 1][2] = (int8_t)(song.vs[0][n - 1][2] > 3 ? song.vs[0][n - 1][2] - 2 :
+                                                    song.vs[0][n - 1][2] + 2);
+            }
+            song.vn[k] = (uint8_t)n;
+        }
     }
 }
 
@@ -726,6 +910,20 @@ static void lead(int patch, int base, float vel)  /* the song's two-bar motif */
     }
 }
 
+static void vox(int k, int base, float vel)      /* this bar of a sung line (0 the hook, 1 the verse) */
+{
+    int half = (bar % 2) * 8, i;
+    for (i = 0; i < song.vn[k]; i++) {
+        const int8_t *y = song.vs[k][i];
+        int d = y[2];
+        if (y[0] < half || y[0] >= half + 8)
+            continue;
+        ev_add(at(sw(0.5f * (float)(y[0] - half))), K_VOX, 0, base + PENT[d % 5] + 12 * (d / 5),
+               (uint32_t)(0.5f * (float)y[1] * 0.97f * c.beat), vel, c.r, (uint32_t)y[3]);
+    }
+}
+static int chorus(void) { return (bar / 8) & 1; }   /* eight bars a verse, eight a chorus */
+
 static void arr_song(void)                       /* a song that stays: AOR */
 {
     static const float EPH[3][2] = {{0, 1.4f}, {1.5f, 0.9f}, {3, 0.9f}};
@@ -748,7 +946,11 @@ static void arr_song(void)                       /* a song that stays: AOR */
     drum(3, K_SNARE, 0, 1, 0);
     for (i = 0; i < 8; i++)
         drum(sw(0.5f * (float)i), K_HIT, H_HAT, i & 1 ? 0.5f : 0.8f, 0);
-    if (bar % 4 >= 2)
+    if (chorus())
+        vox(0, key + 12, 1);
+    else if (bar % 4 < 2)
+        vox(1, key + 12, 0.9f);
+    else
         lead(P_LEAD, key + 12, 1);
     if (bar % 8 == 7 && frand() < 0.6f)
         note(3, P_BELL, fold(key + 24 + tone(deg, 4), 76, 90), 2, 1);
@@ -840,7 +1042,9 @@ static void arr_water(void)                      /* a slow jam by the water: hel
     drum(3, K_HIT, H_BRUSH, 1, 0);
     for (i = 0; i < 8; i++)
         drum(sw(0.5f * (float)i), K_HIT, H_HAT, 0.4f, 0);
-    if (bar % 4 == 1 || bar % 4 == 3)
+    if (bar % 4 < 2)
+        vox(chorus() ? 0 : 1, key + 12, 0.9f);
+    else
         lead(P_LEAD, key + 12, 0.9f);
 }
 
@@ -861,6 +1065,8 @@ static void arr_disc(void)                       /* a record that skips: a vamp 
     drum(3, K_SNARE, 0, 1, 0);
     for (i = 0; i < 16; i++)
         drum(sw(0.25f * (float)i), K_HIT, H_HAT, i % 4 == 2 ? 0.8f : 0.45f, 0);
+    if (chorus() || bar % 2 == 0)
+        vox(0, key + 12, 1);
 }
 
 static void arr_dialogs(void)                    /* dialogs piling up: a chime more each bar, over a held pad */
@@ -978,6 +1184,9 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
     lg_n = lg_nb = 0;
     pr_mode = PR_REC;
     nc_loops++;
+#if defined NC_DEBUG
+    fprintf(stderr, "loop at %.1f s: %d bars, len %.2f s, %d passes\n", t0 / SR, w, pr_len / SR, pr_passes);
+#endif
 }
 
 static void seam_at(uint32_t t, uint32_t clk)     /* clk 1: the loop's start (its clock noted), 2: a pass (the clock
@@ -1009,6 +1218,9 @@ static uint32_t loop_queue(void)                 /* the next kept bar, played ag
     pr_qbar = 0;
     if (++pr_pass >= pr_passes) {                /* the last time round: the song goes on after it */
         seam_at(base + pr_len, 0);
+#if defined NC_DEBUG
+        fprintf(stderr, "loop ends at %.1f s (bars %d)\n", (base + pr_len) / SR, lg_nb);
+#endif
         pr_mode = PR_PLAY;
         gen_limit = 0;
     }
@@ -1035,7 +1247,7 @@ static uint32_t bar_next(uint32_t t0)
     if (!lingering)
         tape_len_t = echo_t * TAPE_SR;
     if (pr_mode == PR_PLAY && bar > 1 && !lingering && (int32_t)(t0 - linger_plan) > 0 &&
-        frand() < PROD[st_kind].loop * (0.6f + S[1])) {
+        frand() < PROD[st_kind].loop * (0.5f + S[1])) {
         loop_begin(t0);
         seam_at(t0, 1);                          /* the loop's start: a cut, the clock noted */
     }
@@ -1069,7 +1281,7 @@ static uint32_t bar_next(uint32_t t0)
     }
     if (pr_mode == PR_PLAY) {   /* a fragment may catch: on a beat, a whole number of beats long, as long as the
                                  * tape */
-        float p = (0.008f + S[1] * 0.05f) * st->lp;
+        float p = (0.004f + S[1] * 0.025f) * st->lp;   /* (rarer than the loops: they are the main thing) */
         for (b = 0; b < 4; b++) {
             uint32_t ts = at((float)b);
             int ok = (int32_t)(ts - linger_plan) > (int32_t)(2.0f * SR), want = key_req || frand() < p;
@@ -1102,7 +1314,7 @@ static uint32_t bar_next(uint32_t t0)
         ev_add(at((float)irand(4)), K_DROP, 0, 0, (uint32_t)((0.06f + 0.15f * frand()) * SR), 1, c.r, 0);
     bar++;
     len = (uint32_t)(4.0f * c.beat);
-    if (pr_mode == PR_REC && (int32_t)(t0 + len - gen_limit) >= 0) {   /* the last kept bar: from the loop's end, it
+    if (pr_mode == PR_REC && (int32_t)(t0 + len + 64u - gen_limit) >= 0) {   /* the last kept bar: from the loop's end, it
                                                   * plays again */
         lg_bar[lg_nb] = (uint16_t)lg_n;
         pr_mode = PR_LOOP;
@@ -1152,6 +1364,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     pr_mode = PR_PLAY;
     gen_limit = 0;
     lg_n = lg_nb = 0;
+    vx.on = 0;
     linger_plan = when;
     key_req = 0;
     st_kind = (ch & 3) * 3 + prog % 3;
@@ -1194,6 +1407,11 @@ static void seam(void)                           /* a loop's seam: everything st
     }
     kick.ak = k;
     snare.tk = k;
+    if (vx.on) {
+        vx.stage = 2;
+        vx.r_k = tc(0.003f);
+    }
+    vx.cut = 1;
 }
 
 static void fire(const ev_t *e, int32_t wait)
@@ -1208,6 +1426,7 @@ static void fire(const ev_t *e, int32_t wait)
     case K_SNARE: snare_start(e->r, wait, e->sd); break;
     case K_HIT: hit_start(e->p, e->r, e->vel, wait, e->sd); break;
     case K_SEAM: seam(); break;
+    case K_VOX: vox_start(e->note, e->vel, e->r, e->dur, wait, (int)e->aux, e->sd); break;
     case K_DROP:
         t_drop = 0.2f;
         drop_end = e->t + e->dur;
@@ -1346,6 +1565,7 @@ static void chunk(float *l, float *r, uint32_t n)
     for (j = 0; j < n; j++)
         src[j] = jb[j] = 0.0f;
     voices_render(src, jb, n);
+    vox_render(src, n);
     drums_render(src, n);
     plate_tick(0.82f);
     wow_ph = (float)(src_clk % 88200u) * (1.0f / 88200.0f);   /* 0.5 Hz */
