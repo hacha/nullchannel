@@ -587,6 +587,7 @@ static float frz_pos, frz_q, frz_rate = 1.0f, frz_vs = 1.0f, gr_s[NGR], gr_a[NGR
 static uint32_t gr_rnd;                          /* the grains' starts' jitter (seeded: a replay, the same) */   /* vs: read slower still (the
                                                   * window drawn out and lower) */
 static int frz_xf;                               /* let go: the window still read a moment, fading (tape samples) */
+static float stop_g = 1.0f;                      /* a stop's level (the haze's heads on the same tape, slowing) */
 static void frz_begin(int L, int flags, int pat)
 {
     if (L > TAPE_N - 8)
@@ -682,8 +683,10 @@ static float frz_read(void)                      /* one tape sample of the froze
             a = frz_tap(i0);
             b = frz_tap(i1);
             y = (a + (b - a) * f) * g * (1.0f / 12000.0f);
-            if (frz_dec)                         /* a stop: quieter as it slows, nothing at the end */
-                y *= fm_clampf((frz_vs - 0.04f) * (1.0f / 0.12f), 0.0f, 1.0f);
+            if (frz_dec) {                       /* a stop: quieter as it slows, nothing at the end */
+                stop_g = fm_clampf((frz_vs - 0.04f) * (1.0f / 0.12f), 0.0f, 1.0f);
+                y *= stop_g;
+            }
         }
         frz_pos += frz_vs;
         if (frz_dec) {
@@ -703,6 +706,7 @@ static float frz_read(void)                      /* one tape sample of the froze
     return y;
 }
 static float g_wr = 1.0f, g_fb = 0.28f, g_dry = 1.0f, g_rd = 0.2f;   /* now (they glide to the targets) */
+static int wipe_n, wipe_p;                       /* the tape being cleared for a next record (samples left, where) */
 static float t_wr = 1.0f, t_fb = 0.28f, t_dry = 1.0f, t_rd = 0.2f;
 static inline float tape_read(float d)
 {
@@ -730,7 +734,7 @@ static inline float tape_tick(float in)          /* one sample at 44.1 kHz: the 
             d = fm_clampf(tape_len, 4.0f, (float)(TAPE_N - 4));
             h = tape_read(d);
             tape_lp += 0.8f * (h - tape_lp);     /* the echo: each time round, a little darker */
-            w = tape_acc * 0.25f * g_wr + g_fb * tape_lp;
+            w = tape_acc * 0.25f * g_wr + (wipe_n > 0 ? 0.0f : g_fb) * tape_lp;
             if (++tape_w >= TAPE_N)
                 tape_w = 0;
             w *= 12000.0f;
@@ -753,7 +757,7 @@ static inline float tape_tick(float in)          /* one sample at 44.1 kHz: the 
                 u = (hz_d[k] - HZ_LO) * (1.0f / (HZ_HI - HZ_LO));   /* 0..1 through the slide: a fade in and out */
                 e = u * (1.0f - u) * 4.0f;
                 hz_p[k] = hz_c[k];
-                hz_c[k] = tape_read(hz_d[k]) * e;
+                hz_c[k] = tape_read(hz_d[k]) * e * (frz && frz_dec ? stop_g : 1.0f);
             }
         }
     }
@@ -849,7 +853,9 @@ static float g_rec = 1.0f, rec_fall;             /* the record's level; its fall
 static float g_end = 1.0f, g_end_t = 1.0f;       /* the tape's reads, gone once a stopped tape has stopped */
 static float end_fall, g_wx;                     /* a dissolve's slow fade (a sample; 0: none); the smear's room */
 static uint32_t rec_dis;                         /* when a dissolve starts to fade (0: none) */
-static int wipe_n, wipe_p;                       /* the tape being cleared for a next record (samples left, where) */
+static uint8_t tape_stale;                       /* a fragment just let go: the tape not yet written again (its last
+                                                  * seconds the fragment's own): no ending off it until stale_end */
+static uint32_t stale_end;
 static int musical(int kind) { return kind <= K_VOX; }
 
 static void ev_add(uint32_t t, int kind, int p, int note, uint32_t dur, float vel, float r, uint32_t aux)
@@ -1410,7 +1416,8 @@ static uint32_t loop_queue(void)                 /* the next kept bar, played ag
     if (++pr_pass >= pr_passes) {                /* the last time round: the song goes on after it */
         seam_at(base + plen, 0);
         busy_until = base + plen;
-        if (frand() < 0.18f && !lingering)       /* sometimes the tape is stopped first (its last moment, slowing) */
+        if (frand() < 0.18f && !lingering &&     /* sometimes the tape is stopped first (its last moment, slowing; */
+            (int32_t)(base + plen + (uint32_t)(4.0f * SR) - rec_end) < 0)   /* not where the record ends) */
             ev_add(base + plen - (uint32_t)(1.25f * SR), K_LINGER, 32, 0, (uint32_t)(1.25f * SR), 1, 1,
                    (uint32_t)(0.4f * TAPE_SR));   /* (1.2 s to come to rest) */
 #if defined NC_DEBUG
@@ -1442,7 +1449,7 @@ static uint32_t bar_next(uint32_t t0)
     if (!lingering)
         tape_len_t = echo_t * TAPE_SR;
     if (pr_mode == PR_PLAY && bar > 1 && bar % 4 == 0 && !lingering && !rec_ending &&
-        (int32_t)(t0 - linger_plan) > 0 &&
+        (int32_t)(t0 - rec_end) < 0 && (int32_t)(t0 - linger_plan) > 0 &&
         frand() < PROD[st_kind].loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1]) * (bar % 8 == 0 ? 5.0f : 3.0f)) {
         /* at a phrase's start (most at a section's), by the bar's length (slow programmes as readily, a second, as
          * fast ones) */
@@ -1478,8 +1485,9 @@ static uint32_t bar_next(uint32_t t0)
     case ST_CHART: arr_chart(); break;
     default: arr_slide(); break;
     }
-    if (pr_mode == PR_PLAY && !rec_ending) {   /* a fragment may catch: on a beat, a whole number of beats long, as
-                                               * long as the tape */
+    if (pr_mode == PR_PLAY && !rec_ending && (int32_t)(t0 - rec_end) < 0) {   /* a fragment may catch: on a beat,
+                                               * a whole number of beats long, as long as the tape (not once the
+                                               * record is to end: its ending would wait for it) */
         float p = (0.004f + S[1] * 0.025f) * st->lp;   /* (rarer than the loops: they are the main thing) */
         for (b = 0; b < 4; b++) {
             uint32_t ts = at((float)b);
@@ -1555,14 +1563,17 @@ static void linger_stop(void)
     if (frz)
         frz_xf = 64;
     frz = 0;
+    tape_stale = 1;
+    stale_end = now + (uint32_t)(4.0f * SR);
     t_wr = 1.0f;
     t_fb = 0.28f;
     t_dry = 1.0f;
     t_rd = 0.2f;
     tape_len_t = echo_t * TAPE_SR;
     nc_stuck = 0;
-    if (rec_ending)                              /* the record's tape stopped: nothing more off it */
-        g_end_t = 0.0f;
+    if (rec_ending)                              /* the record's tape stopped: nothing more off it (at once: what
+                                                  * the echo would read now is the record's last bars again) */
+        g_end = g_end_t = 0.0f;
 }
 
 static void seam(void);
@@ -1594,10 +1605,11 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     rec_ending = 0;
     g_rec = 1.0f;
     rec_fall = 0.0f;
-    g_end = g_end_t = 1.0f;
     end_fall = 0.0f;
+    if (!wipe_n)                                 /* (the tape being cleared: it is read again once it is) */
+        g_end = g_end_t = 1.0f;
     rec_dis = 0;
-    wipe_n = 0;
+    tape_stale = 0;
     bar = 0;
     next_bar = when;
     playing_ok = playable(ch, prog);
@@ -1805,8 +1817,10 @@ static void chunk(float *l, float *r, uint32_t n)
     }
     if (lingering && (int32_t)(now - linger_end) >= 0)
         linger_stop();
+    if (tape_stale && (int32_t)(now - stale_end) >= 0)
+        tape_stale = 0;
     if (playing_ok && !rec_ending && (int32_t)(now - rec_end) >= 0 && pr_mode == PR_PLAY && !lingering &&
-        (int32_t)(now - busy_until) >= 0) {
+        !tape_stale && (int32_t)(now - busy_until) >= 0) {
         rec_ending = 1;                          /* the record ends: */
         for (i = 0; i < ev_n;)                   /* (no fragment already planned: the ending is its own) */
             if (ev[i].kind == K_LINGER)
@@ -1842,12 +1856,16 @@ static void chunk(float *l, float *r, uint32_t n)
         fprintf(stderr, "next record at %.1f s\n", (double)now / SR);
 #endif
         uint32_t t1 = now + (uint32_t)(0.04f * SR);   /* (after the last record's sounds are let go) */
+        float ge = g_end;
         trk[rec_slot]++;
         tune_in(cur_ch, cur_prog, t1);
         g_rec = 0.0f;                            /* rising to the record's first note */
-        g_end = g_end_t = 0.0f;                  /* the tape cleared (the last record's echoes) before it is read */
-        wipe_n = TAPE_N - 600;
+        g_end = ge;                              /* the tape cleared (the last record's echoes) before it is read: */
+        g_end_t = 0.0f;                          /* its reads faded first (10 ms) */
+        end_fall = 1.0f / (0.01f * SR);
+        wipe_n = TAPE_N;
         wipe_p = tape_w + 1;
+        g_fb = 0.0f;
         if (frand() < 0.4f) {                    /* the record starts muffled, opening after four bars */
             float r = fm_clampf(song.r * (1.0f + (0.4f - S[0]) * 0.25f), 0.45f, 0.97f);
             uint32_t bar4 = (uint32_t)(16.0f * 60.0f / (float)song.tempo / r * SR);
@@ -1863,8 +1881,11 @@ static void chunk(float *l, float *r, uint32_t n)
                 wipe_p -= TAPE_N;
             tape[wipe_p++] = 0;
         }
-        if (!wipe_n)
+        g_fb = 0.0f;                             /* (nothing fed back meanwhile: it would write the old record again) */
+        if (!wipe_n) {
             g_end_t = 1.0f;
+            end_fall = 0.0f;
+        }
     }
     if (drop_end && (int32_t)(now - drop_end) >= 0) {
         drop_end = 0;
