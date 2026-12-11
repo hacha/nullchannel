@@ -251,6 +251,8 @@ static void voices_render(float *src, float *jb, uint32_t n)
  * drawn the voice. One voice, a line: a note arriving while one sounds glides to it (a melisma on the same vowel; a
  * new vowel is a new syllable: a dip, the formants moving); the vibrato comes in on a held note */
 static const float VOW[5][2] = {{850, 1220}, {560, 900}, {380, 1300}, {550, 2100}, {330, 2700}};   /* a o u e i */
+/* a syllable's onset: where the formants start before gliding to the vowel (a nasal n/m, a y, a w), or none */
+static const float ONSET[3][2] = {{280, 1300}, {300, 2400}, {320, 700}};
 static struct {
     svf_t b1, b2, b3;
     float ph, inc, inc_t, gk;                    /* the pitch (turns a sample), its target, the glide */
@@ -266,6 +268,8 @@ static void vox_start(float midi, float vel, float r, uint32_t dur, int32_t wait
 {
     float inc = mtof(midi) * r * (1.0f / SR);
     int legato = vx.on && !vx.cut && (vx.stage < 2 || vx.env > 0.3f * vx.peak);
+    uint32_t h = (sd + 11u) * 2246822519u;       /* the syllable's own chance */
+    int on = (int)(h >> 29);                     /* 0..7: an onset for some (0-2), none for the rest */
     vx.cut = 0;
     if (vow < 0 || vow > 4)
         vow = 0;
@@ -274,7 +278,7 @@ static void vox_start(float midi, float vel, float r, uint32_t dur, int32_t wait
     vx.f2_t = VOW[vow][1] * r;
     vx.r = r;
     if (!legato) {                               /* a breath, then the note */
-        vx.inc = inc;
+        vx.inc = inc * 0.972f;                   /* a scoop up into the note (half a semitone) */
         vx.f1 = vx.f1_t;
         vx.f2 = vx.f2_t;
         vx.env = 0.0f;
@@ -289,14 +293,20 @@ static void vox_start(float midi, float vel, float r, uint32_t dur, int32_t wait
         vx.lpk = 1.0f - fm_expf(-FM_TWO_PI * 3600.0f * r / SR);
     } else if (vow != vx.vow)
         vx.dip = 1.0f;                           /* a new syllable: a consonant's dip */
+    if ((!legato || vow != vx.vow) && on < 3) {  /* the onset: the formants start there and glide to the vowel */
+        vx.f1 = ONSET[on][0] * r;
+        vx.f2 = ONSET[on][1] * r;
+        svf_set(&vx.b1, vx.f1, 6.0f);
+        svf_set(&vx.b2, vx.f2, 9.0f);
+    }
     vx.vow = (uint8_t)vow;
     vx.gk = tc(0.07f / r);
     vx.fk = tc(0.05f / r);
     vx.peak = 0.16f * vel;
     vx.a_inc = vx.peak / (0.06f / r * SR);
     vx.r_k = tc(0.16f / r);
-    vx.vinc = 5.3f * r * (1.0f / SR);
-    vx.vdep = 0.013f;
+    vx.vinc = (4.8f + (float)((h >> 8) & 255u) * (1.2f / 255.0f)) * r * (1.0f / SR);   /* each note its own vibrato */
+    vx.vdep = 0.009f + (float)((h >> 16) & 255u) * (0.008f / 255.0f);
     vx.vg_inc = 1.0f / (0.35f / r * SR);
     if (!legato)
         vx.vph = 0.0f;
