@@ -1387,9 +1387,11 @@ static uint32_t bar_next(uint32_t t0)
     echo_t = fm_minf(5.5f, c.beat * 1.5f / SR);
     if (!lingering)
         tape_len_t = echo_t * TAPE_SR;
-    if (pr_mode == PR_PLAY && bar > 1 && !lingering && !rec_ending && (int32_t)(t0 - linger_plan) > 0 &&
-        frand() < PROD[st_kind].loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1])) {   /* (by the bar's length:
-                                                  * slow programmes as readily, a second, as fast ones) */
+    if (pr_mode == PR_PLAY && bar > 1 && bar % 4 == 0 && !lingering && !rec_ending &&
+        (int32_t)(t0 - linger_plan) > 0 &&
+        frand() < PROD[st_kind].loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1]) * (bar % 8 == 0 ? 5.0f : 3.0f)) {
+        /* at a phrase's start (most at a section's), by the bar's length (slow programmes as readily, a second, as
+         * fast ones) */
         loop_begin(t0);
         seam_at(t0, 1);                          /* the loop's start: a cut, the clock noted */
     }
