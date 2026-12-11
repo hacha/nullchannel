@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+"""NULL CHANNEL's Japanese on the screen: each line it shows, drawn once here from Noto Sans JP (SIL OFL 1.1) into a
+4-bit alpha bitmap, and written as app/jp_text.h. The firmware's fonts have no Japanese; these lines are the only
+Japanese it draws. Run it again after changing LINES:
+
+    python3 tools/gen_jp.py [path to NotoSansJP-VariableFont_wght.ttf]
+
+(default: ~/Library/Fonts/NotoSansJP-VariableFont_wght.ttf, or $NOTO_JP). Needs Pillow."""
+import os
+import sys
+from PIL import Image, ImageDraw, ImageFont
+
+# (name, text, px, weight): the lines; DIGITS makes ０..９ at a size as name0..name9
+LINES = [
+    ("TITLE", "ＮＵＬＬ　ＣＨＡＮＮＥＬ", 16, 700),
+    ("SUB", "むなしさの専門放送", 12, 700),
+    ("CH", "ＣＨ　", 14, 700),
+    ("PROG", "番組　", 11, 700),
+    ("W_UNTITLED", "ＵＮＴＩＴＬＥＤ", 9, 400),
+    ("W_LOOP", "ＬＯＯＰ＿０２", 9, 400),
+    ("W_SKY", "空．ＢＭＰ", 9, 400),
+    ("W_MEMO", "ｍｅｍｏ", 9, 400),
+    ("D_OK", "ＯＫ", 8, 400),
+    ("D_DONE", "完了しました", 8, 400),
+    ("I_DREAM", "夢", 8, 400),
+    ("I_GHOST", "ｇｈｏｓｔ", 8, 400),
+    ("I_TRASH", "ｔｒａｓｈ", 8, 400),
+    ("I_SKY", "空", 8, 400),
+    ("COMPANY", "ＴＨＥ　ＣＯＭＰＡＮＹ", 13, 700),
+    ("TICKER", "本日も快適な一日を　　すべては順調です　　ご覧いただいているのはあなたです　　", 10, 400),
+    ("SIDE_A", "ＳＩＤＥ　Ａ", 10, 700),
+    ("F", "Ｆ", 15, 700),
+    ("UP", "▲", 15, 700),
+    ("DOWN", "▼", 15, 700),
+    ("INDEX", "四半期　快適指数", 11, 700),
+    ("RISE", "▲　＋", 10, 400),
+    ("PCT", "％", 10, 400),
+    ("AGENDA", "本日の議題", 15, 700),
+    ("A_1", "・快適について", 12, 400),
+    ("A_2", "・快適の今後", 12, 400),
+    ("A_3", "・快適", 12, 400),
+    ("PAGE", "１／１", 9, 400),
+    ("GLO", "ＧＬＯ", 13, 700),
+    ("G_LEVEL", "音量", 11, 400),
+    ("G_AUTO", "ひとりでに変わる", 11, 400),
+    ("G_LIGHT", "部屋の明かり", 11, 400),
+    ("G_ON", "する", 11, 400),
+    ("G_OFF", "しない", 11, 400),
+    ("G_LOAD", "負荷", 9, 400),
+]
+DIGITS = [("N14_", 14, 700), ("N11_", 11, 700), ("N15_", 15, 700), ("N10_", 10, 400)]
+
+
+def render(font_path, text, px, weight):
+    f = ImageFont.truetype(font_path, px)
+    try:
+        f.set_variation_by_axes([weight])
+    except (OSError, AttributeError):
+        pass                                           # (a font without the axis: its own weight)
+    asc, desc = f.getmetrics()
+    w = int(f.getlength(text)) + 2
+    h = asc + desc
+    im = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(im).text((0, 0), text, font=f, fill=255)
+    box = im.getbbox()
+    if box:                                            # keep the top (the line's place), trim the right
+        im = im.crop((0, 0, box[2], h))
+    return im, asc
+
+
+def main():
+    font = sys.argv[1] if len(sys.argv) > 1 else os.environ.get(
+        "NOTO_JP", os.path.expanduser("~/Library/Fonts/NotoSansJP-VariableFont_wght.ttf"))
+    lines = list(LINES)
+    for pre, px, wt in DIGITS:
+        for d in range(10):
+            lines.append((f"{pre}{d}", chr(0xFF10 + d), px, wt))
+    data, table, names = bytearray(), [], []
+    for name, text, px, wt in lines:
+        im, asc = render(font, text, px, wt)
+        w, h = im.size
+        off = len(data)
+        px_ = list(im.tobytes())
+        for y in range(h):
+            for x in range(0, w, 2):
+                a = px_[y * w + x] >> 4
+                b = px_[y * w + x + 1] >> 4 if x + 1 < w else 0
+                data.append(a << 4 | b)
+        table.append((off, w, h, asc))
+        names.append((name, text))
+    out = os.path.join(os.path.dirname(__file__), "..", "app", "jp_text.h")
+    with open(out, "w", encoding="utf-8") as o:
+        o.write("/* SPDX-License-Identifier: GPL-3.0-only\n * Copyright (C) 2026 hacha\n"
+                " * Glyphs drawn from Noto Sans JP, (c) 2014-2021 Adobe, with Reserved Font Name 'Source', SIL OFL 1.1\n"
+                " * (assets/NotoSansJP-OFL.txt). */\n")
+        o.write("/* Made by tools/gen_jp.py: NULL CHANNEL's Japanese lines, each a 4-bit alpha bitmap (two pixels a "
+                "byte, the\n * left one high), its width, height and baseline. Do not edit: change LINES there. */\n")
+        o.write("#pragma once\n#include <stdint.h>\n\nenum {\n")
+        for name, text in names:
+            o.write(f"    JP_{name},   /* {text} */\n")
+        o.write("    JP_N\n};\n")
+        o.write("static const struct {\n    uint32_t off;\n    uint16_t w;\n    uint8_t h, asc;\n} JP[JP_N] = {\n")
+        for off, w, h, asc in table:
+            o.write(f"    {{{off}u, {w}u, {h}u, {asc}u}},\n")
+        o.write("};\n")
+        o.write(f"static const uint8_t JP_DATA[{len(data)}] = {{\n")
+        for i in range(0, len(data), 24):
+            o.write("    " + ", ".join(str(b) for b in data[i:i + 24]) + ",\n")
+        o.write("};\n")
+    print(f"jp_text.h: {len(names)} lines, {len(data)} bytes")
+
+
+if __name__ == "__main__":
+    main()

@@ -16,6 +16,7 @@ void nc_channel(int ch, int prog);       /* change channel (static between) or p
 void nc_state(const float s[4]);         /* the hidden state, 0..1 each: sink, linger, distance, wear */
 void nc_key(int k);                      /* a key: something may catch, or not */
 void nc_mute(int on);
+void nc_snow(int on);                    /* only the snow while on (the set warming up) */
 
 /* (UI) read only */
 extern volatile uint8_t nc_stuck;        /* a fragment is looping */

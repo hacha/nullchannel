@@ -1021,6 +1021,8 @@ void nc_key(int k)
     key_hits++;
 }
 void nc_mute(int on) { muted = on; }
+static volatile int snow;
+void nc_snow(int on) { snow = on; }
 
 static void chunk(float *l, float *r, uint32_t n)
 {
@@ -1052,6 +1054,11 @@ static void chunk(float *l, float *r, uint32_t n)
     if (gate_open_at && (int32_t)(now - gate_open_at) >= 0) {
         gate_open_at = 0;
         t_src = playing_ok ? 1.0f : 0.0f;
+    }
+    if (snow) {                                  /* the set warming up: only the snow, the music waiting behind it */
+        static_end = now + n + 1u;
+        gate_open_at = now + (uint32_t)(0.15f * SR);
+        t_src = 0.0f;
     }
     nc_static = static_end && (int32_t)(static_end - now) > 0;
     if (playing_ok)

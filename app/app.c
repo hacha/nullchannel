@@ -8,9 +8,31 @@
  * and off; GLO (for now) shows the CPU's load. Left alone, the set changes channel by itself; touched, less often. */
 #include <stddef.h>
 #include "fastmath.h"
+#if defined PLAT_HOST && !defined __EMSCRIPTEN__
+#include <stdlib.h>
+#endif
 
 #define NPROG 12                                 /* programmes a channel (three kinds, each again in other colours) */
 static const uint8_t CH_NUM[NC_NCH] = {3, 6, 9, 12};
+
+/* -------------------------------------------------------------- settings --- */
+#define SET_MAGIC 0x4E434831u                    /* "NCH1" */
+typedef struct {
+    uint32_t magic;
+    uint8_t level;                               /* 0..10: the sound's level (GLO) */
+    uint8_t autozap;                             /* it changes by itself */
+    uint8_t lights;                              /* the keys' lights flicker */
+    uint8_t rsv;
+} settings_t;
+static settings_t set;
+static void settings_defaults(void)
+{
+    set.magic = SET_MAGIC;
+    set.level = 10;
+    set.autozap = 1;
+    set.lights = 1;
+    set.rsv = 0;
+}
 
 /* ------------------------------------------------------------------ audio --- */
 static float eng_l[APP_BLOCK], eng_r[APP_BLOCK], gain_now;
@@ -24,7 +46,7 @@ static uint32_t host_samples;
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     uint32_t i, t0 = plat_ticks24(), pct, budget;
-    float gain = (float)master_q12 / 4096.0f * 8388000.0f;
+    float gain = (float)master_q12 / 4096.0f * 8388000.0f * (float)set.level * 0.1f;
     nc_render(eng_l, eng_r, n);
     budget = n * 1000000u / 44100u * PLAT_TICKS_PER_US;
     pct = (plat_ticks24() - t0) * 1000u / budget;   /* per mille of the block's time */
@@ -58,7 +80,7 @@ void app_panic(void) { nc_mute(1); }
 
 /* --------------------------------------------------------------- the set --- */
 static struct {
-    int ch, prog, on, cpu_shown;
+    int ch, prog, on;
     float s[4];                                  /* the hidden state */
     uint32_t touched;                            /* when a hand was last on it */
     uint32_t next_zap;                           /* when it changes channel by itself */
@@ -67,6 +89,11 @@ static struct {
     int32_t slip, slip_y, slip_h;
     float kv[NE], bar_v;                         /* the knobs' own values, for their bar only */
     uint32_t last_draw, frame;
+    uint32_t boot_until;                         /* the set warming up: the snow and its name */
+    uint32_t glo_until;                          /* GLO's panel open */
+    int glo_row;                                 /* the row turned last */
+    uint8_t set_dirty;
+    uint32_t off_at;                             /* switched off: the picture shrinks to a line */
     char msg[2][24];
     uint32_t msg_until;
 } ui;
@@ -82,6 +109,10 @@ void app_init(void)
 {
     int i;
     nc_init();
+    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC ||
+        set.level > 10u || set.autozap > 1u || set.lights > 1u)
+        settings_defaults();
+    nc_snow(1);
     ui.ch = 0;
     ui.prog = 0;
     ui.on = 1;
@@ -142,6 +173,16 @@ static void knob(int k, int32_t d, uint32_t now)
     ui.bar_until = now + 1200u;
 }
 
+static void glo_close(uint32_t now)
+{
+    (void)now;
+    ui.glo_until = 0;
+    if (ui.set_dirty) {
+        ui.set_dirty = 0;
+        plat_store_save(OBJ_SETTINGS, &set, sizeof set);
+    }
+}
+
 static void input(uint32_t now)
 {
     uint32_t b = plat_buttons(), k = plat_keys(), down = b & ~ui.btn, kd = k & ~ui.keys;
@@ -161,8 +202,21 @@ static void input(uint32_t now)
         if (e == EN_ALGO || e == EN_PRESET)
             continue;
         if ((d = plat_enc(e)) != 0) {
-            knob(e, d, now);
             ui.touched = now;
+            if (now < ui.glo_until && e >= EN_K1 && e <= EN_K3) {   /* GLO's panel: K1 the level, K2 by itself,
+                                                  * K3 the lights */
+                if (e == EN_K1) {
+                    int v = (int)set.level + (int)d;
+                    set.level = (uint8_t)(v < 0 ? 0 : v > 10 ? 10 : v);
+                } else if (e == EN_K2)
+                    set.autozap = d > 0;
+                else
+                    set.lights = d > 0;
+                ui.glo_row = e - EN_K1;
+                ui.set_dirty = 1;
+                ui.glo_until = now + 6000u;
+            } else
+                knob(e, d, now);
         }
     }
     if (kd) {
@@ -180,16 +234,34 @@ static void input(uint32_t now)
     if (down & (1u << B_PLAY)) {
         ui.on = !ui.on;
         nc_mute(!ui.on);
+        ui.off_at = ui.on ? 0u : (now ? now : 1u);
         ui.touched = now;
     }
-    if (down & (1u << B_GLO)) {                  /* (for now) the load: from here */
-        ui.cpu_shown = !ui.cpu_shown;
-        st_peak = 0;
-        st_sum = st_n = 0;
+    if (down & (1u << B_GLO)) {                  /* the settings: open, or closed (and kept) */
+        if (now < ui.glo_until)
+            glo_close(now);
+        else {
+            ui.glo_until = now + 6000u;
+            ui.glo_row = -1;
+            st_peak = 0;                         /* (the load: from here) */
+            st_sum = st_n = 0;
+        }
     }
-    if (down & ~((1u << B_PLAY) | (1u << B_GLO))) {   /* the other buttons: a small thing, or nothing */
-        if (urnd() & 1u)
-            ui.roll_until = now + 150u;
+    if (down & ~((1u << B_PLAY) | (1u << B_GLO))) {   /* the other buttons: some button of a remote; a small thing,
+                                                  * or nothing */
+        uint32_t r = urnd() % 10u;
+        if (r < 4u) {
+            ui.slip = (int32_t)(urnd() % 30u) - 15;
+            ui.slip = ui.slip ? ui.slip : 9;
+            ui.slip_y = (int32_t)(urnd() % 230u);
+            ui.slip_h = 2 + (int32_t)(urnd() % 30u);
+            ui.slip_until = now + 120u;
+        } else if (r < 6u) {
+            int i2 = (int)(urnd() % 4u);
+            ui.s[i2] = fm_clampf(ui.s[i2] + (ufrand() - 0.5f) * 0.3f, 0.0f, 1.0f);
+            nc_state(ui.s);
+        } else if (r < 7u)
+            ui.osd_until = now + 1200u;
         ui.touched = now;
     }
     if (b | k)
@@ -211,12 +283,12 @@ static void num_text(char *t, uint32_t v, int w)
 
 #include "scenes.c"
 
-static void pic_static(void)                     /* the snow between channels */
+static void pic_static(uint32_t level)           /* the snow between channels; level of 256 */
 {
     int32_t x, y;
     for (y = 0; y < (int32_t)cv_h; y++)
         for (x = 0; x < 240; x += 2) {
-            uint32_t v = urnd() & 255u;
+            uint32_t v = (urnd() & 255u) * level >> 8;
             uint16_t c = swap16(RGB(v, v, v));
             cv_px[(uint32_t)y * 240u + (uint32_t)x] = c;
             cv_px[(uint32_t)y * 240u + (uint32_t)x + 1u] = c;
@@ -229,11 +301,6 @@ static void pic_bars(void)                       /* the colour bars, a moment af
     for (i = 0; i < 7; i++)
         rect(i * 240 / 7, 0, 240 / 7 + 1, 173, BAR[i], 256);
     rect(0, 173, 240, 67, 0x101010u, 256);
-}
-static void osd_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s)   /* green, a shadow under it */
-{
-    cv_text(x + 1, y + 1, f, s, RGB(0, 0, 0));
-    cv_text(x, y, f, s, RGB(109, 255, 138));
 }
 
 static uint32_t draw_ms;
@@ -256,12 +323,26 @@ static void draw(uint32_t now)
     for (band = 0; band < 2; band++) {
         int32_t y0 = band * 120;
         band_begin(y0, 120);
-        if (!ui.on) {
+        if (!ui.on) {                            /* off: the picture shrinks to a line, a dot, then dark */
+            uint32_t k = now - ui.off_at;
+            if (ui.off_at && k < 400u) {
+                int32_t hw = k < 250u ? 120 - (int32_t)(k * 110u / 250u) : (int32_t)(10u - (k - 250u) * 10u / 150u);
+                int32_t hh = k < 120u ? 120 - (int32_t)(k * 119u / 120u) : 1;
+                rect(120 - hw, 120 - hh, 2 * hw, 2 * hh, 0xe8f4ffu, 256);
+            }
+            cv_blit(0, (uint32_t)y0);
+            continue;
+        }
+        if (now < ui.boot_until) {               /* warming up: the snow, the name */
+            pic_static(140);
+            glass(y0, 120, 0, 0.0f, now);
+            jp_shadow(JP_TITLE, 120 - JP[JP_TITLE].w / 2, 112, 0xff9ad5u);
+            jp_shadow(JP_SUB, 120 - JP[JP_SUB].w / 2, 136, 0x7ef0ffu);
             cv_blit(0, (uint32_t)y0);
             continue;
         }
         if (nc_static)
-            pic_static();
+            pic_static(256);
         else if (now < ui.bars_until && ui.bars_until - now < 300u)
             pic_bars();
         else {
@@ -287,15 +368,15 @@ static void draw(uint32_t now)
         }
         glass(y0, 120, (ui.prog / 3) % 4, ui.s[3], now);
         if (band == 0 && (now < ui.osd_until || nc_static)) {   /* the channel, green, top left */
-            char t[8];
-            t[0] = 'C';
-            t[1] = 'H';
-            t[2] = ' ';
-            num_text(t + 3, CH_NUM[ui.ch], 2);
-            osd_text(14, 12, &FONT_B, t);
+            int32_t x = jp(JP_CH, 15, 27, 0x000000u, 154);
+            jp_num(JP_N14_0, CH_NUM[ui.ch], 2, x, 27, 0x000000u, 154);
+            x = jp(JP_CH, 14, 26, 0x6dff8au, 256);
+            jp_num(JP_N14_0, CH_NUM[ui.ch], 2, x, 26, 0x6dff8au, 256);
             if (nc_static || ui.osd_until - now > 1200u) {
-                num_text(t, (uint32_t)(ui.prog + 1), 2);
-                osd_text(14, 32, &FONT_XS, t);
+                x = jp(JP_PROG, 15, 45, 0x000000u, 154);
+                jp_num(JP_N11_0, (uint32_t)(ui.prog + 1), 2, x, 45, 0x000000u, 154);
+                x = jp(JP_PROG, 14, 44, 0x6dff8au, 256);
+                jp_num(JP_N11_0, (uint32_t)(ui.prog + 1), 2, x, 44, 0x6dff8au, 256);
             }
         }
         if (band == 1 && now < ui.bar_until) {   /* a knob: a bar with no name */
@@ -303,22 +384,35 @@ static void draw(uint32_t now)
             for (i = 0; i < 16; i++)
                 rect(40 + i * 10, 206, 7, 10, 0x6dff8au, i < n ? 256 : 46);
         }
-        if (band == 1 && ui.cpu_shown) {         /* the load (% of the block's time): now, the mean and the peak since
-                                                  * GLO, blocks over 90 %; the audio's underruns since boot */
-            static const char *const LBL[6] = {"NOW", "MEAN", "PEAK", "OVER", "XRUN", "DRAW"};
-            uint32_t v[6], i;
-            v[0] = st_last / 10u;
-            v[1] = st_n ? st_sum / st_n / 10u : 0u;
-            v[2] = st_peak / 10u;
-            v[3] = st_over;
-            v[4] = plat_xruns();
-            v[5] = draw_ms;                      /* the last picture's drawing, ms */
-            cv_rect(0, 150, 240, 50, C_BLACK);
-            for (i = 0; i < 6u; i++) {
-                char t[8];
-                cv_text(6 + 39 * (int32_t)i, 154, &FONT_XS, LBL[i], RGB(160, 160, 160));
-                num_text(t, v[i] > 9999u ? 9999u : v[i], v[i] > 999u ? 4 : 3);
-                cv_text(6 + 39 * (int32_t)i, 172, &FONT_B, t, RGB(255, 255, 255));
+        if (now < ui.glo_until) {                /* GLO: the set's own settings, the load under them */
+            static const uint8_t LBL[3] = {JP_G_LEVEL, JP_G_AUTO, JP_G_LIGHT};
+            int32_t r;
+            rect(30, 60, 180, 140, 0x080410u, 220);
+            jp_shadow(JP_GLO, 44, 84, 0xb9a4ffu);
+            for (r = 0; r < 3; r++) {
+                int32_t base = 110 + r * 24, i;
+                uint32_t vc = r == ui.glo_row ? 0xffffffu : 0xb9a4ffu;
+                jp(LBL[r], 44, base, 0xd9d2eau, 256);
+                if (r == 0)
+                    for (i = 0; i < 10; i++)
+                        rect(110 + i * 9, base - 9, 6, 9, i < set.level ? vc : 0x3a2f4fu, 256);
+                else
+                    jp((r == 1 ? set.autozap : set.lights) ? JP_G_ON : JP_G_OFF, 150, base, vc, 256);
+            }
+            {
+                char t[40];
+                uint32_t v[4], i, n = 0;
+                v[0] = st_n ? st_sum / st_n / 10u : 0u;   /* the audio's mean and peak (%), underruns, the drawing (ms) */
+                v[1] = st_peak / 10u;
+                v[2] = plat_xruns();
+                v[3] = draw_ms;
+                for (i = 0; i < 4u; i++) {
+                    num_text(t + n, v[i] > 999u ? 999u : v[i], 3);
+                    n += 3;
+                    t[n++] = i < 3u ? ' ' : 0;
+                }
+                jp(JP_G_LOAD, 44, 186, 0x8f86a8u, 256);
+                cv_text(72, 176, &FONT_T, t, RGB(143, 134, 168));
             }
         }
         if (band == 0 && ui.msg_until && now < ui.msg_until)
@@ -355,7 +449,7 @@ static void lights(uint32_t now)
             }
         }
     }
-    if (ui.on)
+    if (ui.on && set.lights)
         for (i = 0; i < NKEYS; i++) {
             if (lt.lv[i] == 3u)
                 lit |= 1u << i;
@@ -378,15 +472,34 @@ void app_ui_init(void)
 {
     glass_init();
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    ui.osd_until = plat_ms() + 2500u;
     zap_next(plat_ms());
+    if (!ui.frame) {                             /* the first screen since power-on: the set warms up */
+        ui.boot_until = plat_ms() + 3000u;
+#if defined PLAT_HOST && !defined __EMSCRIPTEN__
+        if (!getenv("NC_BOOT"))                  /* (the host's tests start at the channel) */
+            ui.boot_until = 0;
+#endif
+        if (!ui.boot_until) {
+            nc_snow(0);
+            ui.osd_until = plat_ms() + 2500u;
+        }
+    }
 }
 
 void app_frame(void)
 {
     uint32_t now = plat_ms();
     input(now);
-    if (ui.on && (int32_t)(now - ui.next_zap) >= 0) {   /* left alone, it changes by itself */
+    if (ui.boot_until && now >= ui.boot_until) {   /* warmed up: the channel */
+        ui.boot_until = 0;
+        nc_snow(0);
+        ui.osd_until = now + 3000u;
+    }
+    if (ui.glo_until && now >= ui.glo_until)
+        glo_close(now);
+    if (!set.autozap)
+        ui.next_zap = now + 60000u;
+    if (ui.on && !ui.boot_until && (int32_t)(now - ui.next_zap) >= 0) {   /* left alone, it changes by itself */
         if (ufrand() < 0.6f)
             tune((ui.ch + 1 + (int)(urnd() % (NC_NCH - 1))) % NC_NCH, (int)(urnd() % NPROG), now);
         else
@@ -426,6 +539,12 @@ int app_expect(const char *what, int *got)
         *got = nc_static;
     else if (!strcmp(what, "steals"))
         *got = (int)nc_steals;
+    else if (!strcmp(what, "level"))
+        *got = set.level;
+    else if (!strcmp(what, "autozap"))
+        *got = set.autozap;
+    else if (!strcmp(what, "glo"))
+        *got = plat_ms() < ui.glo_until;
     else if (!strcmp(what, "on"))
         *got = ui.on;
     else if (!strcmp(what, "nonfinite"))

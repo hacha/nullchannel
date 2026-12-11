@@ -183,9 +183,46 @@ static void poly_fill(const int16_t (*p)[2], int n, int32_t dx, int32_t dy, shad
         }
     }
 }
-static void text_dim(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint32_t c)
+
+/* the Japanese lines (jp_text.h, made by tools/gen_jp.py): each drawn with its alpha over what is there */
+#include "jp_text.h"
+static int32_t jp(int id, int32_t x, int32_t base, uint32_t c, int32_t a)   /* at a baseline, as text is set;
+                                                  * returns the end */
 {
-    cv_text(x, y, f, s, c565(c));
+    int32_t w = JP[id].w, h = JP[id].h, y0 = base - JP[id].asc, i, j, bpr = (w + 1) / 2;
+    const uint8_t *d = JP_DATA + JP[id].off;
+    if (y0 + h + cv_oy <= cv_y0 || y0 + cv_oy >= cv_y1)
+        return x + w;
+    for (j = 0; j < h; j++)
+        for (i = 0; i < w; i++) {
+            uint32_t v = d[j * bpr + i / 2];
+            v = (i & 1) ? (v & 15u) : (v >> 4);
+            if (v)
+                pblend(x + i, y0 + j, c, (int32_t)v * a / 15);
+        }
+    return x + w;
+}
+static int32_t jp_mid(int id, int32_t cx, int32_t base, uint32_t c, int32_t a)   /* centred on cx */
+{
+    return jp(id, cx - JP[id].w / 2, base, c, a);
+}
+static int32_t jp_num(int zero, uint32_t v, int n, int32_t x, int32_t base, uint32_t c, int32_t a)   /* n digits,
+                                                  * full width */
+{
+    int i;
+    char d[8];
+    for (i = n - 1; i >= 0; i--) {
+        d[i] = (char)(v % 10u);
+        v /= 10u;
+    }
+    for (i = 0; i < n; i++)
+        x = jp(zero + d[i], x, base, c, a) + 1;
+    return x;
+}
+static void jp_shadow(int id, int32_t x, int32_t base, uint32_t c)   /* the set's own captions: a shadow under */
+{
+    jp(id, x + 1, base + 1, 0x000000u, 200);
+    jp(id, x, base, c, 256);
 }
 
 /* ------------------------------------------------------------- scenes --- */
@@ -252,10 +289,9 @@ static void pic_song(const pic_t *p)
 static void pic_haze(const pic_t *p)
 {
     static const struct {
-        int16_t x, y, w, h;
-        const char *title;
-    } WIN[4] = {{18, 30, 120, 90, "UNTITLED"}, {90, 70, 130, 96, "LOOP_02"}, {40, 120, 140, 84, "SKY.BMP"},
-                {110, 22, 100, 70, "memo"}};
+        int16_t x, y, w, h, title;
+    } WIN[4] = {{18, 30, 120, 90, JP_W_UNTITLED}, {90, 70, 130, 96, JP_W_LOOP}, {40, 120, 140, 84, JP_W_SKY},
+                {110, 22, 100, 70, JP_W_MEMO}};
     float t = (float)p->t * 0.001f;
     int32_t y, i;
     for (y = 0; y < H; y++)
@@ -267,7 +303,7 @@ static void pic_haze(const pic_t *p)
         const int32_t a = 158;                   /* .62 */
         rect(X, Y, ww, wh, 0xc9c3d6u, a);
         rect_hgrad(X + 2, Y + 2, ww - 4, 11, 0x3a2a8cu, 0xd47ad8u, a);
-        text_dim(X + 5, Y + 1, &FONT_T, WIN[i].title, 0xf0ecf6u);
+        jp(WIN[i].title, X + 5, Y + 11, 0xffffffu, a);
         rect(X + ww - 12, Y + 4, 8, 7, 0xc9c3d6u, a);
         rect_vgrad(X + 4, Y + 16, ww - 8, wh - 20, i & 1 ? 0x7ef0ffu : 0xff9ad5u, 0x2b1a4au, a);
     }
@@ -318,7 +354,6 @@ static void pic_mall(const pic_t *p)
 /* CH 12: a company that is not. A globe turning, its name, graphs of nothing, a ticker that reassures */
 static void pic_corp(const pic_t *p)
 {
-    static const char MSG[] = "HAVE A COMFORTABLE DAY TODAY      EVERYTHING IS PROCEEDING      THE ONE WATCHING IS YOU      ";
     const float cx = 120, cy = 92, r = 50;
     float t = (float)p->t * 0.001f, a = t * 0.5f;
     int32_t y, k, i, tw, x0;
@@ -331,8 +366,7 @@ static void pic_corp(const pic_t *p)
         float yy = cy + (float)k * r / 3.0f, ww = fm_sqrtf(r * r - ((float)k * r / 3.0f) * ((float)k * r / 3.0f));
         ellipse(cx, yy, ww, ww * 0.18f, 0x7ef0ffu, 218);
     }
-    tw = text_w(&FONT_B, "THE COMPANY");
-    text_dim(120 - tw / 2, (int32_t)(cy + r) + 8, &FONT_B, "THE COMPANY", 0xff9ad5u);
+    jp_mid(JP_COMPANY, 120, (int32_t)(cy + r) + 20, 0xff9ad5u, 256);
     for (i = 0; i < 7; i++) {
         int32_t h = 8 + (int32_t)((fm_sinf(t * 0.8f + (float)i * 1.3f + (float)p->prog) + 1.0f) * 0.5f * 30.0f);
         rect(20 + i * 12, 196 - h, 8, h, i & 1 ? 0x7ef0ffu : 0xb9a4ffu, 256);
@@ -341,10 +375,10 @@ static void pic_corp(const pic_t *p)
         line_a((float)(130 + i * 11), 190.0f - (fm_cosf(t * 0.6f + (float)i) + 1.0f) * 14.0f, (float)(130 + (i + 1) * 11),
                190.0f - (fm_cosf(t * 0.6f + (float)(i + 1)) + 1.0f) * 14.0f, 0xffe58fu, 256);
     rect(0, 214, W, 16, 0x120a2au, 256);
-    tw = text_w(&FONT_T, MSG);
+    tw = JP[JP_TICKER].w;
     x0 = W - (int32_t)((p->t * 28u / 1000u) % (uint32_t)tw);
-    text_dim(x0, 216, &FONT_T, MSG, 0xffe58fu);
-    text_dim(x0 + tw, 216, &FONT_T, MSG, 0xffe58fu);
+    jp(JP_TICKER, x0, 226, 0xffe58fu, 256);
+    jp(JP_TICKER, x0 + tw, 226, 0xffe58fu, 256);
 }
 
 /* ---------------------------------------------- the other programmes --- */
@@ -438,7 +472,7 @@ static void pic_disc(const pic_t *p)
     static const uint32_t RING[6] = {0xffffffu, 0xffb3e0u, 0xb3f0ffu, 0xfff3b0u, 0xd9b3ffu, 0xffffffu};
     float a = p->stuck ? -(float)(p->stuck_ms % 500u) * 0.004f : (float)p->t * 0.0012f;
     float a0 = a * 0.15915494f;
-    int32_t y, x, i, tw;
+    int32_t y, x, i;
     for (y = 0; y < 240; y++)
         hspan(0, 240, y, grad3(y, 0, 240, 0xffd6eau, 0xc7b5ffu, 0x8fd8f0u), 256);
     for (i = 0; i < 12; i++) {
@@ -464,12 +498,11 @@ static void pic_disc(const pic_t *p)
     }
     ellipse_fill(120, 112, 24, 24, 0xffffffu, 154);
     ellipse_fill(120, 112, 9, 9, 0xc7b5ffu, 256);
-    tw = text_w(&FONT_T, "SIDE A");
-    text_dim(120 - tw / 2, 214, &FONT_T, "SIDE A", 0x5b3d8cu);
+    jp_mid(JP_SIDE_A, 120, 224, 0x5b3d8cu, 256);
 }
 
 /* CH 06 (2): dialogs, one after another, each done */
-static void win(int32_t X, int32_t Y, int32_t w, int32_t h, const char *title)
+static void win(int32_t X, int32_t Y, int32_t w, int32_t h, int title)
 {
     rect(X, Y, w, h, 0xc9c3d6u, 256);
     rect(X, Y, w, 1, 0xffffffu, 256);
@@ -477,7 +510,7 @@ static void win(int32_t X, int32_t Y, int32_t w, int32_t h, const char *title)
     rect(X, Y + h - 1, w, 1, 0x6e6680u, 256);
     rect(X + w - 1, Y, 1, h, 0x6e6680u, 256);
     rect_hgrad(X + 2, Y + 2, w - 4, 10, 0x3a2a8cu, 0xd47ad8u, 256);
-    text_dim(X + 4, Y, &FONT_T, title, 0xffffffu);
+    jp(title, X + 4, Y + 10, 0xffffffu, 256);
 }
 static void pic_dialogs(const pic_t *p)
 {
@@ -486,18 +519,18 @@ static void pic_dialogs(const pic_t *p)
     rect(0, 0, 240, 240, 0x6fb3b8u, 256);
     for (k = 0; k < 12; k++) {
         int32_t X = -30 + (k * 12 + ph) % 280, Y = -10 + (k * 12 + ph) % 260;
-        win(X, Y, 112, 54, "OK");
+        win(X, Y, 112, 54, JP_D_OK);
         shape(WARN, 3, (float)X, (float)Y, 0, 0xffe58fu, 256);
-        text_dim(X + 36, Y + 22, &FONT_T, "COMPLETED", 0x2b1a4au);
+        jp(JP_D_DONE, X + 36, Y + 32, 0x2b1a4au, 256);
         rect(X + 72, Y + 38, 30, 11, 0xe6e0eeu, 256);
-        text_dim(X + 80, Y + 37, &FONT_T, "OK", 0x2b1a4au);
+        jp(JP_D_OK, X + 79, Y + 47, 0x2b1a4au, 256);
     }
 }
 
 /* CH 06 (3): a desktop of clouds, its icons, a cursor that wanders */
 static void pic_desktop(const pic_t *p)
 {
-    static const char *const ICON[4] = {"DREAM", "ghost", "trash", "SKY"};
+    static const uint8_t ICON[4] = {JP_I_DREAM, JP_I_GHOST, JP_I_TRASH, JP_I_SKY};
     static const float ARROW[7][2] = {{0, 0}, {0, 14}, {4, 10}, {8, 16}, {10, 15}, {7, 9}, {12, 9}};
     float t = (float)p->t * 0.001f, cx, cy;
     int32_t y, i, k;
@@ -512,7 +545,7 @@ static void pic_desktop(const pic_t *p)
         int32_t iy = 62 + i * 42;
         rect(14, iy, 18, 16, 0xfdf6ffu, 256);
         rect(16, iy + 2, 14, 3, 0x8f7ac0u, 256);
-        text_dim(10, iy + 18, &FONT_T, ICON[i], 0xffffffu);
+        jp(ICON[i], 10, iy + 28, 0xffffffu, 256);
     }
     cx = 120.0f + fm_sinf(t * 0.23f) * 70.0f + fm_sinf(t * 0.61f) * 12.0f;
     cy = 120.0f + fm_cosf(t * 0.17f) * 60.0f;
@@ -557,9 +590,7 @@ static void pic_escalator(const pic_t *p)
 /* CH 09 (3): inside the lift, the floors going by */
 static void pic_elevator(const pic_t *p)
 {
-    static const float UP[3][2] = {{0, 10}, {5, 0}, {10, 10}}, DOWN[3][2] = {{0, 0}, {10, 0}, {5, 10}};
     int32_t x, i, fl = 1 + (int32_t)(p->t / 5000u % 9u), up = (int32_t)(p->t / 45000u % 2u);
-    char t[4];
     for (x = 0; x < 240; x++) {
         int32_t u = x < 120 ? x * 256 / 120 : (240 - x) * 256 / 120;
         rect(x, 0, 1, 240, lerpc(0x8c8aa0u, 0xe8e4f2u, u), 256);
@@ -572,11 +603,9 @@ static void pic_elevator(const pic_t *p)
             rect(x, 60, 1, 170, 0xffffffu, a);
     }
     rect(90, 22, 60, 26, 0x1a1026u, 256);
-    t[0] = (char)('0' + fl);
-    t[1] = 'F';
-    t[2] = 0;
-    cv_text(102, 27, &FONT_B, t, c565(0xff9a6bu));
-    shape(up ? UP : DOWN, 3, 130, 30, 0, 0xff9a6bu, 256);
+    x = jp(JP_N15_0 + fl, 100, 41, 0xff9a6bu, 256);
+    jp(JP_F, x, 41, 0xff9a6bu, 256);
+    jp(up ? JP_UP : JP_DOWN, 132, 41, 0xff9a6bu, 256);
     rect(206, 110, 18, 46, 0x4a3f5cu, 256);
     for (i = 0; i < 4; i++)
         ellipse_fill(215, 118 + i * 11, 3, 3, 0xffd3a0u, 256);
@@ -586,15 +615,12 @@ static void pic_elevator(const pic_t *p)
 static void pic_chart(const pic_t *p)
 {
     static const uint32_t LC[3] = {0xff9ad5u, 0x7ef0ffu, 0xffe58fu};
-    static const float UP[3][2] = {{0, 9}, {5, 0}, {10, 9}};
     float t = (float)p->t * 0.001f;
-    int32_t i, k, tw;
-    char pc[8];
+    int32_t i, k, x;
     rect(0, 0, 240, 240, 0x0a0c26u, 256);
     for (i = 0; i < 12; i++)
         hspan(20, 230, 30 + i * 16, 0x7ef0ffu, 38);
-    tw = text_w(&FONT_T, "QUARTERLY COMFORT INDEX");
-    text_dim(228 - tw, 8, &FONT_T, "QUARTERLY COMFORT INDEX", 0xb9a4ffu);
+    jp(JP_INDEX, 228 - JP[JP_INDEX].w, 20, 0xb9a4ffu, 256);
     for (k = 0; k < 3; k++) {
         float px = 0, py = 0;
         for (i = 0; i <= 20; i++) {
@@ -608,17 +634,9 @@ static void pic_chart(const pic_t *p)
             py = Y;
         }
     }
-    shape(UP, 3, 140, 218, 0, 0x6dff8au, 256);
-    {
-        uint32_t v = 100u + p->t / 1000u % 900u;
-        pc[0] = '+';
-        pc[1] = (char)('0' + v / 100u);
-        pc[2] = (char)('0' + v / 10u % 10u);
-        pc[3] = (char)('0' + v % 10u);
-        pc[4] = '%';
-        pc[5] = 0;
-    }
-    text_dim(156, 215, &FONT_T, pc, 0x6dff8au);
+    x = jp(JP_RISE, 140, 226, 0x6dff8au, 256);
+    x = jp_num(JP_N10_0, 100u + p->t / 1000u % 900u, 3, x, 226, 0x6dff8au, 256);
+    jp(JP_PCT, x, 226, 0x6dff8au, 256);
 }
 
 /* CH 12 (3): a slide with nothing on it, and a cube */
@@ -628,15 +646,14 @@ static void pic_slide(const pic_t *p)
                                    {1, 1, 1}, {-1, 1, 1}};
     static const uint8_t E[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5},
                                      {2, 6}, {3, 7}};
-    static const char *const ITEM[3] = {"- ON COMFORT", "- THE FUTURE OF COMFORT", "- COMFORT"};
     float a = (float)p->t * 0.0007f, P[8][2], ca = fm_cosf(a), sa = fm_sinf(a), cb = fm_cosf(a * 0.6f), sb = fm_sinf(a * 0.6f);
     int32_t i;
     rect(0, 0, 240, 240, 0xf6f2fbu, 256);
     rect(0, 0, 240, 34, 0xb9a4ffu, 256);
     rect(0, 34, 240, 3, 0xff9ad5u, 256);
-    text_dim(20, 58, &FONT_B, "TODAY'S AGENDA", 0x3d2b55u);
+    jp(JP_AGENDA, 20, 72, 0x3d2b55u, 256);
     for (i = 0; i < 3; i++)
-        text_dim(24, 92 + i * 24, &FONT_XS, ITEM[i], 0x3d2b55u);
+        jp(JP_A_1 + i, 24, 104 + i * 24, 0x3d2b55u, 256);
     for (i = 0; i < 8; i++) {
         float X = (float)V[i][0] * ca - (float)V[i][2] * sa, Z = (float)V[i][0] * sa + (float)V[i][2] * ca;
         float Y = (float)V[i][1] * cb - Z * sb;
@@ -645,7 +662,7 @@ static void pic_slide(const pic_t *p)
     }
     for (i = 0; i < 12; i++)
         thick(P[E[i][0]][0], P[E[i][0]][1], P[E[i][1]][0], P[E[i][1]][1], 0x7ef0ffu, 256);
-    text_dim(204, 222, &FONT_T, "1 / 1", 0x8f7ac0u);
+    jp(JP_PAGE, 204, 230, 0x8f7ac0u, 256);
 }
 
 /* ---------------------------------------------------------- the glass --- */
