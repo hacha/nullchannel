@@ -1609,6 +1609,9 @@ static void fire(const ev_t *e, int32_t wait)
         if (!lingering && playing_ok) {
             lingering = 1;
             linger_end = e->t + e->dur;
+#if defined NC_DEBUG
+            fprintf(stderr, "fragment at %.1f s for %.1f s: ", (double)e->t / SR, (double)e->dur / SR);
+#endif
             frz_begin((int)e->aux, e->p, e->note);   /* the tape stops: its last stretch, again and again */
             t_dry = 0.0f;
             t_rd = 1.0f;
@@ -1772,6 +1775,12 @@ static void chunk(float *l, float *r, uint32_t n)
 #endif
         trk[rec_slot]++;
         tune_in(cur_ch, cur_prog, now + 64u);
+        if (frand() < 0.4f) {                    /* the record starts muffled, opening after four bars */
+            float r = fm_clampf(song.r * (1.0f + (0.4f - S[0]) * 0.25f), 0.45f, 0.97f);
+            uint32_t bar4 = (uint32_t)(16.0f * 60.0f / (float)song.tempo / r * SR);
+            ev_add(now + 64u, K_MUF, 0, 0, 0, 1, 1, (uint32_t)(500 + irand(400)));
+            ev_add(now + 64u + bar4, K_MUF, 0, 0, 0, 1, 1, 0);
+        }
     }
     if (drop_end && (int32_t)(now - drop_end) >= 0) {
         drop_end = 0;
