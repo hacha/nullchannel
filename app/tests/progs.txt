@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# every channel's second and third programmes play: notes come, nothing not finite, nothing clipped
+wait 500
+turn PRESET 1
+wait 300
+expect prog 1
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET 1
+wait 300
+mark
+wait 20000
+expect rms_pm >15
+expect peak_pm <990
+turn ALGO 1
+wait 1500
+turn PRESET -1
+wait 300
+mark
+wait 20000
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET 1
+wait 300
+mark
+wait 20000
+expect rms_pm >15
+expect peak_pm <990
+turn ALGO 1
+wait 1500
+turn PRESET -1
+wait 300
+mark
+wait 20000
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET 1
+wait 300
+mark
+wait 20000
+expect rms_pm >15
+expect peak_pm <990
+turn ALGO 1
+wait 1500
+turn PRESET -1
+wait 300
+mark
+wait 20000
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET 1
+wait 300
+mark
+wait 20000
+expect rms_pm >15
+expect peak_pm <990
+expect nonfinite 0

@@ -466,27 +466,50 @@ static void ev_add(uint32_t t, int kind, int p, int note, uint32_t dur, float ve
     e->aux = aux;
 }
 
-/* the channels' ways: the tempo (as written, before the slowing), the progressions (scale degrees), how slow, the
- * room (its share, how far: the lowpass), the haze's heads, the murmur, how readily a fragment catches and how
- * long (in beats), the swing (of a beat, the off eighths late) */
+/* the programmes' ways (three kinds a channel): the tempo (as written, before the slowing), the progressions (scale
+ * degrees), how slow, the room (its share, how far: the lowpass), the haze's heads, the murmur, how readily a
+ * fragment catches, how long (in beats) and how long it holds (of the usual), the swing (of a beat, the off eighths
+ * late), and whether the key climbs (two semitones every four bars) */
 typedef struct {
     uint8_t t0, t1, nprog;
     uint8_t progn[4];
     int8_t progs[4][8];
-    float r0, r1, wet, dist, heads, murmur, lp, swing;
-    uint8_t nlens, lens[4];
+    float r0, r1, wet, dist, heads, murmur, lp, swing, hold;
+    uint8_t nlens, lens[4], rise;
 } style_t;
-enum { ST_SONG, ST_HAZE, ST_MALL, ST_CORP };
-static const style_t STYLE[NC_NCH] = {
+enum { ST_SONG, ST_WATER, ST_DISC, ST_HAZE, ST_DIALOGS, ST_DESKTOP, ST_MALL, ST_ESCALATOR, ST_ELEVATOR, ST_CORP,
+       ST_CHART, ST_SLIDE, ST_N };
+static const style_t STYLE[ST_N] = {
+    /* CH 03: a song that stays; a slow jam by the water; a record that skips */
     {100, 114, 4, {4, 4, 4, 8}, {{3, 4, 2, 5}, {1, 4, 0, 5}, {0, 3, 2, 5}, {3, 4, 2, 5, 1, 4, 0, 0}},
-     .62f, .86f, .25f, 9000, 0, 0, 1, .09f, 4, {1, 2, 4, 8}},
-    {76, 86, 3, {4, 4, 4}, {{0, 5, 3, 4}, {5, 3, 0, 4}, {1, 4, 2, 5}}, .68f, .84f, .38f, 7000, .42f, 0, .6f, 0, 3,
-     {2, 4, 8}},
-    {88, 96, 3, {4, 4, 4}, {{1, 4, 0, 5}, {2, 5, 1, 4}, {3, 2, 1, 4}}, .78f, .9f, .6f, 3200, 0, .05f, .4f, .12f, 3,
-     {2, 4, 8}},
-    {116, 124, 3, {4, 4, 4}, {{0, 4, 5, 3}, {0, 3, 4, 0}, {5, 3, 0, 4}}, .7f, .8f, .22f, 9500, 0, 0, 1.5f, 0, 3,
-     {1, 1, 2}},
+     .62f, .86f, .25f, 9000, 0, 0, 1, .09f, 1, 4, {1, 2, 4, 8}, 0},
+    {88, 96, 3, {4, 4, 4}, {{1, 4, 0, 5}, {5, 1, 4, 0}, {3, 4, 2, 5}}, .55f, .72f, .35f, 6500, .15f, 0, 1.3f, .06f,
+     1.2f, 2, {4, 8}, 0},
+    {108, 118, 3, {4, 4, 4}, {{5, 5, 5, 5}, {1, 1, 4, 4}, {0, 0, 5, 5}}, .76f, .86f, .2f, 9000, 0, 0, 4, .1f, .35f, 3,
+     {1, 1, 2}, 0},
+    /* CH 06: layers in a haze; dialogs piling up; a desktop of clouds */
+    {76, 86, 3, {4, 4, 4}, {{0, 5, 3, 4}, {5, 3, 0, 4}, {1, 4, 2, 5}}, .68f, .84f, .38f, 7000, .42f, 0, .6f, 0, 1, 3,
+     {2, 4, 8}, 0},
+    {72, 80, 3, {4, 4, 4}, {{0, 3, 4, 0}, {5, 3, 4, 4}, {0, 5, 3, 4}}, .72f, .86f, .45f, 8000, .5f, 0, .5f, 0, 1, 2,
+     {2, 4}, 0},
+    {60, 70, 3, {4, 4, 4}, {{0, 0, 3, 3}, {5, 5, 1, 1}, {0, 0, 4, 4}}, .6f, .76f, .55f, 6000, .65f, 0, .35f, 0, 1.5f, 2,
+     {4, 8}, 0},
+    /* CH 09: a shop far off; an escalator nobody rides; inside the lift */
+    {88, 96, 3, {4, 4, 4}, {{1, 4, 0, 5}, {2, 5, 1, 4}, {3, 2, 1, 4}}, .78f, .9f, .6f, 3200, 0, .05f, .4f, .12f, 1, 3,
+     {2, 4, 8}, 0},
+    {120, 132, 3, {4, 4, 4}, {{1, 4, 0, 0}, {0, 5, 1, 4}, {3, 2, 1, 4}}, .8f, .9f, .55f, 3600, 0, .07f, .4f, 0, 1, 2,
+     {2, 4}, 0},
+    {84, 92, 3, {4, 4, 4}, {{0, 5, 1, 4}, {3, 4, 0, 0}, {1, 4, 2, 5}}, .82f, .92f, .3f, 2600, 0, 0, .3f, .1f, 1, 3,
+     {2, 4, 8}, 0},
+    /* CH 12: a company that is not; a graph that only rises; a slide with nothing on it */
+    {116, 124, 3, {4, 4, 4}, {{0, 4, 5, 3}, {0, 3, 4, 0}, {5, 3, 0, 4}}, .7f, .8f, .22f, 9500, 0, 0, 1.5f, 0, 1, 3,
+     {1, 1, 2}, 0},
+    {120, 128, 2, {4, 4}, {{0, 4, 5, 3}, {0, 3, 4, 4}}, .72f, .82f, .2f, 9500, 0, 0, 1.5f, 0, .6f, 2, {1, 2}, 1},
+    {92, 100, 2, {4, 4}, {{0, 4, 0, 4}, {3, 4, 0, 0}}, .7f, .8f, .3f, 9000, 0, 0, .8f, 0, 1, 2, {2, 4}, 0},
 };
+/* the source's level a programme (those without drums a little up, to sit near the others) */
+static const float LVL[ST_N] = {1, 1, 1, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f};
+static float g_lvl = 1.0f;
 static const style_t *st_cur = &STYLE[0];
 static int st_kind;
 
@@ -662,6 +685,141 @@ static void arr_corp(void)                       /* a company that is not: marim
         note(3, P_BELL, fold(key + 24 + tone(deg, 4), 76, 90), 1, 0.8f);
 }
 
+static void arr_water(void)                      /* a slow jam by the water: held chords, a sax-like line, soft drums */
+{
+    int i, deg = c.deg, key = c.key, root = fold(key - 12 + tone(deg, 0), 33, 45);
+    for (i = 0; i < 3; i++) {
+        int m = fold(key + 12 + tone(deg, 2 + 2 * i), 55, 72);
+        note(0, P_EP, m, 1.9f, 0.7f);
+        note(sw(2), P_EP, m, 1.8f, 0.6f);
+    }
+    note(0, P_BASS2, root, 2, 1);
+    note(sw(2.5f), P_BASS2, root + 7, 1.4f, 0.8f);
+    drum(0, K_KICK, 0, 0.6f, 0);
+    drum(2.75f, K_KICK, 0, 0.5f, 0);
+    drum(1, K_HIT, H_BRUSH, 1, 0);
+    drum(3, K_HIT, H_BRUSH, 1, 0);
+    for (i = 0; i < 8; i++)
+        drum(sw(0.5f * (float)i), K_HIT, H_HAT, 0.4f, 0);
+    if (bar % 4 == 1 || bar % 4 == 3)
+        lead(P_LEAD, key + 12, 0.9f);
+}
+
+static void arr_disc(void)                       /* a record that skips: a vamp on one chord, stabs, a slapped bass */
+{
+    static const float STAB[4] = {.5f, 1.5f, 2.75f, 3.5f};
+    static const float BP[6][2] = {{0, 0}, {.75f, 12}, {1.5f, 0}, {1.75f, 12}, {2.5f, 7}, {3.25f, 12}};
+    int i, b, deg = c.deg, key = c.key, root = fold(key - 12 + tone(deg, 0), 33, 45);
+    for (i = 0; i < 4; i++)
+        for (b = 0; b < 3; b++)
+            note(sw(STAB[i]), P_EP, fold(key + 12 + tone(deg, 2 + 2 * b), 60, 76), 0.25f, 0.9f);
+    for (i = 0; i < 6; i++)
+        note(sw(BP[i][0]), P_BASS, root + (int)BP[i][1], 0.3f, BP[i][1] > 0.0f ? 0.7f : 1.0f);
+    drum(0, K_KICK, 0, 0.8f, 0);
+    drum(1.75f, K_KICK, 0, 0.6f, 0);
+    drum(2.5f, K_KICK, 0, 0.7f, 0);
+    drum(1, K_SNARE, 0, 1, 0);
+    drum(3, K_SNARE, 0, 1, 0);
+    for (i = 0; i < 16; i++)
+        drum(sw(0.25f * (float)i), K_HIT, H_HAT, i % 4 == 2 ? 0.8f : 0.45f, 0);
+}
+
+static void arr_dialogs(void)                    /* dialogs piling up: a chime more each bar, over a held pad */
+{
+    int i, n = 1 + bar % 8, deg = c.deg, key = c.key;
+    note(0, P_PAD, fold(key + 12 + tone(deg, 2), 62, 80), 3.8f, 1);
+    note(0, P_PAD, fold(key + 12 + tone(deg, 4), 62, 80), 3.8f, 1);
+    note(0, P_BASS2, fold(key - 12 + tone(deg, 0), 33, 45), 3.8f, 0.6f);
+    for (i = 0; i < n; i++)
+        note(0.5f * (float)i, P_BELL, key + 24 + tone(deg, 2 * i) - (2 * i >= 7 ? 12 : 0), 0.5f, 0.7f);
+}
+
+static void arr_desktop(void)                    /* a desktop of clouds: long chords, a cursor wandering over the keys */
+{
+    int i, deg = c.deg, key = c.key;
+    if (bar % 2 == 0) {
+        for (i = 0; i < 3; i++)
+            note(0, P_PAD, fold(key + 12 + tone(deg, 2 * i), 60, 79), 7.8f, 1);
+        note(0, P_BASS2, fold(key - 12 + tone(deg, 0), 33, 45), 7.5f, 0.6f);
+    }
+    for (i = 0; i < 2 + irand(2); i++)
+        note((float)irand(8) * 0.5f, P_EP, key + 12 + PENT[irand(5)] + 12 * irand(2), 1.5f, 0.5f);
+}
+
+static void arr_escalator(void)                  /* an escalator nobody rides: a bossa, a flute, the murmur */
+{
+    static const float COMP[5] = {0, .75f, 1.5f, 2.5f, 3.25f};
+    int i, b, deg = c.deg, key = c.key, root = fold(key - 12 + tone(deg, 0), 33, 45);
+    for (i = 0; i < 5; i++)
+        for (b = 0; b < 3; b++)
+            note(COMP[i], P_EP, fold(key + 12 + tone(deg, 2 + 2 * b), 55, 70), 0.4f, 0.5f);
+    note(0, P_BASS2, root, 1.4f, 1);
+    note(1.5f, P_BASS2, root + 7, 0.5f, 0.8f);
+    note(2, P_BASS2, root, 1.4f, 0.9f);
+    note(3.5f, P_BASS2, root + 7, 0.5f, 0.8f);
+    for (i = 0; i < 8; i++)
+        drum(0.5f * (float)i, K_HIT, H_SHAKER, i & 1 ? 0.6f : 1.0f, 0);
+    drum(0.75f, K_HIT, H_CLAP2, 0.3f, 0);
+    drum(2.5f, K_HIT, H_CLAP2, 0.3f, 0);
+    if (bar % 4 >= 2)
+        lead(P_LEAD, key + 12, 0.7f);
+}
+
+static void arr_elevator(void)                   /* inside the lift: strings, a vibraphone, a walking bass; a floor's
+                                                  * chime every eight bars */
+{
+    int i, deg = c.deg, key = c.key, root = fold(key - 12 + tone(deg, 0), 33, 45);
+    for (i = 0; i < 3; i++)
+        note(0, P_PAD, fold(key + 12 + tone(deg, 2 * i), 60, 79), 3.8f, 1);
+    for (i = 0; i < 4; i++)
+        note(sw((float)i), P_BASS2, root + tone(deg, i == 3 ? 4 : 2 * i) - tone(deg, 0), 0.9f, i ? 0.7f : 0.9f);
+    lead(P_VIB, key + 12, 1);
+    if (bar % 8 == 7) {
+        note(2, P_BELL, key + 28, 1.5f, 0.9f);
+        note(2.5f, P_BELL, key + 24, 2, 0.9f);
+    }
+}
+
+static void arr_chart(void)                      /* a graph that only rises: brass on every beat, climbing; marimba */
+{
+    int i, k, ch[3], deg = c.deg, key = c.key, root;
+    for (i = 0; i < 3; i++)
+        ch[i] = fold(key + 12 + tone(deg, 2 * i), 58, 74);
+    for (i = 0; i < 4; i++)
+        for (k = 0; k < 2; k++)
+            note((float)i, P_BRASS, ch[(i + k) % 3] + ((i + k) >= 3 ? 12 : 0), 0.35f, 0.8f + 0.1f * (float)i);
+    for (i = 0; i < 8; i++)
+        note(0.5f * (float)i + 0.25f, P_MAR, fold(key + 24 + tone(deg, i), 72, 88), 0.2f, 0.6f);
+    root = fold(key - 12 + tone(deg, 0), 33, 45);
+    for (i = 0; i < 8; i++)
+        note(0.5f * (float)i, P_BASS2, root + (i & 1 ? 12 : 0), 0.4f, i & 1 ? 0.6f : 0.9f);
+    for (i = 0; i < 4; i++)
+        drum((float)i, K_KICK, 0, 0.5f, 0);
+    for (i = 1; i < 4; i += 2) {
+        drum((float)i, K_HIT, H_CLAP, 1, 0);
+        drum((float)i, K_HIT, H_CLAP2, 1, 0.02f);
+    }
+    for (i = 0; i < 16; i++)
+        drum(0.25f * (float)i, K_HIT, H_SHAKER, i % 4 ? 0.5f : 0.9f, 0);
+}
+
+static void arr_slide(void)                      /* a slide with nothing on it: a chord that swells, a transition's
+                                                  * chime, little else */
+{
+    int i, deg = c.deg, key = c.key;
+    if (bar % 2 == 0) {
+        for (i = 0; i < 3; i++)
+            note(0, P_BRASS, fold(key + 12 + tone(deg, 2 * i), 55, 72), 3.5f, 0.8f);
+        note(0, P_PAD, fold(key + 24 + tone(deg, 2), 64, 82), 7.6f, 1);
+    } else
+        for (i = 0; i < 4; i++)
+            note(3.0f + 0.25f * (float)i, P_BELL, fold(key + 24 + tone(deg, 2 * i), 72, 96), 1, 0.7f);
+    note(0, P_BASS2, fold(key - 12 + tone(deg, 0), 33, 45), 1.8f, 0.8f);
+    note(2, P_BASS2, fold(key - 12 + tone(deg, 0), 33, 45), 1.8f, 0.7f);
+    drum(0, K_KICK, 0, 0.4f, 0);
+    drum(2, K_KICK, 0, 0.35f, 0);
+}
+
 /* one bar of the channel's song; returns its length in samples */
 static uint32_t bar_next(uint32_t t0)
 {
@@ -672,14 +830,27 @@ static uint32_t bar_next(uint32_t t0)
     c.beat = 60.0f / (float)song.tempo / c.r * SR;
     c.deg = song.prog[bar % song.nprog];
     c.key = song.key;
+    if (st->rise) {                              /* the key climbs, and, an octave up, starts again lower */
+        c.key += 2 * ((bar / 4) % 6);
+        if (c.key > 59)
+            c.key -= 12;
+    }
     echo_t = fm_minf(5.5f, c.beat * 1.5f / SR);
     if (!lingering)
         tape_len_t = echo_t * TAPE_SR;
     switch (st_kind) {
     case ST_SONG: arr_song(); break;
+    case ST_WATER: arr_water(); break;
+    case ST_DISC: arr_disc(); break;
     case ST_HAZE: arr_haze(); break;
+    case ST_DIALOGS: arr_dialogs(); break;
+    case ST_DESKTOP: arr_desktop(); break;
     case ST_MALL: arr_mall(); break;
-    default: arr_corp(); break;
+    case ST_ESCALATOR: arr_escalator(); break;
+    case ST_ELEVATOR: arr_elevator(); break;
+    case ST_CORP: arr_corp(); break;
+    case ST_CHART: arr_chart(); break;
+    default: arr_slide(); break;
     }
     {   /* a fragment may catch: on a beat, a whole number of beats long, as long as the tape */
         float p = (0.008f + S[1] * 0.05f) * st->lp;
@@ -700,7 +871,7 @@ static uint32_t bar_next(uint32_t t0)
             if (L > 5.5f * SR)
                 L = 5.5f * SR;
             loops = 3 + (int)(frand() * (4.0f + S[1] * 10.0f));
-            D = fm_minf(L * (float)loops, fm_maxf(3.0f * L, (8.0f + S[1] * 16.0f) * SR));
+            D = fm_minf(L * (float)loops, fm_maxf(3.0f * L, (8.0f + S[1] * 16.0f) * st->hold * SR));
             ev_add(ts, K_LINGER, 0, 0, (uint32_t)D, 1, c.r, (uint32_t)(L / SR * TAPE_SR));
             linger_plan = ts + (uint32_t)D;
             key_req = 0;
@@ -730,7 +901,7 @@ volatile uint8_t nc_stuck, nc_static;
 volatile uint32_t nc_lingers, nc_notes;
 volatile float nc_level;
 
-static int playable(int ch, int prog) { (void)ch; return prog % 3 == 0; }   /* (so far: each channel's first kind) */
+static int playable(int ch, int prog) { (void)ch; (void)prog; return 1; }
 
 static void linger_stop(void)
 {
@@ -750,9 +921,10 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
         linger_stop();
     linger_plan = when;
     key_req = 0;
-    st_kind = ch & 3;
+    st_kind = (ch & 3) * 3 + prog % 3;
     st_cur = &STYLE[st_kind];
     g_haze = st_cur->heads;
+    g_lvl = LVL[st_kind];
     song_make((uint32_t)(ch * 100 + prog + 1), st_cur);
     bar = 0;
     next_bar = when;
@@ -928,7 +1100,7 @@ static void chunk(float *l, float *r, uint32_t n)
         g_rd += (t_rd - g_rd) * 0.006f;
         g_drop += (t_drop - g_drop) * (t_drop < g_drop ? 0.02f : 0.002f);
         g_out += ((muted ? 0.0f : 1.0f) - g_out) * 0.002f;
-        x = src[j] * g_src;
+        x = src[j] * g_src * g_lvl;
         wowb[wow_w] = x;                         /* the wow */
         d = 0.03f * SR + tape_wow * SR;
         k = (int)d;

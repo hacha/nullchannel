@@ -347,11 +347,305 @@ static void pic_corp(const pic_t *p)
     text_dim(x0 + tw, 216, &FONT_T, MSG, 0xffe58fu);
 }
 
-/* a programme with no picture yet: a grey that breathes */
-static void pic_empty(const pic_t *p)
+/* ---------------------------------------------- the other programmes --- */
+static uint32_t flat_c;
+static int32_t flat_a;
+static uint32_t flat_shade(int32_t x, int32_t y, int32_t *a)
 {
-    int32_t v = 20 + (int32_t)(10.0f * fm_sinf((float)p->t * 0.001f));
-    rect(0, 0, W, H, (uint32_t)(v << 16 | v << 8 | (v + 6)), 256);
+    (void)x;
+    (void)y;
+    *a = flat_a;
+    return flat_c;
+}
+/* a shape given in its own coordinates, turned by rot (radians), moved to (ox, oy), filled with one colour */
+static void shape(const float (*p)[2], int n, float ox, float oy, float rot, uint32_t c, int32_t a)
+{
+    int16_t q[16][2];
+    float cr = fm_cosf(rot), sr = fm_sinf(rot);
+    int i;
+    for (i = 0; i < n && i < 16; i++) {
+        q[i][0] = (int16_t)(ox + p[i][0] * cr - p[i][1] * sr + 0.5f);
+        q[i][1] = (int16_t)(oy + p[i][0] * sr + p[i][1] * cr + 0.5f);
+    }
+    flat_c = c;
+    flat_a = a;
+    poly_fill((const int16_t(*)[2])q, n, 0, 0, flat_shade);
+}
+static float turns(float y, float x)             /* atan2 in turns, 0..1 (to ~0.3 degrees) */
+{
+    float ax = fm_fabsf(x), ay = fm_fabsf(y), mx = fm_maxf(ax, ay), a, r;
+    if (mx < 1e-9f)
+        return 0.0f;
+    a = fm_minf(ax, ay) / mx;
+    {                                            /* atan(a), a 0..1: a polynomial */
+        float s2 = a * a;
+        r = ((-0.0464964749f * s2 + 0.15931422f) * s2 - 0.327622764f) * s2 * a + a;
+    }
+    if (ay > ax)
+        r = 1.5707963f - r;
+    if (x < 0.0f)
+        r = 3.14159265f - r;
+    if (y < 0.0f)
+        r = -r;
+    r *= 0.15915494f;
+    return r < 0.0f ? r + 1.0f : r;
+}
+static void thick(float x0, float y0, float x1, float y1, uint32_t c, int32_t a)   /* two pixels wide */
+{
+    line_a(x0, y0, x1, y1, c, a);
+    line_a(x0, y0 + 1.0f, x1, y1 + 1.0f, c, a);
+}
+
+/* CH 03 (2): the sunset on the water; now and then a dolphin leaps */
+static void pic_water(const pic_t *p)
+{
+    static const float BODY[12][2] = {{13, 0}, {11, 2}, {7, 3.5f}, {0, 4}, {-7, 3.5f}, {-11, 2}, {-13, 0}, {-11, -2},
+                                      {-7, -3.5f}, {0, -4}, {7, -3.5f}, {11, -2}};
+    static const float TAIL[3][2] = {{-12, 0}, {-19, -5}, {-19, 5}}, FIN[3][2] = {{-2, -3}, {2, -9}, {4, -3}};
+    const int32_t hz = 128;
+    float t = (float)p->t * 0.001f, ph;
+    int32_t y, i;
+    for (y = 0; y < hz; y++)
+        hspan(0, 240, y, grad3(y, 0, hz, 0x0d0a2eu, 0x5b2a7au, 0xff8fb0u), 256);
+    for (y = hz - 34; y < hz; y++) {
+        int32_t dy = hz - 4 - y, w;
+        if (dy < 0)
+            continue;
+        w = (int32_t)fm_sqrtf((float)(30 * 30 - dy * dy));
+        hspan(120 - w, 120 + w, y, 0xffd3a0u, 256);
+    }
+    for (y = hz; y < 240; y++)
+        hspan(0, 240, y, lerpc(0x2b1a5au, 0x07061au, (y - hz) * 256 / (240 - hz)), 256);
+    for (i = 0; i < 14; i++) {                   /* the sun's road on the water */
+        float w = (float)(52 - i * 3) * (1.0f + 0.25f * fm_sinf(t * 2.0f + (float)i * 1.7f));
+        int32_t x0 = (int32_t)(120.0f - w / 2.0f + fm_sinf(t + (float)i) * 3.0f);
+        rect(x0, hz + 4 + i * 7, (int32_t)w, 2, 0xff0000u | (uint32_t)(190 - i * 6) << 8 | (uint32_t)(170 + i * 3),
+             (int32_t)((0.8f - 0.05f * (float)i) * 256.0f));
+    }
+    ph = (float)(p->t % 9000u) / 9000.0f;
+    if (ph < 0.35f) {
+        float q = ph / 0.35f, dx = 40.0f + q * 150.0f, dy = (float)hz + 6.0f - fm_sinf(q * FM_PI) * 46.0f;
+        float rot = -fm_cosf(q * FM_PI) * 0.9f;
+        shape(BODY, 12, dx, dy, rot, 0x9fe8f2u, 256);
+        shape(TAIL, 3, dx, dy, rot, 0x9fe8f2u, 256);
+        shape(FIN, 3, dx, dy, rot, 0x9fe8f2u, 256);
+    }
+}
+
+/* CH 03 (3): a disc that keeps turning; held, it turns back a little */
+static void pic_disc(const pic_t *p)
+{
+    static const uint32_t RING[6] = {0xffffffu, 0xffb3e0u, 0xb3f0ffu, 0xfff3b0u, 0xd9b3ffu, 0xffffffu};
+    float a = p->stuck ? -(float)(p->stuck_ms % 500u) * 0.004f : (float)p->t * 0.0012f;
+    float a0 = a * 0.15915494f;
+    int32_t y, x, i, tw;
+    for (y = 0; y < 240; y++)
+        hspan(0, 240, y, grad3(y, 0, 240, 0xffd6eau, 0xc7b5ffu, 0x8fd8f0u), 256);
+    for (i = 0; i < 12; i++) {
+        hspan(0, 240, i * 20, 0xffffffu, 90);
+        rect(i * 20, 0, 1, 240, 0xffffffu, 90);
+    }
+    ellipse_fill(126, 198, 64, 8, 0x3c1e5au, 64);
+    for (y = 112 - 72; y <= 112 + 72; y++) {     /* the disc: its colours round it, turning */
+        int32_t dy = y - 112, w;
+        if (!pxp(0, y))
+            continue;
+        w = (int32_t)fm_sqrtf((float)(72 * 72 - dy * dy));
+        for (x = 120 - w; x <= 120 + w; x++) {
+            float u = turns((float)dy, (float)(x - 120)) - a0, f;
+            int32_t k;
+            u -= (float)(int32_t)u;
+            if (u < 0.0f)
+                u += 1.0f;
+            f = u * 5.0f;
+            k = (int32_t)f;
+            pblend(x, y, lerpc(RING[k], RING[k + 1], (int32_t)((f - (float)k) * 256.0f)), 256);
+        }
+    }
+    ellipse_fill(120, 112, 24, 24, 0xffffffu, 154);
+    ellipse_fill(120, 112, 9, 9, 0xc7b5ffu, 256);
+    tw = text_w(&FONT_T, "SIDE A");
+    text_dim(120 - tw / 2, 214, &FONT_T, "SIDE A", 0x5b3d8cu);
+}
+
+/* CH 06 (2): dialogs, one after another, each done */
+static void win(int32_t X, int32_t Y, int32_t w, int32_t h, const char *title)
+{
+    rect(X, Y, w, h, 0xc9c3d6u, 256);
+    rect(X, Y, w, 1, 0xffffffu, 256);
+    rect(X, Y, 1, h, 0xffffffu, 256);
+    rect(X, Y + h - 1, w, 1, 0x6e6680u, 256);
+    rect(X + w - 1, Y, 1, h, 0x6e6680u, 256);
+    rect_hgrad(X + 2, Y + 2, w - 4, 10, 0x3a2a8cu, 0xd47ad8u, 256);
+    text_dim(X + 4, Y, &FONT_T, title, 0xffffffu);
+}
+static void pic_dialogs(const pic_t *p)
+{
+    static const float WARN[3][2] = {{12, 38}, {20, 22}, {28, 38}};
+    int32_t k, ph = (int32_t)(p->t * 6u / 1000u % 12u);
+    rect(0, 0, 240, 240, 0x6fb3b8u, 256);
+    for (k = 0; k < 12; k++) {
+        int32_t X = -30 + (k * 12 + ph) % 280, Y = -10 + (k * 12 + ph) % 260;
+        win(X, Y, 112, 54, "OK");
+        shape(WARN, 3, (float)X, (float)Y, 0, 0xffe58fu, 256);
+        text_dim(X + 36, Y + 22, &FONT_T, "COMPLETED", 0x2b1a4au);
+        rect(X + 72, Y + 38, 30, 11, 0xe6e0eeu, 256);
+        text_dim(X + 80, Y + 37, &FONT_T, "OK", 0x2b1a4au);
+    }
+}
+
+/* CH 06 (3): a desktop of clouds, its icons, a cursor that wanders */
+static void pic_desktop(const pic_t *p)
+{
+    static const char *const ICON[4] = {"DREAM", "ghost", "trash", "SKY"};
+    static const float ARROW[7][2] = {{0, 0}, {0, 14}, {4, 10}, {8, 16}, {10, 15}, {7, 9}, {12, 9}};
+    float t = (float)p->t * 0.001f, cx, cy;
+    int32_t y, i, k;
+    for (y = 0; y < 240; y++)
+        hspan(0, 240, y, grad3(y, 0, 240, 0x7fb8ffu, 0xb9d8ffu, 0xf3e6ffu), 256);
+    for (i = 0; i < 6; i++) {
+        int32_t ccx = (int32_t)((uint32_t)(i * 67) + p->t * 4u / 1000u) % 320 - 40, ccy = 40 + (i * 53) % 150;
+        for (k = 0; k < 4; k++)
+            ellipse_fill(ccx + k * 12, ccy - (k % 2) * 6, 16, 10, 0xffffffu, 205);
+    }
+    for (i = 0; i < 4; i++) {
+        int32_t iy = 62 + i * 42;
+        rect(14, iy, 18, 16, 0xfdf6ffu, 256);
+        rect(16, iy + 2, 14, 3, 0x8f7ac0u, 256);
+        text_dim(10, iy + 18, &FONT_T, ICON[i], 0xffffffu);
+    }
+    cx = 120.0f + fm_sinf(t * 0.23f) * 70.0f + fm_sinf(t * 0.61f) * 12.0f;
+    cy = 120.0f + fm_cosf(t * 0.17f) * 60.0f;
+    shape(ARROW, 7, cx, cy, 0, 0xffffffu, 256);
+    for (i = 0; i < 7; i++)
+        line_a(cx + ARROW[i][0], cy + ARROW[i][1], cx + ARROW[(i + 1) % 7][0], cy + ARROW[(i + 1) % 7][1], 0x000000u,
+               256);
+}
+
+/* CH 09 (2): an escalator nobody rides, two of them, going */
+static void pic_escalator(const pic_t *p)
+{
+    float t = (float)p->t * 0.001f, d = p->s[2];
+    int32_t y, i, e;
+    for (y = 0; y < 240; y++)
+        hspan(0, 240, y, grad3(y, 0, 240, 0xfff4eau, 0xffd0e4u, 0xe6c6f0u), 256);
+    for (i = 0; i < 4; i++)
+        rect(150 + i * 20, 0, 12, 240, 0xffffffu, 128);
+    for (e = 0; e < 2; e++) {
+        float ox = 20.0f + (float)(e * 46), oy = 230.0f, rot = -0.62f, cr = fm_cosf(rot), sr = fm_sinf(rot), st;
+        float ph = t * 10.0f - (float)(int32_t)(t * 10.0f / 12.0f) * 12.0f;   /* the steps: up one, down the other */
+        float R1[4][2] = {{0, -6}, {250, -6}, {250, 34}, {0, 34}}, R2[4][2] = {{0, 2}, {250, 2}, {250, 28}, {0, 28}};
+        float R3[4][2] = {{0, -8}, {250, -8}, {250, -4}, {0, -4}}, R4[4][2] = {{0, 32}, {250, 32}, {250, 36}, {0, 36}};
+        shape((const float(*)[2])R1, 4, ox, oy, rot, 0xb9a4c9u, 256);
+        shape((const float(*)[2])R2, 4, ox, oy, rot, 0xece4f4u, 256);
+        if (e)
+            ph = 12.0f - ph;
+        for (st = -12.0f; st < 262.0f; st += 12.0f) {   /* the steps, moving */
+            float sx = st + ph;
+            if (sx < 0.0f || sx > 250.0f)
+                continue;
+            line_a(ox + sx * cr - 2.0f * sr, oy + sx * sr + 2.0f * cr, ox + sx * cr - 28.0f * sr, oy + sx * sr + 28.0f * cr,
+                   0x785a96u, 154);
+        }
+        shape((const float(*)[2])R3, 4, ox, oy, rot, 0x3d2b55u, 256);
+        shape((const float(*)[2])R4, 4, ox, oy, rot, 0x3d2b55u, 256);
+    }
+    palm(205, 230);
+    rect(0, 0, 240, 240, 0xfff0fau, (int32_t)((0.2f + d * 0.35f) * 256.0f));
+}
+
+/* CH 09 (3): inside the lift, the floors going by */
+static void pic_elevator(const pic_t *p)
+{
+    static const float UP[3][2] = {{0, 10}, {5, 0}, {10, 10}}, DOWN[3][2] = {{0, 0}, {10, 0}, {5, 10}};
+    int32_t x, i, fl = 1 + (int32_t)(p->t / 5000u % 9u), up = (int32_t)(p->t / 45000u % 2u);
+    char t[4];
+    for (x = 0; x < 240; x++) {
+        int32_t u = x < 120 ? x * 256 / 120 : (240 - x) * 256 / 120;
+        rect(x, 0, 1, 240, lerpc(0x8c8aa0u, 0xe8e4f2u, u), 256);
+    }
+    rect(50, 60, 140, 170, 0xd9d3e6u, 256);
+    rect(119, 60, 2, 170, 0xbfb8cfu, 256);
+    for (x = 50; x < 190; x++) {                 /* the doors' sheen */
+        int32_t u = (x - 50) * 256 / 140, a = u < 77 ? u * 115 / 77 : u < 115 ? (115 - u) * 115 / 38 : 0;
+        if (a > 0)
+            rect(x, 60, 1, 170, 0xffffffu, a);
+    }
+    rect(90, 22, 60, 26, 0x1a1026u, 256);
+    t[0] = (char)('0' + fl);
+    t[1] = 'F';
+    t[2] = 0;
+    cv_text(102, 27, &FONT_B, t, c565(0xff9a6bu));
+    shape(up ? UP : DOWN, 3, 130, 30, 0, 0xff9a6bu, 256);
+    rect(206, 110, 18, 46, 0x4a3f5cu, 256);
+    for (i = 0; i < 4; i++)
+        ellipse_fill(215, 118 + i * 11, 3, 3, 0xffd3a0u, 256);
+}
+
+/* CH 12 (2): a graph that only rises, and goes on */
+static void pic_chart(const pic_t *p)
+{
+    static const uint32_t LC[3] = {0xff9ad5u, 0x7ef0ffu, 0xffe58fu};
+    static const float UP[3][2] = {{0, 9}, {5, 0}, {10, 9}};
+    float t = (float)p->t * 0.001f;
+    int32_t i, k, tw;
+    char pc[8];
+    rect(0, 0, 240, 240, 0x0a0c26u, 256);
+    for (i = 0; i < 12; i++)
+        hspan(20, 230, 30 + i * 16, 0x7ef0ffu, 38);
+    tw = text_w(&FONT_T, "QUARTERLY COMFORT INDEX");
+    text_dim(228 - tw, 8, &FONT_T, "QUARTERLY COMFORT INDEX", 0xb9a4ffu);
+    for (k = 0; k < 3; k++) {
+        float px = 0, py = 0;
+        for (i = 0; i <= 20; i++) {
+            float u = (float)i + t * 0.8f;
+            float v = (float)i * 7.5f + (fm_sinf(u * 1.9f + (float)k * 2.0f) + fm_sinf(u * 0.7f + (float)k)) * 6.0f -
+                      (float)k * 14.0f;
+            float X = 20.0f + (float)i * 10.5f, Y = 196.0f - v;
+            if (i)
+                thick(px, py, X, Y, LC[k], 256);
+            px = X;
+            py = Y;
+        }
+    }
+    shape(UP, 3, 140, 218, 0, 0x6dff8au, 256);
+    {
+        uint32_t v = 100u + p->t / 1000u % 900u;
+        pc[0] = '+';
+        pc[1] = (char)('0' + v / 100u);
+        pc[2] = (char)('0' + v / 10u % 10u);
+        pc[3] = (char)('0' + v % 10u);
+        pc[4] = '%';
+        pc[5] = 0;
+    }
+    text_dim(156, 215, &FONT_T, pc, 0x6dff8au);
+}
+
+/* CH 12 (3): a slide with nothing on it, and a cube */
+static void pic_slide(const pic_t *p)
+{
+    static const int8_t V[8][3] = {{-1, -1, -1}, {1, -1, -1}, {1, 1, -1}, {-1, 1, -1}, {-1, -1, 1}, {1, -1, 1},
+                                   {1, 1, 1}, {-1, 1, 1}};
+    static const uint8_t E[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5},
+                                     {2, 6}, {3, 7}};
+    static const char *const ITEM[3] = {"- ON COMFORT", "- THE FUTURE OF COMFORT", "- COMFORT"};
+    float a = (float)p->t * 0.0007f, P[8][2], ca = fm_cosf(a), sa = fm_sinf(a), cb = fm_cosf(a * 0.6f), sb = fm_sinf(a * 0.6f);
+    int32_t i;
+    rect(0, 0, 240, 240, 0xf6f2fbu, 256);
+    rect(0, 0, 240, 34, 0xb9a4ffu, 256);
+    rect(0, 34, 240, 3, 0xff9ad5u, 256);
+    text_dim(20, 58, &FONT_B, "TODAY'S AGENDA", 0x3d2b55u);
+    for (i = 0; i < 3; i++)
+        text_dim(24, 92 + i * 24, &FONT_XS, ITEM[i], 0x3d2b55u);
+    for (i = 0; i < 8; i++) {
+        float X = (float)V[i][0] * ca - (float)V[i][2] * sa, Z = (float)V[i][0] * sa + (float)V[i][2] * ca;
+        float Y = (float)V[i][1] * cb - Z * sb;
+        P[i][0] = 178.0f + X * 22.0f;
+        P[i][1] = 170.0f + Y * 22.0f;
+    }
+    for (i = 0; i < 12; i++)
+        thick(P[E[i][0]][0], P[E[i][0]][1], P[E[i][1]][0], P[E[i][1]][1], 0x7ef0ffu, 256);
+    text_dim(204, 222, &FONT_T, "1 / 1", 0x8f7ac0u);
 }
 
 /* ---------------------------------------------------------- the glass --- */

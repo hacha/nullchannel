@@ -266,16 +266,9 @@ static void draw(uint32_t now)
             pic_bars();
         else {
             cv_oy = -((y0 + roll) % 240);        /* rolling: the picture slides up, black where it has run out */
-            if (ui.prog % 3 != 0)
-                pic_empty(&p);
-            else if (ui.ch == 0)
-                pic_song(&p);
-            else if (ui.ch == 1)
-                pic_haze(&p);
-            else if (ui.ch == 2)
-                pic_mall(&p);
-            else
-                pic_corp(&p);
+            static void (*const PIC[NC_NCH * 3])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
+                pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide};
+            PIC[ui.ch * 3 + ui.prog % 3](&p);
             cv_oy = -y0;
         }
         if (now < ui.slip_until) {               /* a key: a strip of the picture slips sideways for a moment */
@@ -394,11 +387,10 @@ void app_frame(void)
     uint32_t now = plat_ms();
     input(now);
     if (ui.on && (int32_t)(now - ui.next_zap) >= 0) {   /* left alone, it changes by itself */
-        /* (so far each channel's first kind of programme has a sound: left alone, the set stays among those) */
         if (ufrand() < 0.6f)
-            tune((ui.ch + 1 + (int)(urnd() % (NC_NCH - 1))) % NC_NCH, 3 * (int)(urnd() % 4u), now);
+            tune((ui.ch + 1 + (int)(urnd() % (NC_NCH - 1))) % NC_NCH, (int)(urnd() % NPROG), now);
         else
-            tune(ui.ch, (ui.prog - ui.prog % 3 + 3 * (1 + (int)(urnd() % 3u))) % NPROG, now);
+            tune(ui.ch, (ui.prog + 1 + (int)(urnd() % (NPROG - 1))) % NPROG, now);
         zap_next(now);
     }
     if (now - ui.last_draw >= 40u) {
