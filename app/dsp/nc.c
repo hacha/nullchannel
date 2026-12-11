@@ -2048,7 +2048,10 @@ void nc_render(float *l, float *r, uint32_t n)
 {
     uint32_t off = 0;
     while (off < n) {
-        uint32_t m = n - off < BLK ? n - off : BLK;
+        uint32_t m = BLK - (now & (BLK - 1u));   /* chunks on one grid whatever the caller's blocks (a loop's passes,
+                                                  * whole chunks long, then fall on it the same each time) */
+        if (m > n - off)
+            m = n - off;
         chunk(l + off, r + off, m);
         off += m;
     }
