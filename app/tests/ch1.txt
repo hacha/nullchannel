@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# channel 1's first programme plays: notes, neither silent nor clipped, nothing not finite, few notes cut
+wait 500
+turn ALGO 1
+wait 1500
+expect ch 1
+mark
+wait 40000
+expect notes >60
+expect nonfinite 0
+expect peak_pm >150
+expect peak_pm <990
+expect rms_pm >20
+expect steals <40
+shot ch1.png

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# ALGO changes channel through the static; PRESET the programme; PLAY switches the set off and on
+wait 500
+turn ALGO 1
+wait 100
+expect ch 1
+expect static 1
+shot static.png
+wait 1000
+expect static 0
+turn ALGO -1
+wait 1500
+expect ch 0
+turn PRESET 3
+wait 200
+expect prog 3
+expect static 0
+tap PLAY
+wait 100
+expect on 0
+tap PLAY
+wait 100
+expect on 1
+turn K1 20
+key 5
+wait 3000
+expect nonfinite 0

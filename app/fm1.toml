@@ -1,0 +1,22 @@
+# NULL CHANNEL's build settings (fm1-base's tools/build.py: ./build.sh)
+name = "NULLCHANNEL"           # the build's files: nullchannel.fwsc, nullchannel-X.Y.fwsc
+id_prefix = "FM-1_1615"        # package identity (each firmware its own): dev FM-1_161500, releases FM-1_1615XXYYZZ
+usb_manufacturer = "NULL CHANNEL"
+usb_product = "NULL CHANNEL FM-1"
+include = ["dsp"]
+o2 = ["dsp/nc.c"]              # the engine, at -O2 (it #includes the plate)
+words = "words.tsv"
+ble = false                    # no radio
+usb_audio_in = true            # the music recordable over USB
+usb_audio_out = false
+mirror = true                  # the screen and the panel on a computer over USB, for demos
+# the site
+tagline = "A late-night channel for the FM-1"
+repo = "https://github.com/hacha/nullchannel"
+licence = "GPL-3.0-only"
+credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments). The plate comes from Charles Vestal's AMB-1 (MPL-2.0)."
+
+# firmware.json, for firmware hubs (fm1-base docs/FIRMWARE-JSON.md)
+author = "hacha"
+description = "NULL CHANNEL turns the M-VAVE FM-1 into a television left on late at night. Comfortable music for nobody plays on its channels, slowed down, caught on a fragment and worn like an old tape, and the channels change by themselves."
+tags = ["ambient", "generative", "fm"]

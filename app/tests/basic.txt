@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# CH 03's first programme plays: notes, a sound neither silent nor clipped, nothing not finite; fragments catch
+wait 500
+expect ch 0
+expect prog 0
+mark
+wait 20000
+expect notes >100
+expect nonfinite 0
+expect peak_pm >150
+expect peak_pm <990
+expect rms_pm >20
+shot song.png
+state 40 100 40 40
+mark
+wait 60000
+expect lingers_new >0
+expect nonfinite 0
+expect peak_pm <990
+load

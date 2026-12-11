@@ -1,0 +1,6 @@
+# a minute of CH 03's first programme, fragments likelier, to a WAV (not a test: ./listen.sh)
+wait 300
+state 40 70 40 40
+wav song.wav
+wait 90000
+wavstop

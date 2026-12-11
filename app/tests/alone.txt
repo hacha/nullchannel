@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# left alone for four minutes the set changes by itself and never falls silent (only among the programmes with a
+# sound)
+wait 500
+turn ALGO 2
+wait 2000
+expect ch 2
+wait 120000
+mark
+wait 60000
+expect notes >300
+expect rms_pm >20
+mark
+wait 60000
+expect rms_pm >20
+expect nonfinite 0
