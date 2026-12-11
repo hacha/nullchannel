@@ -779,6 +779,11 @@ static uint16_t lg_bar[LOGB + 1];                /* where each kept bar starts i
 static uint32_t lg_bt[LOGB + 1];                 /* and in time, from the loop's start */
 enum { PR_PLAY, PR_REC, PR_LOOP };
 static int pr_mode, pr_bars, pr_passes, pr_pass, pr_qbar;
+/* a chop: the passes alternate the kept bars whole and their first half, by a pattern (1); the half may be followed
+ * by a silence as long as the other half (2) */
+static int pr_chop;
+static uint8_t pr_pat;
+static uint32_t pr_base;                         /* the pass now: its start */
 static uint32_t pr_t0, pr_len, gen_limit;        /* the loop's first pass, its length; nothing made from the cut on */
 volatile uint32_t nc_loops;
 static float muf_t;                              /* the muffle's cutoff wanted (Hz; 0: open) */
@@ -1281,23 +1286,32 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
         w /= 2;
     while (w < 8 && (float)w * bar_s < 6.0f)
         w *= 2;
+    pr_chop = 0;
+    if (frand() < pd->chop * 0.5f) {             /* a chop: two bars (four if fast), many times */
+        pr_chop = 1 | (frand() < pd->gap ? 2 : 0);
+        w = bar_s < 1.6f ? 4 : 2;
+        pr_pat = (uint8_t)irand(256);
+        if (pr_pat == 0 || pr_pat == 255)
+            pr_pat = 0x5A;
+    }
     pr_bars = w;
     pr_len = (uint32_t)((float)w * 4.0f * c.beat);
     if (frand() < pd->odd)                       /* cut off the beat: the meter limps where it starts again */
         pr_len -= (uint32_t)((0.5f + 0.5f * (float)irand(3)) * c.beat);
-    pr_passes = 2 + irand(3) + (S[1] > 0.6f ? 1 : 0);
+    pr_passes = pr_chop ? 6 + irand(7) : 2 + irand(3) + (S[1] > 0.6f ? 1 : 0);
     pr_t0 = t0;
     gen_limit = t0 + pr_len;
     lg_n = lg_nb = 0;
     pr_mode = PR_REC;
     nc_loops++;
-    if (frand() < pd->muf) {                     /* muffled from here, opening at a later pass's start */
+    if (!pr_chop && frand() < pd->muf) {         /* muffled from here, opening at a later pass's start */
         int k = 1 + irand(pr_passes - 1);
         ev_add(t0, K_MUF, 0, 0, 0, 1, 1, (uint32_t)(450 + irand(500)));
         ev_add(t0 + (uint32_t)k * pr_len, K_MUF, 0, 0, 0, 1, 1, 0);
     }
 #if defined NC_DEBUG
-    fprintf(stderr, "loop at %.1f s: %d bars, len %.2f s, %d passes\n", t0 / SR, w, pr_len / SR, pr_passes);
+    fprintf(stderr, "loop at %.1f s: %d bars, len %.2f s, %d passes, chop %d pat %02x\n", t0 / SR, w, pr_len / SR,
+            pr_passes, pr_chop, pr_pat);
 #endif
 }
 
@@ -1316,8 +1330,12 @@ static void seam_at(uint32_t t, uint32_t clk)     /* clk 1: the loop's start (it
 }
 static uint32_t loop_queue(void)                 /* the next kept bar, played again; returns when the next is due */
 {
-    uint32_t base = pr_t0 + (uint32_t)pr_pass * pr_len;
-    int i;
+    uint32_t base = pr_base, plen = pr_len;
+    int i, half = lg_nb / 2, nb = lg_nb;
+    if (pr_chop && half > 0 && !((pr_pat >> (pr_pass & 7)) & 1)) {   /* a chop: this pass the first half */
+        nb = half;
+        plen = pr_chop & 2 ? pr_len : lg_bt[half];
+    }
     if (pr_qbar == 0)
         seam_at(base, 2);
 #if defined NC_DEBUG
@@ -1329,22 +1347,25 @@ static uint32_t loop_queue(void)                 /* the next kept bar, played ag
         e.t += base;
         ev_push(&e);
     }
-    if (++pr_qbar < lg_nb)
+    if (++pr_qbar < nb)
         return base + lg_bt[pr_qbar];
     pr_qbar = 0;
+    if (nb < lg_nb && plen > lg_bt[half])        /* the half, then a silence */
+        seam_at(base + lg_bt[half], 0);
+    pr_base = base + plen;
     if (++pr_pass >= pr_passes) {                /* the last time round: the song goes on after it */
-        seam_at(base + pr_len, 0);
-        busy_until = base + pr_len;
+        seam_at(base + plen, 0);
+        busy_until = base + plen;
         if (frand() < 0.18f && !lingering)       /* sometimes the tape is stopped first (its last moment, slowing) */
-            ev_add(base + pr_len - (uint32_t)(1.1f * SR), K_LINGER, 32, 0, (uint32_t)(1.1f * SR), 1, 1,
+            ev_add(base + plen - (uint32_t)(1.1f * SR), K_LINGER, 32, 0, (uint32_t)(1.1f * SR), 1, 1,
                    (uint32_t)(0.4f * TAPE_SR));
 #if defined NC_DEBUG
-        fprintf(stderr, "loop ends at %.1f s (bars %d)\n", (base + pr_len) / SR, lg_nb);
+        fprintf(stderr, "loop ends at %.1f s (bars %d)\n", (base + plen) / SR, lg_nb);
 #endif
         pr_mode = PR_PLAY;
         gen_limit = 0;
     }
-    return base + pr_len;
+    return base + plen;
 }
 
 /* one bar of the channel's song; returns its length in samples */
@@ -1380,6 +1401,7 @@ static uint32_t bar_next(uint32_t t0)
             pr_mode = PR_LOOP;
             pr_pass = 1;
             pr_qbar = 0;
+            pr_base = t0;
             return 0;
         }
         lg_bar[lg_nb] = (uint16_t)lg_n;
@@ -1442,6 +1464,7 @@ static uint32_t bar_next(uint32_t t0)
         pr_mode = PR_LOOP;
         pr_pass = 1;
         pr_qbar = 0;
+        pr_base = gen_limit;
 #if defined NC_DEBUG
         fprintf(stderr, "kept %d bars, %d events; replay from %.2f s\n", lg_nb, lg_n, gen_limit / SR);
 #endif
@@ -1695,7 +1718,7 @@ static void chunk(float *l, float *r, uint32_t n)
             if (d < 0)
                 d = 0;
             seam();
-            if (ev[i].aux == 2 && noise() > 0.4f)
+            if (ev[i].aux == 2 && !pr_chop && noise() > 0.4f)
                 drag_start(0.003f + 0.004f * (0.5f + 0.5f * noise()), 0.3f);
             if (ev[i].aux == 1)
                 pr_clk0 = src_clk + (uint32_t)d;
