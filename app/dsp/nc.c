@@ -556,6 +556,9 @@ static void frz_begin(int L, int flags, int pat)
     frz_cur = frz_pat & 1;
     frz_gap = (flags & 2) != 0;
     frz_rev = (flags & 8) != 0;                  /* backwards, every other pass */
+#if defined NC_DEBUG
+    fprintf(stderr, "fragment flags %d (L %d)\n", flags, (int)L);
+#endif
     frz_vs = flags & 16 ? 0.78f + 0.0015f * (float)(pat & 63) : 1.0f;
     frz_dec = (flags & 32) != 0;
     if (frz_dec) {                               /* a stop: the window once, slowing to nothing */
@@ -624,7 +627,7 @@ static float frz_read(void)                      /* one tape sample of the froze
         }
         frz_pos += frz_vs;
         if (frz_dec) {
-            frz_vs *= 0.99975f;                  /* ~0.4 s to a fifth of the speed */
+            frz_vs *= 0.99975f;                  /* ~0.4 s to a third of the speed, ~1.2 s to a stop */
             if (frz_vs < 0.04f || frz_pos >= L - 1.0f) {
                 frz_vs = 0.0f;
                 frz_pos = L - 1.0f;
@@ -750,6 +753,7 @@ static int pr_mode, pr_bars, pr_passes, pr_pass, pr_qbar;
 static uint32_t pr_t0, pr_len, gen_limit;        /* the loop's first pass, its length; nothing made from the cut on */
 volatile uint32_t nc_loops;
 static float muf_t;                              /* the muffle's cutoff wanted (Hz; 0: open) */
+static uint32_t busy_until;                      /* a loop's last pass plays until */
 /* the records: each programme plays one, three to six minutes, then it ends (a fade, or the tape stopped), a breath
  * of silence, and the programme's next record (a new song of the same kind) */
 #define NSLOT (NC_NCH * 12)
@@ -1290,6 +1294,7 @@ static uint32_t loop_queue(void)                 /* the next kept bar, played ag
     pr_qbar = 0;
     if (++pr_pass >= pr_passes) {                /* the last time round: the song goes on after it */
         seam_at(base + pr_len, 0);
+        busy_until = base + pr_len;
         if (frand() < 0.18f && !lingering)       /* sometimes the tape is stopped first (its last moment, slowing) */
             ev_add(base + pr_len - (uint32_t)(1.1f * SR), K_LINGER, 32, 0, (uint32_t)(1.1f * SR), 1, 1,
                    (uint32_t)(0.4f * TAPE_SR));
@@ -1418,7 +1423,7 @@ static uint32_t linger_end;
 static int muted;
 static float g_out = 0.0f;
 
-volatile uint8_t nc_stuck, nc_static;
+volatile uint8_t nc_stuck, nc_static, nc_busy;
 volatile uint32_t nc_lingers, nc_notes;
 volatile float nc_level;
 
@@ -1441,11 +1446,15 @@ static void linger_stop(void)
 
 static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when on */
 {
+#if defined NC_DEBUG
+    fprintf(stderr, "tune in %d/%d at %.1f s%s\n", ch, prog, (double)when / SR, pr_mode != PR_PLAY ? " (mid-loop)" : "");
+#endif
     ev_n = 0;
     if (lingering)
         linger_stop();
     pr_mode = PR_PLAY;
     gen_limit = 0;
+    busy_until = when;
     lg_n = lg_nb = 0;
     vx.on = 0;
     muf_t = 0.0f;
@@ -1517,7 +1526,12 @@ static void fire(const ev_t *e, int32_t wait)
     case K_SNARE: snare_start(e->r, wait, e->sd); break;
     case K_HIT: hit_start(e->p, e->r, e->vel, wait, e->sd); break;
     case K_SEAM: seam(); break;
-    case K_MUF: muf_t = e->aux ? (float)e->aux : 0.0f; break;
+    case K_MUF:
+        muf_t = e->aux ? (float)e->aux : 0.0f;
+#if defined NC_DEBUG
+        fprintf(stderr, "muffle %u at %.2f s\n", (unsigned)e->aux, (double)e->t / SR);
+#endif
+        break;
     case K_VOX: vox_start(e->note, e->vel, e->r, e->dur, wait, (int)e->aux, e->sd); break;
     case K_DROP:
         t_drop = 0.2f;
@@ -1542,6 +1556,7 @@ static float dist_l, dist_r, crk, crk_s, rum, hiss_lp, tilt_lp;
 /* the muffle: two more poles after the distance, at muf_hz (gliding; 0 open) */
 static float muf_hz = 20000.0f, mf_l[2], mf_r[2];
 static int mf_on;
+static float mf_g;                               /* its makeup, back to 1 as it opens */
 static float sat_norm;
 
 void nc_init(void)
@@ -1669,6 +1684,7 @@ static void chunk(float *l, float *r, uint32_t n)
             rec_next = now + (uint32_t)(10.0f * SR);
         }
     }
+    nc_busy = (uint8_t)(pr_mode != PR_PLAY || lingering || rec_ending || (int32_t)(busy_until - now) > 0);
     if (rec_next && (int32_t)(now - rec_next) >= 0) {   /* the next record */
 #if defined NC_DEBUG
         fprintf(stderr, "next record at %.1f s\n", (double)now / SR);
@@ -1714,6 +1730,7 @@ static void chunk(float *l, float *r, uint32_t n)
         float tg = muf_t > 0.0f ? muf_t : 20000.0f;
         muf_hz += (tg - muf_hz) * (tg < muf_hz ? 0.08f : 0.0012f + 0.00004f * muf_hz * 0.05f);
         mk = muf_hz < 14000.0f ? 1.0f - fm_expf(-FM_TWO_PI * muf_hz / SR) : 1.0f;
+        mf_g = 1.0f + 0.15f * fm_maxf(0.0f, 1.0f - muf_hz * (1.0f / 14000.0f));
         if (mk < 0.999f && !mf_on) {
             mf_l[0] = mf_l[1] = dist_l;
             mf_r[0] = mf_r[1] = dist_r;
@@ -1783,8 +1800,8 @@ static void chunk(float *l, float *r, uint32_t n)
             mf_l[1] += mk * (mf_l[0] - mf_l[1]);
             mf_r[0] += mk * (dist_r - mf_r[0]);
             mf_r[1] += mk * (mf_r[0] - mf_r[1]);
-            ol = mf_l[1] * 1.15f;
-            or_ = mf_r[1] * 1.15f;
+            ol = mf_l[1] * mf_g;
+            or_ = mf_r[1] * mf_g;
         }
         {   /* the record: a click now and then (a little ringing), a low rumble; the hiss */
             float nz = noise();

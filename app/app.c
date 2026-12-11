@@ -503,7 +503,8 @@ void app_frame(void)
         glo_close(now);
     if (!set.autozap)
         ui.next_zap = now + 60000u;
-    if (ui.on && !ui.boot_until && (int32_t)(now - ui.next_zap) >= 0) {   /* left alone, it changes by itself */
+    if (ui.on && !ui.boot_until && (int32_t)(now - ui.next_zap) >= 0 &&   /* left alone, it changes by itself, */
+        (!nc_busy || (int32_t)(now - ui.next_zap) >= 120000)) {   /* between things (a loop's end; two minutes at most) */
         if (ufrand() < 0.6f)
             tune((ui.ch + 1 + (int)(urnd() % (NC_NCH - 1))) % NC_NCH, (int)(urnd() % NPROG), now);
         else
