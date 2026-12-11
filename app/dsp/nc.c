@@ -584,9 +584,9 @@ static float g_haze;                             /* the haze's share (the channe
 static int frz, frz_s0, frz_len[2], frz_cur, frz_pass, frz_gap, frz_rev, frz_dec;   /* dec: slowing to a stop */
 static uint8_t frz_pat;
 static float frz_pos, frz_q, frz_rate = 1.0f, frz_vs = 1.0f, gr_s[NGR], gr_a[NGR], gr_len;
-static uint32_t gr_rnd;                          /* the grains' starts' jitter (seeded: a replay, the same) */
-static int frz_xf;                               /* let go: the window still read a moment, fading (tape samples) */   /* vs: read slower still (the
+static uint32_t gr_rnd;                          /* the grains' starts' jitter (seeded: a replay, the same) */   /* vs: read slower still (the
                                                   * window drawn out and lower) */
+static int frz_xf;                               /* let go: the window still read a moment, fading (tape samples) */
 static void frz_begin(int L, int flags, int pat)
 {
     if (L > TAPE_N - 8)
