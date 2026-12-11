@@ -750,6 +750,14 @@ static int pr_mode, pr_bars, pr_passes, pr_pass, pr_qbar;
 static uint32_t pr_t0, pr_len, gen_limit;        /* the loop's first pass, its length; nothing made from the cut on */
 volatile uint32_t nc_loops;
 static float muf_t;                              /* the muffle's cutoff wanted (Hz; 0: open) */
+/* the records: each programme plays one, three to six minutes, then it ends (a fade, or the tape stopped), a breath
+ * of silence, and the programme's next record (a new song of the same kind) */
+#define NSLOT (NC_NCH * 12)
+static uint16_t trk[NSLOT];                      /* each programme's record now */
+static int rec_slot, rec_ending;
+static uint32_t rec_end, rec_next;               /* when this record starts to end; when the next starts (0: none) */
+static float g_rec = 1.0f, rec_fall;             /* the record's level; its fall a sample while ending */
+static float g_end = 1.0f, g_end_t = 1.0f;       /* the tape's reads, gone once a stopped tape has stopped */
 static int musical(int kind) { return kind <= K_VOX; }
 
 static void ev_add(uint32_t t, int kind, int p, int note, uint32_t dur, float vel, float r, uint32_t aux)
@@ -1313,7 +1321,7 @@ static uint32_t bar_next(uint32_t t0)
     echo_t = fm_minf(5.5f, c.beat * 1.5f / SR);
     if (!lingering)
         tape_len_t = echo_t * TAPE_SR;
-    if (pr_mode == PR_PLAY && bar > 1 && !lingering && (int32_t)(t0 - linger_plan) > 0 &&
+    if (pr_mode == PR_PLAY && bar > 1 && !lingering && !rec_ending && (int32_t)(t0 - linger_plan) > 0 &&
         frand() < PROD[st_kind].loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1])) {   /* (by the bar's length:
                                                   * slow programmes as readily, a second, as fast ones) */
         loop_begin(t0);
@@ -1347,8 +1355,8 @@ static uint32_t bar_next(uint32_t t0)
     case ST_CHART: arr_chart(); break;
     default: arr_slide(); break;
     }
-    if (pr_mode == PR_PLAY) {   /* a fragment may catch: on a beat, a whole number of beats long, as long as the
-                                 * tape */
+    if (pr_mode == PR_PLAY && !rec_ending) {   /* a fragment may catch: on a beat, a whole number of beats long, as
+                                               * long as the tape */
         float p = (0.004f + S[1] * 0.025f) * st->lp;   /* (rarer than the loops: they are the main thing) */
         for (b = 0; b < 4; b++) {
             uint32_t ts = at((float)b);
@@ -1416,6 +1424,7 @@ volatile float nc_level;
 
 static int playable(int ch, int prog) { (void)ch; (void)prog; return 1; }
 
+
 static void linger_stop(void)
 {
     lingering = 0;
@@ -1426,6 +1435,8 @@ static void linger_stop(void)
     t_rd = 0.2f;
     tape_len_t = echo_t * TAPE_SR;
     nc_stuck = 0;
+    if (rec_ending)                              /* the record's tape stopped: nothing more off it */
+        g_end_t = 0.0f;
 }
 
 static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when on */
@@ -1444,7 +1455,14 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     st_cur = &STYLE[st_kind];
     g_haze = st_cur->heads;
     g_lvl = LVL[st_kind];
-    song_make((uint32_t)(ch * 100 + prog + 1), st_cur);
+    rec_slot = (ch & 3) * 12 + (prog % 12 + 12) % 12;
+    song_make((uint32_t)(ch * 100 + prog + 1) + 7919u * trk[rec_slot], st_cur);
+    rec_end = when + (uint32_t)((180.0f + 180.0f * frand()) * SR);
+    rec_next = 0;
+    rec_ending = 0;
+    g_rec = 1.0f;
+    rec_fall = 0.0f;
+    g_end = g_end_t = 1.0f;
     bar = 0;
     next_bar = when;
     playing_ok = playable(ch, prog);
@@ -1637,6 +1655,27 @@ static void chunk(float *l, float *r, uint32_t n)
     }
     if (lingering && (int32_t)(now - linger_end) >= 0)
         linger_stop();
+    if (playing_ok && !rec_ending && (int32_t)(now - rec_end) >= 0 && pr_mode == PR_PLAY && !lingering) {
+        rec_ending = 1;                          /* the record ends: */
+#if defined NC_DEBUG
+        fprintf(stderr, "record ends at %.1f s\n", (double)now / SR);
+#endif
+        if (frand() < 0.3f) {                    /* the tape stopped */
+            ev_add(now + n, K_LINGER, 32, 0, (uint32_t)(1.3f * SR), 1, 1, (uint32_t)(0.4f * TAPE_SR));
+            rec_fall = 1.0f;                     /* (the source gone at once: the stop is heard in its place) */
+            rec_next = now + (uint32_t)(4.5f * SR);
+        } else {                                 /* a fade of six seconds */
+            rec_fall = 1.0f / (6.0f * SR);
+            rec_next = now + (uint32_t)(10.0f * SR);
+        }
+    }
+    if (rec_next && (int32_t)(now - rec_next) >= 0) {   /* the next record */
+#if defined NC_DEBUG
+        fprintf(stderr, "next record at %.1f s\n", (double)now / SR);
+#endif
+        trk[rec_slot]++;
+        tune_in(cur_ch, cur_prog, now + 64u);
+    }
     if (drop_end && (int32_t)(now - drop_end) >= 0) {
         drop_end = 0;
         t_drop = 1.0f;
@@ -1692,7 +1731,9 @@ static void chunk(float *l, float *r, uint32_t n)
         g_rd += (t_rd - g_rd) * 0.006f;
         g_drop += (t_drop - g_drop) * (t_drop < g_drop ? 0.02f : 0.002f);
         g_out += ((muted ? 0.0f : 1.0f) - g_out) * 0.002f;
-        x = src[j] * g_src * g_lvl;
+        if (rec_fall > 0.0f)
+            g_rec = fm_maxf(0.0f, g_rec - rec_fall);
+        x = src[j] * g_src * g_lvl * g_rec;
         tilt_lp += 0.25f * (x - tilt_lp);        /* the source's presence: above ~2 kHz twice as loud (a record's
                                                   * mastering, before it was slowed and worn) */
         x += 1.0f * (x - tilt_lp);
@@ -1724,7 +1765,8 @@ static void chunk(float *l, float *r, uint32_t n)
         y = 1.127f * fm_tanhf(1.21f * w) * sat_norm * 0.976f;   /* the tape's warmth */
         y2 = 1.127f * fm_tanhf(1.21f * w2) * sat_norm * 0.976f;
         tp = tape_tick(0.5f * (y + y2));
-        tp = tp * g_rd + hz_lp * g_haze;
+        g_end += (g_end_t - g_end) * 0.0005f;
+        tp = (tp * g_rd + hz_lp * g_haze) * g_end;
         if (mur > 1e-5f)                         /* a shop's murmur, beyond the music */
             tp += svf_bp(&mur_bp, noise()) * mur;
         pre = y * g_dry + tp;
