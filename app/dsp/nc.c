@@ -1299,6 +1299,8 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
     if (frand() < pd->odd)                       /* cut off the beat: the meter limps where it starts again */
         pr_len -= (uint32_t)((0.5f + 0.5f * (float)irand(3)) * c.beat);
     pr_passes = pr_chop ? 6 + irand(7) : 2 + irand(3) + (S[1] > 0.6f ? 1 : 0);
+    if (!pr_chop && frand() < 0.2f + 0.2f * S[1])   /* sometimes it just goes on (a minute and more) */
+        pr_passes += 2 + irand(4);
     pr_t0 = t0;
     gen_limit = t0 + pr_len;
     lg_n = lg_nb = 0;
