@@ -118,7 +118,9 @@ typedef struct {
     int32_t wait;
     uint8_t on, stage, bus;
 } voice_t;
-static voice_t vo[NC_NVOICE];
+#define NTAIL 4
+static voice_t vo[NC_NVOICE + NTAIL];             /* the voices, then the tails: a voice taken for a new note while
+                                                  * it still sounded goes on there, let go in 3 ms (not cut) */
 volatile uint32_t nc_steals;
 
 static void voice_start(const patch_t *p, float midi, float vel, float r, uint32_t dur, int32_t wait, int bus,
@@ -138,6 +140,17 @@ static void voice_start(const patch_t *p, float midi, float vel, float r, uint32
     v = &vo[best];
     if (v->on && v->stage < 2)
         nc_steals++;                             /* a note still held, cut for this one */
+    if (v->on && v->env > 1e-3f) {               /* what it still sounds goes on as a tail (the quietest one's place) */
+        voice_t *t = &vo[NC_NVOICE];
+        for (i = 1; i < NTAIL; i++)
+            if (!vo[NC_NVOICE + i].on || (t->on && vo[NC_NVOICE + i].env < t->env))
+                t = &vo[NC_NVOICE + i];
+        *t = *v;
+        t->stage = 2;
+        t->r_k = tc(0.003f);
+        t->wait = 0;
+        t->gate = 0;
+    }
     v->cinc = mtof(midi) * r * (1.0f / SR) * (1.0f + 0.001f * ((float)((h >> 8) & 0xFFFFu) * (2.0f / 65536.0f) - 1.0f));
     v->minc = v->cinc * p->ratio;
     v->m2inc = v->cinc * p->t2r;
@@ -173,7 +186,7 @@ static void voice_start(const patch_t *p, float midi, float vel, float r, uint32
 static void voices_render(float *src, float *jb, uint32_t n)
 {
     int i;
-    for (i = 0; i < NC_NVOICE; i++) {
+    for (i = 0; i < NC_NVOICE + NTAIL; i++) {
         voice_t *v = &vo[i];
         float *o = v->bus ? jb : src;
         float cinc = v->cinc, minc = v->minc, m2inc = v->m2inc, tg = 1.0f;
@@ -264,6 +277,7 @@ typedef struct {
     uint32_t gate, nz;
     int32_t wait;
     uint8_t on, stage, vow, cut;                 /* cut: a seam since (the next note starts afresh) */
+    uint8_t dip_up;                              /* the dip going down (6 ms: at once, it clicked) */
 } vox_t;
 static vox_t vx, vt;                             /* the voice; its last note's tail, let go in 3 ms when a fresh note
                                                   * starts while it still sounds */
@@ -302,7 +316,7 @@ static void vox_start(float midi, float vel, float r, uint32_t dur, int32_t wait
         vx.lp = 0.0f;
         vx.lpk = 1.0f - fm_expf(-FM_TWO_PI * 3600.0f * r / SR);
     } else if (vow != vx.vow)
-        vx.dip = 1.0f;                           /* a new syllable: a consonant's dip */
+        vx.dip_up = 1;                           /* a new syllable: a consonant's dip */
     if (!legato || vow != vx.vow) {              /* a consonant's hiss for some syllables: an s, a sh */
         int fr = (int)((h >> 3) & 7u);
         if (fr < 3) {
@@ -392,7 +406,12 @@ static void vox_render(vox_t *v, float *src, uint32_t n)
             v->fr_t -= v->fr_t * v->fr_k;
             src[j] += svf_bp(&v->bf, nz) * v->fr * 2.0f;
         }
-        v->dip *= 0.9985f;
+        if (v->dip_up) {
+            v->dip += (1.0f - v->dip) * 0.012f;
+            if (v->dip > 0.95f)
+                v->dip_up = 0;
+        } else
+            v->dip *= 0.9985f;
         if (v->stage == 0) {
             v->env += v->a_inc;
             if (v->env >= v->peak) {
@@ -565,7 +584,8 @@ static float g_haze;                             /* the haze's share (the channe
 static int frz, frz_s0, frz_len[2], frz_cur, frz_pass, frz_gap, frz_rev, frz_dec;   /* dec: slowing to a stop */
 static uint8_t frz_pat;
 static float frz_pos, frz_q, frz_rate = 1.0f, frz_vs = 1.0f, gr_s[NGR], gr_a[NGR], gr_len;
-static uint32_t gr_rnd;                          /* the grains' starts' jitter (seeded: a replay, the same) */   /* vs: read slower still (the
+static uint32_t gr_rnd;                          /* the grains' starts' jitter (seeded: a replay, the same) */
+static int frz_xf;                               /* let go: the window still read a moment, fading (tape samples) */   /* vs: read slower still (the
                                                   * window drawn out and lower) */
 static void frz_begin(int L, int flags, int pat)
 {
@@ -715,6 +735,10 @@ static inline float tape_tick(float in)          /* one sample at 44.1 kHz: the 
                 tape_w = 0;
             w *= 12000.0f;
             tape[tape_w] = (int16_t)(w > 32767.0f ? 32767.0f : w < -32767.0f ? -32767.0f : w);
+            if (frz_xf > 0) {                    /* just let go: from the window to the echo (6 ms) */
+                h += (frz_read() - h) * (float)frz_xf * (1.0f / 64.0f);
+                frz_xf--;
+            }
         }
         tape_acc = 0.0f;
         tape_c0 = tape_c1;
@@ -1528,6 +1552,8 @@ static int playable(int ch, int prog) { (void)ch; (void)prog; return 1; }
 static void linger_stop(void)
 {
     lingering = 0;
+    if (frz)
+        frz_xf = 64;
     frz = 0;
     t_wr = 1.0f;
     t_fb = 0.28f;
@@ -1596,7 +1622,7 @@ static void seam(void)                           /* a loop's seam: everything st
 {
     int i;
     float k = 1.0f - tc(0.003f);
-    for (i = 0; i < NC_NVOICE; i++)
+    for (i = 0; i < NC_NVOICE + NTAIL; i++)
         if (vo[i].on && !vo[i].bus) {
             vo[i].stage = 2;
             vo[i].r_k = tc(0.003f);
@@ -1674,7 +1700,7 @@ void nc_init(void)
         tape[i] = 0;
     for (i = 0; i < WOW_N; i++)
         wowb[i] = 0.0f;
-    for (i = 0; i < NC_NVOICE; i++)
+    for (i = 0; i < NC_NVOICE + NTAIL; i++)
         vo[i].on = 0;
     sat_norm = 1.0f / fm_tanhf(2.2f);
     svf_set(&st_bp, 2600.0f, 0.35f);
@@ -1864,6 +1890,9 @@ static void chunk(float *l, float *r, uint32_t n)
         drag_ph += drag_inc * (float)n;
     } else if (playing_ok && noise() > 1.0f - (float)n / SR * (0.02f + s3 * 0.06f))   /* now and then */
         drag_start(0.004f + 0.006f * (0.5f + 0.5f * noise()), 0.35f + 0.4f * (0.5f + 0.5f * noise()));
+#if defined NC_NOCRACKLE
+    hiss = crackle = 0.0f;                       /* (a test: clicks of our own, not the record's) */
+#endif
 #if defined NC_DRYTEST
     tape_wow = tape_wow_r = 0.0f;                /* (a test: the loops' exactness without the wow) */
     wet = 0.0f;
