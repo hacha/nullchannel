@@ -254,7 +254,8 @@ static const float VOW[5][2] = {{850, 1220}, {560, 900}, {380, 1300}, {550, 2100
 /* a syllable's onset: where the formants start before gliding to the vowel (a nasal n/m, a y, a w), or none */
 static const float ONSET[3][2] = {{280, 1300}, {300, 2400}, {320, 700}};
 static struct {
-    svf_t b1, b2, b3;
+    svf_t b1, b2, b3, bf;
+    float fr, fr_t, fr_k;                        /* a consonant's hiss (an s, a sh): its level, its target falling */
     float ph, inc, inc_t, gk;                    /* the pitch (turns a sample), its target, the glide */
     float f1, f2, f1_t, f2_t, fk;                /* the formants (Hz, slowed), their targets, their glide */
     float env, peak, a_inc, r_k, dip;
@@ -293,6 +294,16 @@ static void vox_start(float midi, float vel, float r, uint32_t dur, int32_t wait
         vx.lpk = 1.0f - fm_expf(-FM_TWO_PI * 3600.0f * r / SR);
     } else if (vow != vx.vow)
         vx.dip = 1.0f;                           /* a new syllable: a consonant's dip */
+    if (!legato || vow != vx.vow) {              /* a consonant's hiss for some syllables: an s, a sh */
+        int fr = (int)((h >> 3) & 7u);
+        if (fr < 3) {
+            svf_set(&vx.bf, (fr < 2 ? 5200.0f : 2700.0f) * r, fr < 2 ? 1.6f : 1.3f);
+            vx.bf.ic1 = vx.bf.ic2 = 0.0f;
+            vx.fr = 0.0f;
+            vx.fr_t = 0.16f * vel * (fr < 2 ? 1.1f : 0.8f);
+            vx.fr_k = tc(0.07f / r);
+        }
+    }
     if ((!legato || vow != vx.vow) && on < 3) {  /* the onset: the formants start there and glide to the vowel */
         vx.f1 = ONSET[on][0] * r;
         vx.f2 = ONSET[on][1] * r;
@@ -367,6 +378,11 @@ static void vox_render(float *src, uint32_t n)
         x = vx.lp;
         w = svf_bp(&vx.b1, x) + 0.7f * svf_bp(&vx.b2, x) + 0.3f * svf_bp(&vx.b3, x);
         src[j] += w * vx.env * (1.0f - 0.6f * vx.dip);
+        if (vx.fr_t > 1e-4f) {                   /* the hiss: in at once (8 ms), out slowly */
+            vx.fr += (vx.fr_t - vx.fr) * 0.003f;
+            vx.fr_t -= vx.fr_t * vx.fr_k;
+            src[j] += svf_bp(&vx.bf, nz) * vx.fr * 2.0f;
+        }
         vx.dip *= 0.9985f;
         if (vx.stage == 0) {
             vx.env += vx.a_inc;
@@ -398,7 +414,7 @@ static struct {                                  /* the snare's tone (its noise 
 } snare;
 /* hits of noise through a filter: a level falling toward a third of itself, then to nothing (after the gate, fast;
  * else after its own time, as slowly): the hat, the snare's noise, the brush, the clap, the shaker */
-#define NHIT 6
+#define NHIT 7
 static struct {
     svf_t f;
     float amp, floor_, k1, k2;
@@ -406,15 +422,16 @@ static struct {
     int32_t wait;
     uint8_t hp, on;
 } hit[NHIT];
-enum { H_HAT, H_SNARE, H_BRUSH, H_CLAP, H_CLAP2, H_SHAKER };
+enum { H_HAT, H_SNARE, H_BRUSH, H_CLAP, H_CLAP2, H_SHAKER, H_CRASH };
 static void hit_start(int kind, float r, float g, int32_t wait, uint32_t sd)
 {
     /* the type, the tuning (unslowed), Q, the level, the fall (s), the gate (s, 0 none) */
     static const struct {
         uint8_t hp;
         float fc, q, g, dec, gate;
-    } H[6] = {{1, 6500, .5f, .085f, .022f, 0}, {0, 1900, .8f, .55f, .05f, .15f}, {0, 3200, .5f, .045f, .09f, 0},
-              {0, 1400, 1.2f, .22f, .006f, 0}, {0, 1400, 1.2f, .3f, .06f, 0}, {1, 7500, .7f, .035f, .022f, 0}};
+    } H[7] = {{1, 6500, .5f, .11f, .022f, 0}, {0, 1900, .8f, .55f, .05f, .15f}, {0, 3200, .5f, .045f, .09f, 0},
+              {0, 1400, 1.2f, .22f, .006f, 0}, {0, 1400, 1.2f, .3f, .06f, 0}, {1, 7500, .7f, .035f, .022f, 0},
+              {1, 4800, .4f, .07f, .9f, 0}};
     int i, best = 0;
     float lo = 1e9f;
     for (i = 0; i < NHIT; i++) {                 /* a free one, or the quietest */
@@ -754,6 +771,7 @@ static uint32_t pr_t0, pr_len, gen_limit;        /* the loop's first pass, its l
 volatile uint32_t nc_loops;
 static float muf_t;                              /* the muffle's cutoff wanted (Hz; 0: open) */
 static uint32_t busy_until;                      /* a loop's last pass plays until */
+static float g_air;                              /* the programme's air (AIR) */
 /* the records: each programme plays one, three to six minutes, then it ends (a fade, or the tape stopped), a breath
  * of silence, and the programme's next record (a new song of the same kind) */
 #define NSLOT (NC_NCH * 12)
@@ -804,10 +822,10 @@ enum { ST_SONG, ST_WATER, ST_DISC, ST_HAZE, ST_DIALOGS, ST_DESKTOP, ST_MALL, ST_
 static const style_t STYLE[ST_N] = {
     /* CH 03: a song that stays; a slow jam by the water; a record that skips */
     {100, 114, 4, {4, 4, 4, 8}, {{3, 4, 2, 5}, {1, 4, 0, 5}, {0, 3, 2, 5}, {3, 4, 2, 5, 1, 4, 0, 0}},
-     .62f, .86f, .25f, 9000, 0, 0, 1, .09f, 1, 4, {1, 2, 4, 8}, 0},
+     .62f, .86f, .25f, 12000, 0, 0, 1, .09f, 1, 4, {1, 2, 4, 8}, 0},
     {88, 96, 3, {4, 4, 4}, {{1, 4, 0, 5}, {5, 1, 4, 0}, {3, 4, 2, 5}}, .55f, .72f, .35f, 6500, .15f, 0, 1.3f, .06f,
      1.2f, 2, {4, 8}, 0},
-    {108, 118, 3, {4, 4, 4}, {{5, 5, 5, 5}, {1, 1, 4, 4}, {0, 0, 5, 5}}, .76f, .86f, .2f, 9000, 0, 0, 4, .1f, .35f, 3,
+    {108, 118, 3, {4, 4, 4}, {{5, 5, 5, 5}, {1, 1, 4, 4}, {0, 0, 5, 5}}, .76f, .86f, .2f, 12000, 0, 0, 4, .1f, .35f, 3,
      {1, 1, 2}, 0},
     /* CH 06: layers in a haze; dialogs piling up; a desktop of clouds */
     {76, 86, 3, {4, 4, 4}, {{0, 5, 3, 4}, {5, 3, 0, 4}, {1, 4, 2, 5}}, .68f, .84f, .38f, 7000, .42f, 0, .6f, 0, 1, 3,
@@ -830,6 +848,8 @@ static const style_t STYLE[ST_N] = {
     {92, 100, 2, {4, 4}, {{0, 4, 0, 4}, {3, 4, 0, 0}}, .7f, .8f, .3f, 9000, 0, 0, .8f, 0, 1, 2, {2, 4}, 0},
 };
 /* the source's level a programme (those without drums a little up, to sit near the others) */
+/* the record's air: a second lift above ~3.5 kHz (the hats, the breath: an old record's top, slowed) */
+static const float AIR[ST_N] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static const float LVL[ST_N] = {.5f, .68f, .75f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f};
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
  * chance), how many bars (two choices), how often such a loop is cut off the beat; and of the fragments the tape
@@ -1013,6 +1033,8 @@ static void arr_song(void)                       /* a song that stays: AOR */
     drum(3, K_SNARE, 0, 1, 0);
     for (i = 0; i < 8; i++)
         drum(sw(0.5f * (float)i), K_HIT, H_HAT, i & 1 ? 0.5f : 0.8f, 0);
+    if (bar % 8 == 0)                            /* a cymbal at a section's start */
+        drum(0, K_HIT, H_CRASH, 1, 0);
     if (chorus())
         vox(0, key + 12, 1);
     else if (bar % 4 < 2)
@@ -1109,6 +1131,8 @@ static void arr_water(void)                      /* a slow jam by the water: hel
     drum(3, K_HIT, H_BRUSH, 1, 0);
     for (i = 0; i < 8; i++)
         drum(sw(0.5f * (float)i), K_HIT, H_HAT, 0.4f, 0);
+    if (bar % 8 == 0)                            /* a soft cymbal (a ride's swell) */
+        drum(0, K_HIT, H_CRASH, 0.5f, 0);
     if (bar % 4 < 2)
         vox(chorus() ? 0 : 1, key + 12, 0.9f);
     else
@@ -1132,6 +1156,8 @@ static void arr_disc(void)                       /* a record that skips: a vamp 
     drum(3, K_SNARE, 0, 1, 0);
     for (i = 0; i < 16; i++)
         drum(sw(0.25f * (float)i), K_HIT, H_HAT, i % 4 == 2 ? 0.8f : 0.45f, 0);
+    if (bar % 8 == 0)
+        drum(0, K_HIT, H_CRASH, 1, 0);
     if (chorus() || bar % 2 == 0)
         vox(0, key + 12, 1);
 }
@@ -1464,6 +1490,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     st_cur = &STYLE[st_kind];
     g_haze = st_cur->heads;
     g_lvl = LVL[st_kind];
+    g_air = AIR[st_kind];
     rec_slot = (ch & 3) * 12 + (prog % 12 + 12) % 12;
     song_make((uint32_t)(ch * 100 + prog + 1) + 7919u * trk[rec_slot], st_cur);
     rec_end = when + (uint32_t)((180.0f + 180.0f * frand()) * SR);
@@ -1552,7 +1579,7 @@ static void fire(const ev_t *e, int32_t wait)
 }
 
 /* ------------------------------------------------------------ the room --- */
-static float dist_l, dist_r, crk, crk_s, rum, hiss_lp, tilt_lp;
+static float dist_l, dist_r, crk, crk_s, rum, hiss_lp, tilt_lp, air_lp;
 /* the muffle: two more poles after the distance, at muf_hz (gliding; 0 open) */
 static float muf_hz = 20000.0f, mf_l[2], mf_r[2];
 static int mf_on;
@@ -1754,6 +1781,8 @@ static void chunk(float *l, float *r, uint32_t n)
         tilt_lp += 0.25f * (x - tilt_lp);        /* the source's presence: above ~2 kHz twice as loud (a record's
                                                   * mastering, before it was slowed and worn) */
         x += 1.0f * (x - tilt_lp);
+        air_lp += 0.393f * (x - air_lp);         /* the air */
+        x += g_air * (x - air_lp);
         wowb[wow_w] = x;                         /* the wow */
         d = 0.03f * SR + tape_wow * SR;
         k = (int)d;
