@@ -4,7 +4,9 @@
 /* Dattorro's plate reverb, taken from AMB-1 (charlesvestal/fm1-amb, app/dsp/amb.c, MPL-2.0; its plate is after
  * FoMni's). Changed: plate_tick() gathers the decay's smoothing AMB-1 did in its control(); and PaperLagoon made the
  * predelay's length and the tank's damping given (pl_pre, pl_tone: a world's room, lagoon.c) where they were fixed
- * (30 ms, 0.45). #included by lagoon.c (one -O2 unit): it needs fastmath.h and EN_POOL before it. */
+ * (30 ms, 0.45). #included by lagoon.c (one -O2 unit): it needs fastmath.h and EN_POOL before it.
+ * NULL CHANNEL: the tank's wobble can be fitted to a loop and taken back to its start each time round (plate_lfo_*),
+ * so a loop played again is the same again, its room too. */
 
 /* ------------------------------------------------- reverb: Dattorro's plate --- */
 /* J. Dattorro, "Effect Design, Part 1", JAES 1997 (as in FoMni): a predelay, four input diffusers,
@@ -28,6 +30,8 @@ static dl_t dl[L_N];
 static float pl_bw, pl_damp_l, pl_damp_r, pl_decay = 0.5f, pl_decay_t = 0.5f, pl_dd2 = 0.5f, lfo_s, lfo_c = 1.0f;
 static float pl_pre = (float)PRE_N;              /* (PaperLagoon) the predelay now, samples: 1 .. PRE_N; it glides */
 static float pl_tone = 0.45f;                    /* (PaperLagoon) the tank's highs kept each time round: less, darker */
+static float lfo_w = 0.0001f, lfo_s0, lfo_c0 = 1.0f;   /* (NULL CHANNEL) the wobble's step (radians a sample); a loop's
+                                                  * start, where it goes back to */
 
 static inline float tap(const dl_t *d, int k)
 {
@@ -71,7 +75,7 @@ static inline void reverb(float in, float *ol, float *or_)
     x = allpass(&dl[L_IN3], DS(379), x, 0.625f);
     x = allpass(&dl[L_IN4], DS(277), x, 0.625f);
     {
-        float s = lfo_s + 0.0001f * lfo_c, c = lfo_c - 0.0001f * s;
+        float s = lfo_s + lfo_w * lfo_c, c = lfo_c - lfo_w * s;
         lfo_s = s;
         lfo_c = c;
     }
@@ -111,6 +115,22 @@ static void plate_init(void)
     lfo_s = 0.0f;
     lfo_c = 1.0f;
 }
+
+/* (NULL CHANNEL) a loop of len samples: a whole number of the wobble's turns in it (its rate a little changed), its
+ * start noted; each time round, back there (by then it all but is); free: the rate as it was */
+static void plate_lfo_fit(uint32_t len)
+{
+    float k = fm_maxf(1.0f, (float)(int)((float)len * 0.0001f * (1.0f / FM_TWO_PI) + 0.5f));
+    lfo_w = k * FM_TWO_PI / (float)len;
+    lfo_s0 = lfo_s;
+    lfo_c0 = lfo_c;
+}
+static void plate_lfo_back(void)
+{
+    lfo_s = lfo_s0;
+    lfo_c = lfo_c0;
+}
+static void plate_lfo_free(void) { lfo_w = 0.0001f; }
 
 /* once a chunk: the decay glides to its target (0.6 .. 0.9995), the second diffusers follow it */
 static void plate_tick(float target)

@@ -837,6 +837,7 @@ static int pr_mode, pr_bars, pr_passes, pr_pass, pr_qbar;
  * by a silence as long as the other half (2) */
 static int pr_chop;
 static uint8_t pr_pat;
+static float pr_drag;                            /* the loop's seams: a drag of this depth each time round (0: none) */
 static uint32_t pr_base;                         /* the pass now: its start */
 static uint32_t pr_t0, pr_len, gen_limit;        /* the loop's first pass, its length; nothing made from the cut on */
 volatile uint32_t nc_loops;
@@ -1356,6 +1357,11 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
     pr_len = (uint32_t)((float)w * 4.0f * c.beat);
     if (frand() < pd->odd)                       /* cut off the beat: the meter limps where it starts again */
         pr_len -= (uint32_t)((0.5f + 0.5f * (float)irand(3)) * c.beat);
+    pr_len &= ~(BLK - 1u);                       /* whole chunks: each time round on the same grid (the voice's
+                                                  * glides and vibrato step once a chunk: off it, they came out
+                                                  * a little different every time) */
+    pr_drag = !pr_chop && frand() < 0.6f ? 0.003f + 0.004f * frand() : 0.0f;   /* a splice that drags, the same
+                                                  * every time round */
     pr_passes = pr_chop ? 6 + irand(7) : 2 + irand(3) + (S[1] > 0.6f ? 1 : 0);
     if (!pr_chop && frand() < 0.2f + 0.2f * S[1])   /* sometimes it just goes on (a minute and more) */
         pr_passes += 2 + irand(4);
@@ -1394,7 +1400,7 @@ static uint32_t loop_queue(void)                 /* the next kept bar, played ag
     int i, half = lg_nb / 2, nb = lg_nb;
     if (pr_chop && half > 0 && !((pr_pat >> (pr_pass & 7)) & 1)) {   /* a chop: this pass the first half */
         nb = half;
-        plen = pr_chop & 2 ? pr_len : lg_bt[half];
+        plen = pr_chop & 2 ? pr_len : lg_bt[half] & ~(BLK - 1u);
     }
     if (pr_qbar == 0)
         seam_at(base, 2);
@@ -1793,11 +1799,15 @@ static void chunk(float *l, float *r, uint32_t n)
             if (d < 0)
                 d = 0;
             seam();
-            if (ev[i].aux == 2 && !pr_chop && noise() > 0.4f)
-                drag_start(0.003f + 0.004f * (0.5f + 0.5f * noise()), 0.3f);
-            if (ev[i].aux == 1)
+            if (ev[i].aux == 2 && pr_drag > 0.0f) {   /* (from its start, whatever was dragging) */
+                drag_ph = 1.0f;
+                drag_start(pr_drag, 0.3f);
+            }
+            if (ev[i].aux == 1) {
                 pr_clk0 = src_clk + (uint32_t)d;
-            else if (ev[i].aux == 2) {
+                plate_lfo_fit(pr_chop ? pr_len / 2u : pr_len);   /* (the room's wobble too) */
+            } else if (ev[i].aux == 2) {
+                plate_lfo_back();
                 src_clk = pr_clk0 - (uint32_t)d;   /* (the wow again from the loop's start: the heads jump; */
                 xf_l = tape_wow;                 /* the old ones stay a moment, fading) */
                 xf_r = tape_wow_r;
@@ -1817,6 +1827,8 @@ static void chunk(float *l, float *r, uint32_t n)
     }
     if (lingering && (int32_t)(now - linger_end) >= 0)
         linger_stop();
+    if (pr_mode == PR_PLAY && (int32_t)(now - busy_until) >= 0)
+        plate_lfo_free();
     if (tape_stale && (int32_t)(now - stale_end) >= 0)
         tape_stale = 0;
     if (playing_ok && !rec_ending && (int32_t)(now - rec_end) >= 0 && pr_mode == PR_PLAY && !lingering &&
@@ -1904,12 +1916,15 @@ static void chunk(float *l, float *r, uint32_t n)
     tape_wow = wowd * 0.5f * sine(wow_ph) + 0.00006f * sine(flut_ph) +
                0.0008f * sine((float)(src_clk % 339231u) * (1.0f / 339231.0f));   /* and a drift, 0.13 Hz */
     tape_wow_r = tape_wow + 0.00012f + 0.00009f * sine(wow_ph * 3.0f + 0.4f);   /* the right a little apart */
-    if (drag_ph < 1.0f) {                        /* a drag: down and back, a half sine */
-        float g = drag_dep * sine(0.5f * drag_ph);
+    if (drag_ph < 1.0f) {                        /* a drag: down and back, a raised cosine (a half sine bent the
+                                                  * pitch at once, at its start and its end) */
+        float g = drag_dep * (0.5f - 0.5f * sine(drag_ph + 0.25f));
         tape_wow += g;
         tape_wow_r += g;
         drag_ph += drag_inc * (float)n;
-    } else if (playing_ok && noise() > 1.0f - (float)n / SR * (0.02f + s3 * 0.06f))   /* now and then */
+    } else if (playing_ok && pr_mode == PR_PLAY && (int32_t)(now - busy_until) >= 0 &&   /* now and then (not in
+                                                  * a loop: it is played again the same) */
+               noise() > 1.0f - (float)n / SR * (0.02f + s3 * 0.06f))
         drag_start(0.004f + 0.006f * (0.5f + 0.5f * noise()), 0.35f + 0.4f * (0.5f + 0.5f * noise()));
 #if defined NC_NOCRACKLE
     hiss = crackle = 0.0f;                       /* (a test: clicks of our own, not the record's) */
@@ -1998,7 +2013,8 @@ static void chunk(float *l, float *r, uint32_t n)
         {   /* the record: a click now and then (a little ringing), a low rumble; the hiss */
             float nz = noise();
             if (nz > 0.99993f) {
-                float a = frand();
+                float a = 0.5f + 0.5f * noise();   /* (not the music's chance: the music stays the same
+                                                  * whatever the sound does) */
                 crk = (a * a * a * 0.45f + 0.03f) * (noise() < 0.0f ? -1.0f : 1.0f);
             }
             crk_s = crk;
