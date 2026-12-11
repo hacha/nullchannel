@@ -253,7 +253,7 @@ static void voices_render(float *src, float *jb, uint32_t n)
 static const float VOW[5][2] = {{850, 1220}, {560, 900}, {380, 1300}, {550, 2100}, {330, 2700}};   /* a o u e i */
 /* a syllable's onset: where the formants start before gliding to the vowel (a nasal n/m, a y, a w), or none */
 static const float ONSET[3][2] = {{280, 1300}, {300, 2400}, {320, 700}};
-static struct {
+typedef struct {
     svf_t b1, b2, b3, bf;
     float fr, fr_t, fr_k;                        /* a consonant's hiss (an s, a sh): its level, its target falling */
     float ph, inc, inc_t, gk;                    /* the pitch (turns a sample), its target, the glide */
@@ -264,7 +264,9 @@ static struct {
     uint32_t gate, nz;
     int32_t wait;
     uint8_t on, stage, vow, cut;                 /* cut: a seam since (the next note starts afresh) */
-} vx;
+} vox_t;
+static vox_t vx, vt;                             /* the voice; its last note's tail, let go in 3 ms when a fresh note
+                                                  * starts while it still sounds */
 static void vox_start(float midi, float vel, float r, uint32_t dur, int32_t wait, int vow, uint32_t sd)
 {
     float inc = mtof(midi) * r * (1.0f / SR);
@@ -279,6 +281,13 @@ static void vox_start(float midi, float vel, float r, uint32_t dur, int32_t wait
     vx.f2_t = VOW[vow][1] * r;
     vx.r = r;
     if (!legato) {                               /* a breath, then the note */
+        if (vx.on && vx.env > 1e-4f) {           /* what still sounds goes on as the tail, let go */
+            vt = vx;
+            vt.stage = 2;
+            vt.r_k = tc(0.003f);
+            vt.wait = 0;
+            vt.fr_t = 0.0f;
+        }
         vx.inc = inc * 0.972f;                   /* a scoop up into the note (half a semitone) */
         vx.f1 = vx.f1_t;
         vx.f2 = vx.f2_t;
@@ -338,69 +347,69 @@ static inline float blep(float t, float dt)      /* the saw's corner smoothed (p
     }
     return 0.0f;
 }
-static void vox_render(float *src, uint32_t n)
+static void vox_render(vox_t *v, float *src, uint32_t n)
 {
     uint32_t j = 0;
     float inc, w;
-    if (!vx.on)
+    if (!v->on)
         return;
-    if (vx.wait >= (int32_t)n) {
-        vx.wait -= (int32_t)n;
+    if (v->wait >= (int32_t)n) {
+        v->wait -= (int32_t)n;
         return;
     }
-    if (vx.wait > 0) {
-        j = (uint32_t)vx.wait;
-        vx.wait = 0;
+    if (v->wait > 0) {
+        j = (uint32_t)v->wait;
+        v->wait = 0;
     }
     /* once a chunk: the glides, the formants' tuning, the vibrato */
-    vx.inc += (vx.inc_t - vx.inc) * fm_minf(1.0f, vx.gk * (float)n);
-    if (fm_fabsf(vx.f1 - vx.f1_t) > 2.0f || fm_fabsf(vx.f2 - vx.f2_t) > 2.0f) {
-        float k = fm_minf(1.0f, vx.fk * (float)n);
-        vx.f1 += (vx.f1_t - vx.f1) * k;
-        vx.f2 += (vx.f2_t - vx.f2) * k;
-        svf_set(&vx.b1, vx.f1, 6.0f);
-        svf_set(&vx.b2, vx.f2, 9.0f);
+    v->inc += (v->inc_t - v->inc) * fm_minf(1.0f, v->gk * (float)n);
+    if (fm_fabsf(v->f1 - v->f1_t) > 2.0f || fm_fabsf(v->f2 - v->f2_t) > 2.0f) {
+        float k = fm_minf(1.0f, v->fk * (float)n);
+        v->f1 += (v->f1_t - v->f1) * k;
+        v->f2 += (v->f2_t - v->f2) * k;
+        svf_set(&v->b1, v->f1, 6.0f);
+        svf_set(&v->b2, v->f2, 9.0f);
     }
-    vx.vg = fm_minf(1.0f, vx.vg + vx.vg_inc * (float)n);
-    vx.vph += vx.vinc * (float)n;
-    if (vx.vph >= 1.0f)
-        vx.vph -= 1.0f;
-    inc = vx.inc * (1.0f + vx.vdep * vx.vg * sine(vx.vph));
+    v->vg = fm_minf(1.0f, v->vg + v->vg_inc * (float)n);
+    v->vph += v->vinc * (float)n;
+    if (v->vph >= 1.0f)
+        v->vph -= 1.0f;
+    inc = v->inc * (1.0f + v->vdep * v->vg * sine(v->vph));
     for (; j < n; j++) {
         float x, nz;
-        vx.ph += inc;
-        if (vx.ph >= 1.0f)
-            vx.ph -= 1.0f;
-        vx.nz = vx.nz * 1664525u + 1013904223u;
-        nz = (float)(int32_t)vx.nz * (1.0f / 2147483648.0f);
-        x = (2.0f * vx.ph - 1.0f - blep(vx.ph, inc)) + 0.25f * nz;
-        vx.lp += vx.lpk * (x - vx.lp);
-        x = vx.lp;
-        w = svf_bp(&vx.b1, x) + 0.7f * svf_bp(&vx.b2, x) + 0.3f * svf_bp(&vx.b3, x);
-        src[j] += w * vx.env * (1.0f - 0.6f * vx.dip);
-        if (vx.fr_t > 1e-4f) {                   /* the hiss: in at once (8 ms), out slowly */
-            vx.fr += (vx.fr_t - vx.fr) * 0.003f;
-            vx.fr_t -= vx.fr_t * vx.fr_k;
-            src[j] += svf_bp(&vx.bf, nz) * vx.fr * 2.0f;
+        v->ph += inc;
+        if (v->ph >= 1.0f)
+            v->ph -= 1.0f;
+        v->nz = v->nz * 1664525u + 1013904223u;
+        nz = (float)(int32_t)v->nz * (1.0f / 2147483648.0f);
+        x = (2.0f * v->ph - 1.0f - blep(v->ph, inc)) + 0.25f * nz;
+        v->lp += v->lpk * (x - v->lp);
+        x = v->lp;
+        w = svf_bp(&v->b1, x) + 0.7f * svf_bp(&v->b2, x) + 0.3f * svf_bp(&v->b3, x);
+        src[j] += w * v->env * (1.0f - 0.6f * v->dip);
+        if (v->fr_t > 1e-4f) {                   /* the hiss: in at once (8 ms), out slowly */
+            v->fr += (v->fr_t - v->fr) * 0.003f;
+            v->fr_t -= v->fr_t * v->fr_k;
+            src[j] += svf_bp(&v->bf, nz) * v->fr * 2.0f;
         }
-        vx.dip *= 0.9985f;
-        if (vx.stage == 0) {
-            vx.env += vx.a_inc;
-            if (vx.env >= vx.peak) {
-                vx.env = vx.peak;
-                vx.stage = 1;
+        v->dip *= 0.9985f;
+        if (v->stage == 0) {
+            v->env += v->a_inc;
+            if (v->env >= v->peak) {
+                v->env = v->peak;
+                v->stage = 1;
             }
-        } else if (vx.stage == 2)
-            vx.env -= vx.env * vx.r_k;
-        if (vx.stage < 2) {
-            if (vx.gate)
-                vx.gate--;
+        } else if (v->stage == 2)
+            v->env -= v->env * v->r_k;
+        if (v->stage < 2) {
+            if (v->gate)
+                v->gate--;
             else
-                vx.stage = 2;
+                v->stage = 2;
         }
     }
-    if (vx.stage == 2 && vx.env < 1e-4f)
-        vx.on = 0;
+    if (v->stage == 2 && v->env < 1e-4f)
+        v->on = 0;
 }
 
 /* ---------------------------------------------------------------- drums --- */
@@ -653,6 +662,8 @@ static float frz_read(void)                      /* one tape sample of the froze
             a = frz_tap(i0);
             b = frz_tap(i1);
             y = (a + (b - a) * f) * g * (1.0f / 12000.0f);
+            if (frz_dec)                         /* a stop: quieter as it slows, nothing at the end */
+                y *= fm_clampf((frz_vs - 0.04f) * (1.0f / 0.12f), 0.0f, 1.0f);
         }
         frz_pos += frz_vs;
         if (frz_dec) {
@@ -746,6 +757,21 @@ static void drag_start(float depth_s, float secs)
 #define WOW_N 2048
 static float wowb[WOW_N];                        /* (not the pool: .bss has room) */
 static int wow_w;
+#ifndef XF_N
+#define XF_N 256
+#endif
+static int xf_n;                                 /* a pass's seam: the old heads fading out (samples left) */
+static float xf_l, xf_r;                         /* their wow */
+static inline float wow_tap(float d)             /* the wow's line, d samples back (between two, linear) */
+{
+    int k = (int)d, a = wow_w - k, b = a - 1;
+    float f = d - (float)k;
+    if (a < 0)
+        a += WOW_N;
+    if (b < 0)
+        b += WOW_N;
+    return wowb[a] + (wowb[b] - wowb[a]) * f;
+}
 static float wow_ph, flut_ph;
 /* the source's own clock: the wow's swing is read from it, and a loop's pass sets it back to the loop's start, so
  * the wow is part of what is kept (each pass wavers the same way) */
@@ -799,13 +825,15 @@ static float g_rec = 1.0f, rec_fall;             /* the record's level; its fall
 static float g_end = 1.0f, g_end_t = 1.0f;       /* the tape's reads, gone once a stopped tape has stopped */
 static float end_fall, g_wx;                     /* a dissolve's slow fade (a sample; 0: none); the smear's room */
 static uint32_t rec_dis;                         /* when a dissolve starts to fade (0: none) */
+static int wipe_n, wipe_p;                       /* the tape being cleared for a next record (samples left, where) */
 static int musical(int kind) { return kind <= K_VOX; }
 
 static void ev_add(uint32_t t, int kind, int p, int note, uint32_t dur, float vel, float r, uint32_t aux)
 {
     ev_t *e;
-    if (musical(kind) && gen_limit && (int32_t)(t - gen_limit) >= 0)
-        return;                                  /* past where the loop is cut: never heard */
+    if (musical(kind) && gen_limit && (int32_t)(t + (uint32_t)(0.01f * SR) - gen_limit) >= 0)
+        return;                                  /* past where the loop is cut, or just before it (it would only
+                                                  * click): never heard */
     if (ev_n >= EVN)
         return;                                   /* full: dropped */
     ev_sd = ev_sd * 1103515245u + 12345u;
@@ -1359,8 +1387,8 @@ static uint32_t loop_queue(void)                 /* the next kept bar, played ag
         seam_at(base + plen, 0);
         busy_until = base + plen;
         if (frand() < 0.18f && !lingering)       /* sometimes the tape is stopped first (its last moment, slowing) */
-            ev_add(base + plen - (uint32_t)(1.1f * SR), K_LINGER, 32, 0, (uint32_t)(1.1f * SR), 1, 1,
-                   (uint32_t)(0.4f * TAPE_SR));
+            ev_add(base + plen - (uint32_t)(1.25f * SR), K_LINGER, 32, 0, (uint32_t)(1.25f * SR), 1, 1,
+                   (uint32_t)(0.4f * TAPE_SR));   /* (1.2 s to come to rest) */
 #if defined NC_DEBUG
         fprintf(stderr, "loop ends at %.1f s (bars %d)\n", (base + plen) / SR, lg_nb);
 #endif
@@ -1511,6 +1539,7 @@ static void linger_stop(void)
         g_end_t = 0.0f;
 }
 
+static void seam(void);
 static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when on */
 {
 #if defined NC_DEBUG
@@ -1523,7 +1552,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     gen_limit = 0;
     busy_until = when;
     lg_n = lg_nb = 0;
-    vx.on = 0;
+    seam();                                      /* whatever still sounds is let go (3 ms) */
     muf_t = 0.0f;
     linger_plan = when;
     key_req = 0;
@@ -1542,6 +1571,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     g_end = g_end_t = 1.0f;
     end_fall = 0.0f;
     rec_dis = 0;
+    wipe_n = 0;
     bar = 0;
     next_bar = when;
     playing_ok = playable(ch, prog);
@@ -1714,7 +1744,7 @@ static void chunk(float *l, float *r, uint32_t n)
         t_src = 0.0f;
     }
     nc_static = static_end && (int32_t)(static_end - now) > 0;
-    if (playing_ok)
+    if (playing_ok && !(rec_ending && g_rec <= 0.0f))   /* (a record ended and silent: nothing more of it) */
         while ((int32_t)(next_bar - now) < (int32_t)(0.25f * SR))
             next_bar = pr_mode == PR_LOOP ? loop_queue() : next_bar + bar_next(next_bar);
     else
@@ -1729,8 +1759,12 @@ static void chunk(float *l, float *r, uint32_t n)
                 drag_start(0.003f + 0.004f * (0.5f + 0.5f * noise()), 0.3f);
             if (ev[i].aux == 1)
                 pr_clk0 = src_clk + (uint32_t)d;
-            else if (ev[i].aux == 2)
-                src_clk = pr_clk0 - (uint32_t)d;
+            else if (ev[i].aux == 2) {
+                src_clk = pr_clk0 - (uint32_t)d;   /* (the wow again from the loop's start: the heads jump; */
+                xf_l = tape_wow;                 /* the old ones stay a moment, fading) */
+                xf_r = tape_wow_r;
+                xf_n = XF_N;
+            }
             ev[i] = ev[--ev_n];
         } else
             i++;
@@ -1745,8 +1779,14 @@ static void chunk(float *l, float *r, uint32_t n)
     }
     if (lingering && (int32_t)(now - linger_end) >= 0)
         linger_stop();
-    if (playing_ok && !rec_ending && (int32_t)(now - rec_end) >= 0 && pr_mode == PR_PLAY && !lingering) {
+    if (playing_ok && !rec_ending && (int32_t)(now - rec_end) >= 0 && pr_mode == PR_PLAY && !lingering &&
+        (int32_t)(now - busy_until) >= 0) {
         rec_ending = 1;                          /* the record ends: */
+        for (i = 0; i < ev_n;)                   /* (no fragment already planned: the ending is its own) */
+            if (ev[i].kind == K_LINGER)
+                ev[i] = ev[--ev_n];
+            else
+                i++;
 #if defined NC_DEBUG
         fprintf(stderr, "record ends at %.1f s\n", (double)now / SR);
 #endif
@@ -1775,14 +1815,30 @@ static void chunk(float *l, float *r, uint32_t n)
 #if defined NC_DEBUG
         fprintf(stderr, "next record at %.1f s\n", (double)now / SR);
 #endif
+        uint32_t t1 = now + (uint32_t)(0.04f * SR);   /* (after the last record's sounds are let go) */
         trk[rec_slot]++;
-        tune_in(cur_ch, cur_prog, now + 64u);
+        tune_in(cur_ch, cur_prog, t1);
+        g_rec = 0.0f;                            /* rising to the record's first note */
+        g_end = g_end_t = 0.0f;                  /* the tape cleared (the last record's echoes) before it is read */
+        wipe_n = TAPE_N - 600;
+        wipe_p = tape_w + 1;
         if (frand() < 0.4f) {                    /* the record starts muffled, opening after four bars */
             float r = fm_clampf(song.r * (1.0f + (0.4f - S[0]) * 0.25f), 0.45f, 0.97f);
             uint32_t bar4 = (uint32_t)(16.0f * 60.0f / (float)song.tempo / r * SR);
-            ev_add(now + 64u, K_MUF, 0, 0, 0, 1, 1, (uint32_t)(500 + irand(400)));
-            ev_add(now + 64u + bar4, K_MUF, 0, 0, 0, 1, 1, 0);
+            ev_add(t1, K_MUF, 0, 0, 0, 1, 1, (uint32_t)(500 + irand(400)));
+            ev_add(t1 + bar4, K_MUF, 0, 0, 0, 1, 1, 0);
         }
+    }
+    if (wipe_n > 0) {                            /* the clearing, a little a chunk */
+        int k = wipe_n < 4096 ? wipe_n : 4096;
+        wipe_n -= k;
+        while (k--) {
+            if (wipe_p >= TAPE_N)
+                wipe_p -= TAPE_N;
+            tape[wipe_p++] = 0;
+        }
+        if (!wipe_n)
+            g_end_t = 1.0f;
     }
     if (drop_end && (int32_t)(now - drop_end) >= 0) {
         drop_end = 0;
@@ -1791,7 +1847,8 @@ static void chunk(float *l, float *r, uint32_t n)
     for (j = 0; j < n; j++)
         src[j] = jb[j] = 0.0f;
     voices_render(src, jb, n);
-    vox_render(src, n);
+    vox_render(&vx, src, n);
+    vox_render(&vt, src, n);
     drums_render(src, n);
     plate_tick(0.82f);
     wow_ph = (float)(src_clk % 88200u) * (1.0f / 88200.0f);   /* 0.5 Hz */
@@ -1832,8 +1889,7 @@ static void chunk(float *l, float *r, uint32_t n)
     }
     wet += g_wx;                                 /* (a smear: more room) */
     for (j = 0; j < n; j++) {
-        float x, w, w2, d, y, y2, tp, pre, pre2, wl, wr, out_l, out_r, ol, or_;
-        int k;
+        float x, w, w2, y, y2, tp, pre, pre2, wl, wr, out_l, out_r, ol, or_;
         g_src += (t_src - g_src) * 0.006f;
         g_wr += (t_wr - g_wr) * 0.006f;
         g_fb += (t_fb - g_fb) * 0.006f;
@@ -1843,6 +1899,8 @@ static void chunk(float *l, float *r, uint32_t n)
         g_out += ((muted ? 0.0f : 1.0f) - g_out) * 0.002f;
         if (rec_fall > 0.0f)
             g_rec = fm_maxf(0.0f, g_rec - rec_fall);
+        else if (g_rec < 1.0f)                   /* a next record rising (40 ms) */
+            g_rec = fm_minf(1.0f, g_rec + 1.0f / (0.04f * SR));
         x = src[j] * g_src * g_lvl * g_rec;
         tilt_lp += 0.25f * (x - tilt_lp);        /* the source's presence: above ~2 kHz twice as loud (a record's
                                                   * mastering, before it was slowed and worn) */
@@ -1850,27 +1908,13 @@ static void chunk(float *l, float *r, uint32_t n)
         air_lp += 0.393f * (x - air_lp);         /* the air */
         x += g_air * (x - air_lp);
         wowb[wow_w] = x;                         /* the wow */
-        d = 0.03f * SR + tape_wow * SR;
-        k = (int)d;
-        {
-            int a = wow_w - k, b = a - 1;
-            float f = d - (float)k;
-            if (a < 0)
-                a += WOW_N;
-            if (b < 0)
-                b += WOW_N;
-            w = wowb[a] + (wowb[b] - wowb[a]) * f;
-        }
-        d = 0.03f * SR + tape_wow_r * SR;        /* the right: the same line, its own swing (the width) */
-        k = (int)d;
-        {
-            int a = wow_w - k, b = a - 1;
-            float f = d - (float)k;
-            if (a < 0)
-                a += WOW_N;
-            if (b < 0)
-                b += WOW_N;
-            w2 = wowb[a] + (wowb[b] - wowb[a]) * f;
+        w = wow_tap(0.03f * SR + tape_wow * SR);
+        w2 = wow_tap(0.03f * SR + tape_wow_r * SR);   /* the right: the same line, its own swing (the width) */
+        if (xf_n > 0) {                          /* a pass's seam: from where the heads were, a crossfade */
+            float a = (float)xf_n * (1.0f / XF_N);
+            w += (wow_tap(0.03f * SR + xf_l * SR) - w) * a;
+            w2 += (wow_tap(0.03f * SR + xf_r * SR) - w2) * a;
+            xf_n--;
         }
         if (++wow_w >= WOW_N)
             wow_w = 0;
