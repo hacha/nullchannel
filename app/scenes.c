@@ -560,6 +560,17 @@ static void pic_water(const pic_t *p)
              p->hour == 1 ? 0xd8dcffu : 0xff0000u | (uint32_t)(190 - i * 6) << 8 | (uint32_t)(170 + i * 3),
              (int32_t)((p->hour == 1 ? 0.55f - 0.035f * (float)i : 0.8f - 0.05f * (float)i) * 256.0f));
     }
+    if (p->ring_ms < 2600u) {                    /* a bell: rings spread on the water, somewhere near the road */
+        uint32_t h = p->rings * 2654435761u;
+        float cx = 70.0f + (float)(h >> 24) * (100.0f / 255.0f), cy = 178.0f + (float)(h >> 16 & 0xffu) * (36.0f / 255.0f);
+        for (i = 0; i < 3; i++) {
+            float q = ((float)p->ring_ms - (float)i * 350.0f) * (1.0f / 2600.0f);
+            if (q <= 0.0f || q >= 1.0f)
+                continue;
+            ellipse(cx, cy, 6.0f + q * 46.0f, (6.0f + q * 46.0f) * 0.22f, p->hour == 1 ? 0xd8dcffu : 0xffc4d8u,
+                    (int32_t)((1.0f - q) * (1.0f - q) * 150.0f));
+        }
+    }
     ph = (float)(p->t % 9000u) / 9000.0f;
     if (ph < 0.35f) {
         float q = ph / 0.35f, dx = 40.0f + q * 150.0f, dy = (float)hz + 6.0f - fm_sinf(q * FM_PI) * 46.0f;
@@ -657,6 +668,10 @@ static void pic_desktop(const pic_t *p)
     }
     cx = 120.0f + fm_sinf(t * 0.23f) * 70.0f + fm_sinf(t * 0.61f) * 12.0f;
     cy = 120.0f + fm_cosf(t * 0.17f) * 60.0f;
+    if (p->ring_ms < 500u) {                     /* a bell: it clicks */
+        float q = (float)p->ring_ms * (1.0f / 500.0f);
+        ellipse(cx, cy, 3.0f + q * 14.0f, 3.0f + q * 14.0f, 0xffffffu, (int32_t)((1.0f - q) * 200.0f));
+    }
     shape(ARROW, 7, cx, cy, 0, 0xffffffu, 256);
     for (i = 0; i < 7; i++)
         line_a(cx + ARROW[i][0], cy + ARROW[i][1], cx + ARROW[(i + 1) % 7][0], cy + ARROW[(i + 1) % 7][1], 0x000000u,
