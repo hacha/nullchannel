@@ -229,10 +229,63 @@ static void jp_shadow(int id, int32_t x, int32_t base, uint32_t c)   /* the set'
 /* each draws the whole picture; the band clips. t: the picture's time, ms; prog: the programme; s: the hidden state */
 typedef struct {
     uint32_t t;
-    int prog, stuck;
+    int prog, hour, stuck;                       /* hour: the programme's (0 as drawn, 1 night, 2 morning, 3 the
+                                                  * broadcast's end) */
     uint32_t stuck_ms;                           /* how long the fragment has held */
     const float *s;
 } pic_t;
+
+/* the hours' own: a moon, a thin one; stars wherever the sky is dark; morning's light falling slant */
+static void moon(int32_t cx, int32_t cy, int32_t r, int32_t off, uint32_t c)   /* the disc less the same moved by off */
+{
+    int32_t y;
+    ellipse(cx, cy, r + 3, r + 3, c, 36);
+    for (y = -r; y <= r; y++) {
+        int32_t w = (int32_t)fm_sqrtf((float)(r * r - y * y)), sy = y + off / 3, s2 = r * r - sy * sy;
+        if (s2 > 0) {
+            int32_t sw = (int32_t)fm_sqrtf((float)s2), s0 = cx + off - sw, s1 = cx + off + sw;
+            hspan(cx - w, s0 < cx + w ? s0 : cx + w, cy + y, c, 256);
+            if (s1 < cx + w)
+                hspan(s1 > cx - w ? s1 : cx - w, cx + w, cy + y, c, 256);
+        } else
+            hspan(cx - w, cx + w, cy + y, c, 256);
+    }
+}
+static void stars(uint32_t t)
+{
+    int i;
+    for (i = 0; i < 70; i++) {
+        int32_t x = (int32_t)((uint32_t)(i * 7919 + 13) % 240u), y = (int32_t)((uint32_t)(i * 104729 + 7) % 140u), a;
+        uint16_t *q = pxp(x, y);
+        uint32_t c;
+        if (!q)
+            continue;
+        c = swap16(*q);
+        if (((c >> 11) << 3) * 77u + (((c >> 5) & 63u) << 2) * 150u + ((c & 31u) << 3) * 29u > 64u * 256u)
+            continue;                            /* (only on a dark sky) */
+        a = 120 + (int32_t)(fm_sinf((float)t * 0.0011f + (float)i * 2.3f) * 80.0f);
+        pblend(x, y, 0xf4f0ffu, a);
+        if (i % 9 == 0) {
+            pblend(x - 1, y, 0xf4f0ffu, a / 3);
+            pblend(x + 1, y, 0xf4f0ffu, a / 3);
+            pblend(x, y - 1, 0xf4f0ffu, a / 3);
+            pblend(x, y + 1, 0xf4f0ffu, a / 3);
+        }
+    }
+}
+static void rays(uint32_t t)
+{
+    int32_t y, k;
+    float br = 0.75f + 0.25f * fm_sinf((float)t * 0.0004f);
+    for (k = 0; k < 3; k++) {
+        int32_t x0 = 20 + k * 64, w = 16 + k * 8, a = (int32_t)((float)(24 - k * 5) * br);
+        for (y = 0; y < 240; y++) {
+            int32_t xc = x0 + y * 2 / 3, f = a * (260 - y) / 260;
+            if (pxp(0, y))
+                hspan(xc - w / 2, xc + w / 2, y, 0xfff4e0u, f);
+        }
+    }
+}
 
 /* CH 03: a song that stays. A dusk, a sun in bands, a floor that runs (to and fro, while a fragment holds), a statue */
 static const int16_t BUST[22][2] = {{30, 200}, {30, 172}, {27, 150}, {25, 128}, {29, 101}, {39, 83}, {55, 74},
@@ -258,6 +311,9 @@ static void pic_song(const pic_t *p)
     float ph;
     for (y = 0; y < hz; y++)
         hspan(0, W, y, grad3(y, 0, hz, 0x160828u, 0x7a2d7cu, 0xff9a8au), 256);
+    if (p->hour == 1)                            /* night: a moon instead */
+        moon(150, 50, 18, 9, 0xf4ecffu);
+    else
     for (y = hz - 50; y < hz; y++) {             /* the sun: its top half, cut in bands toward the horizon */
         int32_t dy = hz - 6 - y, w;
         if (dy < 0 || dy > 44)
@@ -265,7 +321,7 @@ static void pic_song(const pic_t *p)
         w = (int32_t)fm_sqrtf((float)(44 * 44 - dy * dy));
         hspan(132 - w, 132 + w, y, lerpc(0xffe58fu, 0xff5fa8u, (y - 70) * 256 / (hz - 70)), 256);
     }
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < 6 && p->hour != 1; i++) {
         int32_t yb = hz - 28 + i * 5, hb = 1 + (i * 6) / 10;
         for (y = yb; y < yb + hb; y++)
             hspan(80, 190, y, grad3(y, 0, hz, 0x160828u, 0x7a2d7cu, 0xff9a8au), 256);
@@ -441,20 +497,24 @@ static void pic_water(const pic_t *p)
     int32_t y, i;
     for (y = 0; y < hz; y++)
         hspan(0, 240, y, grad3(y, 0, hz, 0x0d0a2eu, 0x5b2a7au, 0xff8fb0u), 256);
-    for (y = hz - 34; y < hz; y++) {
-        int32_t dy = hz - 4 - y, w;
-        if (dy < 0)
-            continue;
-        w = (int32_t)fm_sqrtf((float)(30 * 30 - dy * dy));
-        hspan(120 - w, 120 + w, y, 0xffd3a0u, 256);
-    }
+    if (p->hour == 1)                            /* night: a moon high, its road pale */
+        moon(120, 46, 16, -8, 0xf4ecffu);
+    else
+        for (y = hz - 34; y < hz; y++) {
+            int32_t dy = hz - 4 - y, w;
+            if (dy < 0)
+                continue;
+            w = (int32_t)fm_sqrtf((float)(30 * 30 - dy * dy));
+            hspan(120 - w, 120 + w, y, 0xffd3a0u, 256);
+        }
     for (y = hz; y < 240; y++)
         hspan(0, 240, y, lerpc(0x2b1a5au, 0x07061au, (y - hz) * 256 / (240 - hz)), 256);
     for (i = 0; i < 14; i++) {                   /* the sun's road on the water */
         float w = (float)(52 - i * 3) * (1.0f + 0.25f * fm_sinf(t * 2.0f + (float)i * 1.7f));
         int32_t x0 = (int32_t)(120.0f - w / 2.0f + fm_sinf(t + (float)i) * 3.0f);
-        rect(x0, hz + 4 + i * 7, (int32_t)w, 2, 0xff0000u | (uint32_t)(190 - i * 6) << 8 | (uint32_t)(170 + i * 3),
-             (int32_t)((0.8f - 0.05f * (float)i) * 256.0f));
+        rect(x0, hz + 4 + i * 7, (int32_t)w, 2,
+             p->hour == 1 ? 0xd8dcffu : 0xff0000u | (uint32_t)(190 - i * 6) << 8 | (uint32_t)(170 + i * 3),
+             (int32_t)((p->hour == 1 ? 0.55f - 0.035f * (float)i : 0.8f - 0.05f * (float)i) * 256.0f));
     }
     ph = (float)(p->t % 9000u) / 9000.0f;
     if (ph < 0.35f) {
@@ -498,7 +558,7 @@ static void pic_disc(const pic_t *p)
     }
     ellipse_fill(120, 112, 24, 24, 0xffffffu, 154);
     ellipse_fill(120, 112, 9, 9, 0xc7b5ffu, 256);
-    jp_mid(JP_SIDE_A, 120, 224, 0x5b3d8cu, 256);
+    jp_mid(p->hour & 1 ? JP_SIDE_B : JP_SIDE_A, 120, 224, 0x5b3d8cu, 256);
 }
 
 /* CH 06 (2): dialogs, one after another, each done */
@@ -688,6 +748,7 @@ typedef struct {
     int32_t tear_y, tear_h, tear_dx;             /* a drag: rows torn sideways */
     int32_t track_y;                             /* a pass played again: a line of noise rolling up (-1: none) */
     int32_t dust;                                /* a speck's chance a row (of 256) */
+    int32_t snow;                                /* the broadcast's end: a little snow over it all (of 256) */
     int32_t band_y, band_h, band_a;              /* the wear's pale band */
 } look_t;
 static void look_clear(look_t *lk)
@@ -705,7 +766,7 @@ static void look_clear(look_t *lk)
     lk->wob = lk->wob_ph = lk->jit = lk->jit_ph = lk->sway = 0.0f;
     lk->tear_y = lk->tear_h = lk->tear_dx = 0;
     lk->track_y = -1;
-    lk->dust = 0;
+    lk->dust = lk->snow = 0;
     lk->band_y = lk->band_h = lk->band_a = 0;
 }
 static uint32_t grade_lut[256];                  /* the grade: a colour for each lightness */
@@ -853,6 +914,12 @@ static void glass(int32_t y0, int32_t h, const look_t *lk)
                     g += ((int32_t)(lk->lift_c >> 8 & 255u) - g) * a >> 8;
                     b += ((int32_t)(lk->lift_c & 255u) - b) * a >> 8;
                 }
+            }
+            if (lk->snow) {
+                int32_t n = ((int32_t)(glrnd() & 255u) - 128) * lk->snow >> 8;
+                r = clamp255(r + n);
+                g = clamp255(g + n);
+                b = clamp255(b + n);
             }
             if (inb || trk) {
                 int32_t a = inb ? lk->band_a : 0;

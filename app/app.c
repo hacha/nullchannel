@@ -395,6 +395,8 @@ static void look_make(look_t *lk, uint32_t now)
     if (v) {                                     /* the programme's hour */
         grade_make(v);
         lk->gk = 176;
+        if (v == 3)
+            lk->snow = 22;
     }
     u = up(NC_P_GRIT);                           /* FX */
     if (u > 0.0f) {
@@ -467,6 +469,7 @@ static void draw(uint32_t now)
     p.t = nc_stuck ? stuck_t0 + p.stuck_ms % 500u : pc.t;
     look_make(&lk, now);
     p.prog = ui.prog;
+    p.hour = ui.prog / 3;
     p.s = ui.s;
     for (band = 0; band < 2; band++) {
         int32_t y0 = band * 120;
@@ -500,6 +503,10 @@ static void draw(uint32_t now)
             static void (*const PIC[NC_NCH * 3])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide};
             PIC[ui.ch * 3 + ui.prog % 3](&p);
+            if (p.hour == 1)                     /* the hour's own */
+                stars(p.t);
+            else if (p.hour == 2)
+                rays(p.t);
             cv_oy = -y0;
         }
         if (now < ui.slip_until) {               /* a key: a strip of the picture slips sideways for a moment */
