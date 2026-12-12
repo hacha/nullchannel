@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# the programmes at their hours (4-12): on each channel one of each hour, each kind once: notes come, nothing not
+# finite, nothing clipped, the picture's time going
+wait 500
+tap GLO
+turn K1 -3
+tap GLO
+turn PRESET 3
+wait 300
+expect prog 3
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET -3
+turn PRESET 7
+wait 300
+expect prog 7
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET -7
+turn PRESET 11
+wait 300
+expect prog 11
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET -11
+turn ALGO 1
+wait 1500
+turn PRESET 3
+wait 300
+expect prog 3
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET -3
+turn PRESET 7
+wait 300
+expect prog 7
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET -7
+turn PRESET 11
+wait 300
+expect prog 11
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET -11
+turn ALGO 1
+wait 1500
+turn PRESET 3
+wait 300
+expect prog 3
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET -3
+turn PRESET 7
+wait 300
+expect prog 7
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET -7
+turn PRESET 11
+wait 300
+expect prog 11
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET -11
+turn ALGO 1
+wait 1500
+turn PRESET 3
+wait 300
+expect prog 3
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET -3
+turn PRESET 7
+wait 300
+expect prog 7
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET -7
+turn PRESET 11
+wait 300
+expect prog 11
+mark
+wait 20000
+expect nonfinite 0
+expect rms_pm >15
+expect peak_pm <990
+turn PRESET -11
+expect pic_slow >30

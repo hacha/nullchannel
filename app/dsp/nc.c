@@ -946,6 +946,26 @@ static const prod_t PROD[ST_N] = {
     {.04f, {4, 8}, 0, .2f, 0, .3f, .2f},       {.06f, {2, 4}, .2f, .6f, .2f, .1f, .2f},
     {.05f, {2, 4}, .1f, .4f, .1f, .1f, .15f},  {.05f, {4, 8}, .1f, .3f, .1f, .3f, .25f},
 };
+/* the programmes' hours: 4-12 are the same three kinds at another hour (1-3 as written). Night: slower, a bigger and
+ * darker room, the haze's heads, the drums thinned, the chords from the relative minor; morning: less slowed, a
+ * smaller and brighter room, the chords from the fourth; the broadcast's end: far and dull, the kick gone, caught
+ * and chopped more. r: the slowing (times); wet, heads, swing: added; dist, lp (a fragment's chance), loop, chop, muf,
+ * lvl: times; the drums' levels (0: gone); deg: the chords' degrees mapped */
+typedef struct {
+    float r, wet, dist, heads, swing, lp, loop, chop, muf, lvl;
+    float kick, snare, hat, crash;
+    int8_t deg[7], key;
+} hour_t;
+static const hour_t HOUR[4] = {
+    {1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, {0, 1, 2, 3, 4, 5, 6}, 0},
+    {.9f, .12f, .65f, .1f, .03f, 1, 1.2f, 1, 1.5f, .92f, .85f, .75f, .55f, 0, {5, 3, 0, 1, 2, 3, 4}, -2},
+    {1.07f, -.06f, 1.4f, -.1f, -.02f, .8f, .8f, .8f, .5f, 1, 1, .9f, 1, .8f, {3, 1, 2, 0, 4, 5, 6}, 1},
+    {.95f, .05f, .5f, .1f, 0, 2, 1.3f, 1.5f, 1.2f, 1, 0, .85f, .7f, .6f, {0, 1, 2, 3, 4, 5, 6}, -1},
+};
+static int hour;                                 /* the programme's (0: as written) */
+static style_t st_x;                             /* a style at its hour */
+static prod_t pd_x;
+static const prod_t *pd_cur = &PROD[0];
 static float g_lvl = 1.0f;
 static const style_t *st_cur = &STYLE[0];
 static int st_kind;
@@ -975,6 +995,11 @@ static void song_make(uint32_t seed, const style_t *st)
     song.nprog = st->progn[p];
     for (i = 0; i < 8; i++)
         song.prog[i] = st->progs[p][i];
+    if (hour) {                                  /* (the same draws: 1-3 exactly as they were) */
+        for (i = 0; i < 8; i++)
+            song.prog[i] = HOUR[hour].deg[song.prog[i] % 7];
+        song.key += HOUR[hour].key;
+    }
     d = 3 + irand(3);
     for (i = 0; i < 16; i++) {
         static const int8_t STEP[7] = {-2, -1, -1, 0, 1, 1, 2};
@@ -1076,6 +1101,13 @@ static void note(float b, int patch, int m, float len, float vel)   /* at beat b
 }
 static void drum(float b, int kind, int p, float vel, float late)   /* late: seconds after the beat, unslowed */
 {
+    if (hour) {                                  /* the hour's drums */
+        const hour_t *h = &HOUR[hour];
+        vel *= kind == K_KICK ? h->kick : kind == K_SNARE ? h->snare : kind != K_HIT ? 1.0f :
+               p == H_CRASH ? h->crash : p == H_HAT || p == H_SHAKER ? h->hat : 1.0f;
+        if (vel <= 0.0f)
+            return;
+    }
     ev_add(at(b) + (uint32_t)(late / c.r * SR), kind, p, 0, 0, vel, c.r, 0);
 }
 static void lead(int patch, int base, float vel)  /* the song's two-bar motif */
@@ -1354,7 +1386,7 @@ static void arr_slide(void)                      /* a slide with nothing on it: 
 
 static void loop_begin(uint32_t t0)              /* keep the bars from here: a loop of 11-28 s or so, as played */
 {
-    const prod_t *pd = &PROD[st_kind];
+    const prod_t *pd = pd_cur;
     float bar_s = 4.0f * c.beat / SR;
     int w = pd->bars[irand(2)];
     while (w > 1 && (float)w * bar_s > 28.0f)
@@ -1472,7 +1504,7 @@ static uint32_t bar_next(uint32_t t0)
         tape_len_t = echo_t * TAPE_SR;
     if (pr_mode == PR_PLAY && bar > 1 && bar % 4 == 0 && !lingering && !rec_ending &&
         (int32_t)(t0 - rec_end) < 0 && (int32_t)(t0 - linger_plan) > 0 &&
-        frand() < PROD[st_kind].loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1]) * (bar % 8 == 0 ? 5.0f : 3.0f) *
+        frand() < pd_cur->loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1]) * (bar % 8 == 0 ? 5.0f : 3.0f) *
                       pmul(P[NC_P_LOOP], 3.0f)) {
         /* at a phrase's start (most at a section's), by the bar's length (slow programmes as readily, a second, as
          * fast ones) */
@@ -1532,7 +1564,7 @@ static uint32_t bar_next(uint32_t t0)
             loops = 3 + (int)(frand() * (4.0f + S[1] * 10.0f));
             D = fm_minf(L * (float)loops, fm_maxf(3.0f * L, (8.0f + S[1] * 16.0f) * st->hold * SR));
             {
-                const prod_t *pd = &PROD[st_kind];
+                const prod_t *pd = pd_cur;
                 int fl = (frand() < pd->chop ? 1 : 0) | (frand() < pd->gap ? 2 : 0) | (frand() < pd->stretch ? 4 : 0) |
                          (frand() < 0.12f ? 8 : 0) | (frand() < 0.2f ? 16 : 0);   /* some backwards; some slower */
                 ev_add(ts, K_LINGER, fl, irand(256), (uint32_t)D, 1, c.r, (uint32_t)(L / SR * TAPE_SR));
@@ -1620,8 +1652,27 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     key_req = 0;
     st_kind = (ch & 3) * 3 + prog % 3;
     st_cur = &STYLE[st_kind];
+    pd_cur = &PROD[st_kind];
+    hour = (prog % 12 + 12) % 12 / 3;
+    if (hour) {                                  /* the kind at its hour */
+        const hour_t *h = &HOUR[hour];
+        st_x = STYLE[st_kind];
+        st_x.r0 = fm_minf(0.95f, st_x.r0 * h->r);
+        st_x.r1 = fm_minf(0.97f, st_x.r1 * h->r);
+        st_x.wet = fm_clampf(st_x.wet + h->wet, 0.1f, 0.75f);
+        st_x.dist = fm_maxf(fm_minf(1800.0f, st_x.dist), st_x.dist * h->dist);
+        st_x.heads = fm_clampf(st_x.heads + h->heads, 0.0f, 0.8f);
+        st_x.swing = fm_clampf(st_x.swing + h->swing, 0.0f, 0.15f);
+        st_x.lp *= h->lp;
+        st_cur = &st_x;
+        pd_x = PROD[st_kind];
+        pd_x.loop *= h->loop;
+        pd_x.chop = fm_minf(0.9f, pd_x.chop * h->chop);
+        pd_x.muf = fm_minf(0.8f, pd_x.muf * h->muf);
+        pd_cur = &pd_x;
+    }
     g_haze = st_cur->heads;
-    g_lvl = LVL[st_kind];
+    g_lvl = LVL[st_kind] * HOUR[hour].lvl;
     g_air = AIR[st_kind];
     rec_slot = (ch & 3) * 12 + (prog % 12 + 12) % 12;
     song_make((uint32_t)(ch * 100 + prog + 1) + 7919u * trk[rec_slot], st_cur);
