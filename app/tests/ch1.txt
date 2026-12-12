@@ -10,7 +10,7 @@ wait 40000
 expect notes >60
 expect nonfinite 0
 expect peak_pm >150
-expect peak_pm <990
+expect peak_pm <930
 expect rms_pm >20
 expect steals <40
 shot ch1.png

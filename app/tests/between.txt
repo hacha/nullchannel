@@ -23,4 +23,4 @@ expect cms 2
 wait 9000
 expect cm 0
 expect nonfinite 0
-expect peak_pm <990
+expect peak_pm <930

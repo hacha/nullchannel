@@ -19,4 +19,4 @@ mark
 wait 10000
 expect rms_pm >15
 expect nonfinite 0
-expect peak_pm <990
+expect peak_pm <930

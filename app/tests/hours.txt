@@ -13,7 +13,7 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET -3
 turn PRESET 7
 wait 300
@@ -22,7 +22,7 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET -7
 turn PRESET 11
 wait 300
@@ -31,7 +31,7 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET -11
 turn ALGO 1
 wait 1500
@@ -42,7 +42,7 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET -3
 turn PRESET 7
 wait 300
@@ -51,7 +51,7 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET -7
 turn PRESET 11
 wait 300
@@ -60,7 +60,7 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET -11
 turn ALGO 1
 wait 1500
@@ -71,7 +71,7 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET -3
 turn PRESET 7
 wait 300
@@ -80,7 +80,7 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET -7
 turn PRESET 11
 wait 300
@@ -89,7 +89,7 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET -11
 turn ALGO 1
 wait 1500
@@ -100,7 +100,7 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET -3
 turn PRESET 7
 wait 300
@@ -109,7 +109,7 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET -7
 turn PRESET 11
 wait 300
@@ -118,6 +118,6 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET -11
 expect pic_slow >30

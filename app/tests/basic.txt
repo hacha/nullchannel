@@ -11,7 +11,7 @@ wait 20000
 expect notes >100
 expect nonfinite 0
 expect peak_pm >150
-expect peak_pm <990
+expect peak_pm <930
 expect rms_pm >20
 shot song.png
 tap GLO
@@ -22,5 +22,5 @@ mark
 wait 180000
 expect loops_new >0
 expect nonfinite 0
-expect peak_pm <990
+expect peak_pm <930
 load

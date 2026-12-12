@@ -65,7 +65,7 @@ param 15 100
 mark
 wait 40000
 expect nonfinite 0
-expect peak_pm <990
+expect peak_pm <930
 expect rms_pm >10
 param 0 0
 param 1 0
@@ -86,5 +86,5 @@ param 15 0
 mark
 wait 40000
 expect nonfinite 0
-expect peak_pm <990
+expect peak_pm <930
 expect rms_pm >10

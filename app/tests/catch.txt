@@ -14,4 +14,4 @@ wait 300000
 expect lingers_new >2
 expect loops_new >0
 expect nonfinite 0
-expect peak_pm <990
+expect peak_pm <930

@@ -9,13 +9,13 @@ mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET 1
 wait 300
 mark
 wait 20000
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn ALGO 1
 wait 1500
 turn PRESET -1
@@ -23,13 +23,13 @@ wait 300
 mark
 wait 20000
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET 1
 wait 300
 mark
 wait 20000
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn ALGO 1
 wait 1500
 turn PRESET -1
@@ -37,13 +37,13 @@ wait 300
 mark
 wait 20000
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET 1
 wait 300
 mark
 wait 20000
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn ALGO 1
 wait 1500
 turn PRESET -1
@@ -51,11 +51,11 @@ wait 300
 mark
 wait 20000
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 turn PRESET 1
 wait 300
 mark
 wait 20000
 expect rms_pm >15
-expect peak_pm <990
+expect peak_pm <930
 expect nonfinite 0
