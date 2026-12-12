@@ -5,7 +5,9 @@
  *
  * ALGO turns the channel, PRESET the programme. The other knobs move a hidden state (nc_state) through a mixing that
  * itself turns slowly, so no knob keeps one meaning. The keys may catch a fragment, or not. PLAY switches the set on
- * and off; GLO (for now) shows the CPU's load. Left alone, the set changes channel by itself; touched, less often. */
+ * and off. FX, LFO, ENV and SEQ open a page along the bottom, GLO the settings (and the load): while one is open, K1..K4
+ * set its four things plainly, SELECT turns through the pages, and the page's button is lit; left a while, it closes.
+ * Left alone, the set changes channel by itself; touched, less often; never while a page is open. */
 #include <stddef.h>
 #include "fastmath.h"
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
@@ -89,8 +91,10 @@ static struct {
     float kv[NE], bar_v;                         /* the knobs' own values, for their bar only */
     uint32_t last_draw, frame;
     uint32_t boot_until;                         /* the set warming up: the snow and its name */
-    uint32_t glo_until;                          /* GLO's panel open */
-    int glo_row;                                 /* the row turned last */
+    int page, page_last;                         /* the page open along the bottom (-1: none); the last one */
+    uint32_t page_until;                         /* it closes then */
+    int page_row;                                /* the column turned last (-1: none) */
+    float pv[NC_NPARAM];                         /* the pages' settings (not kept: each power-on, as they start) */
     uint8_t set_dirty;
     uint32_t off_at;                             /* switched off: the picture shrinks to a line */
     char msg[2][24];
@@ -119,6 +123,11 @@ void app_init(void)
         ui.s[i] = 0.4f;
     for (i = 0; i < NE; i++)
         ui.kv[i] = 0.5f;
+    ui.page = -1;
+    for (i = 0; i < NC_NPARAM; i++) {
+        ui.pv[i] = nc_param_def[i];
+        nc_param(i, ui.pv[i]);
+    }
     nc_state(ui.s);
     nc_channel(ui.ch, ui.prog);
 }
@@ -173,14 +182,40 @@ static void knob(int k, int32_t d, uint32_t now)
     ui.bar_until = now + 1200u;
 }
 
-static void glo_close(uint32_t now)
+/* the pages: FX the record's grain, LFO its wavering, ENV the room, SEQ what is caught; GLO the set's settings */
+#define NPAGE 5
+#define PG_GLO 4
+#define PAGE_MS 8000u
+static const uint8_t PAGE_BTN[NPAGE] = {B_FX, B_LFO, B_ENV, B_SEQ, B_GLO};
+static uint32_t page_buttons(void)
 {
-    (void)now;
-    ui.glo_until = 0;
-    if (ui.set_dirty) {
+    uint32_t m = 0;
+    int p;
+    for (p = 0; p < NPAGE; p++)
+        m |= 1u << PAGE_BTN[p];
+    return m;
+}
+
+static void page_close(void)
+{
+    if (ui.page == PG_GLO && ui.set_dirty) {     /* GLO's settings kept as it closes */
         ui.set_dirty = 0;
         plat_store_save(OBJ_SETTINGS, &set, sizeof set);
     }
+    ui.page = -1;
+}
+
+static void page_open(int p, uint32_t now)
+{
+    if (ui.page != p)
+        page_close();
+    if (p == PG_GLO && ui.page != PG_GLO) {
+        st_peak = 0;                             /* (the load: from here) */
+        st_sum = st_n = 0;
+    }
+    ui.page = ui.page_last = p;
+    ui.page_until = now + PAGE_MS;
+    ui.page_row = -1;
 }
 
 static void input(uint32_t now)
@@ -198,23 +233,34 @@ static void input(uint32_t now)
         tune(ui.ch, (int)(((ui.prog + d) % NPROG + NPROG) % NPROG), now);
         ui.touched = now;
     }
-    for (e = EN_SELECT; e < NE; e++) {
-        if (e == EN_ALGO || e == EN_PRESET)
-            continue;
+    if ((d = plat_enc(EN_SELECT)) != 0) {        /* SELECT: through the pages (closed: the last one opens) */
+        ui.touched = now;
+        page_open(ui.page < 0 ? ui.page_last : (int)(((ui.page + d) % NPAGE + NPAGE) % NPAGE), now);
+    }
+    for (e = EN_K1; e <= EN_K4; e++) {
         if ((d = plat_enc(e)) != 0) {
+            int col = e - EN_K1;
             ui.touched = now;
-            if (now < ui.glo_until && e >= EN_K1 && e <= EN_K4) {   /* GLO's settings, each under its knob: K1 how
-                                                  * often by itself, K2 the lights (K3, K4: none) */
-                if (e == EN_K1) {
+            if (ui.page == PG_GLO) {             /* GLO's settings, each under its knob: K1 how often by itself, K2
+                                                  * the lights (K3, K4: none) */
+                if (col == 0) {
                     int v = (int)set.autozap + (int)d;
                     set.autozap = (uint8_t)(v < 0 ? 0 : v > 3 ? 3 : v);
-                } else if (e == EN_K2)
+                } else if (col == 1)
                     set.lights = d > 0;
-                ui.glo_row = e - EN_K1;
                 ui.set_dirty = 1;
-                ui.glo_until = now + 6000u;
-            } else
+            } else if (ui.page >= 0) {           /* a page's setting, plainly: 40 steps across */
+                int id = ui.page * 4 + col;
+                ui.pv[id] = fm_clampf(ui.pv[id] + (float)d * 0.025f, 0.0f, 1.0f);
+                if (fm_fabsf(ui.pv[id] - nc_param_def[id]) < 0.01f)   /* (where it starts, exactly) */
+                    ui.pv[id] = nc_param_def[id];
+                nc_param(id, ui.pv[id]);
+            } else {
                 knob(e, d, now);
+                continue;
+            }
+            ui.page_row = col;
+            ui.page_until = now + PAGE_MS;
         }
     }
     if (kd) {
@@ -235,17 +281,15 @@ static void input(uint32_t now)
         ui.off_at = ui.on ? 0u : (now ? now : 1u);
         ui.touched = now;
     }
-    if (down & (1u << B_GLO)) {                  /* the settings: open, or closed (and kept) */
-        if (now < ui.glo_until)
-            glo_close(now);
-        else {
-            ui.glo_until = now + 6000u;
-            ui.glo_row = -1;
-            st_peak = 0;                         /* (the load: from here) */
-            st_sum = st_n = 0;
+    for (i = 0; i < NPAGE; i++)                  /* a page's button: it opens, or (open) closes */
+        if (down & (1u << PAGE_BTN[i])) {
+            ui.touched = now;
+            if (ui.page == i)
+                page_close();
+            else
+                page_open(i, now);
         }
-    }
-    if (down & ~((1u << B_PLAY) | (1u << B_GLO))) {   /* the other buttons: some button of a remote; a small thing,
+    if (down & ~((1u << B_PLAY) | page_buttons())) {   /* the other buttons: some button of a remote; a small thing,
                                                   * or nothing */
         uint32_t r = urnd() % 10u;
         if (r < 4u) {
@@ -382,13 +426,40 @@ static void draw(uint32_t now)
             for (i = 0; i < 16; i++)
                 rect(40 + i * 10, 206, 7, 10, 0x6dff8au, i < n ? 256 : 46);
         }
-        if (now < ui.glo_until) {                /* GLO: the set's settings along the bottom, each under its knob
-                                                  * (K1..K4); the load above them */
-            static const uint8_t AUTO[4] = {JP_G_OFF, JP_G_RARE, JP_G_SOME, JP_G_OFTEN};
-            int32_t col;
+        if (ui.page >= 0) {                      /* a page along the bottom: its name, where it is among them, and
+                                                  * its settings, each under its knob (K1..K4) */
+            static const uint8_t NAME[NPAGE] = {JP_P_FX, JP_P_LFO, JP_P_ENV, JP_P_SEQ, JP_GLO};
+            int32_t p;
             rect(0, 168, 240, 72, 0x080410u, 225);
             hspan(0, 240, 168, 0xb9a4ffu, 120);
-            jp_shadow(JP_GLO, 8, 186, 0xb9a4ffu);
+            jp_shadow(NAME[ui.page], 8, 186, 0xb9a4ffu);
+            for (p = 0; p < NPAGE; p++)          /* the pages, a bar each (this one bright and tall) */
+                if (p == ui.page)
+                    rect(205 + p * 6, 186, 3, 7, 0xffffffu, 256);
+                else
+                    rect(205 + p * 6, 189, 3, 4, 0x5a4f7fu, 256);
+        }
+        if (ui.page >= 0 && ui.page < PG_GLO) {  /* FX, LFO, ENV, SEQ: a bar each, a mark where it starts */
+            static const uint8_t LABEL[NC_NPARAM] = {JP_K_GRIT, JP_K_DRIVE, JP_K_NARROW, JP_K_DUST,
+                                                     JP_K_WOW, JP_K_FLUTTER, JP_K_DRIFT, JP_K_DRAG,
+                                                     JP_K_ROOM, JP_K_FAR, JP_K_WIDE, JP_K_HAZE,
+                                                     JP_K_LOOP, JP_K_CHOP, JP_K_FRAG, JP_K_SLOW};
+            int32_t col;
+            for (col = 0; col < 4; col++) {
+                int id = ui.page * 4 + col;
+                int32_t cx = 30 + col * 60, w = (int32_t)(ui.pv[id] * 44.0f + 0.5f);
+                uint32_t vc = col == ui.page_row ? 0xffffffu : 0xb9a4ffu;
+                if (col)
+                    rect(col * 60, 196, 1, 36, 0x3a2f4fu, 256);
+                jp_mid(LABEL[id], cx, 210, 0xd9d2eau, 256);
+                rect(cx - 22, 226, 44, 4, 0x3a2f4fu, 256);
+                rect(cx - 22, 226, w, 4, vc, 256);
+                rect(cx - 22 + (int32_t)(nc_param_def[id] * 44.0f + 0.5f), 223, 1, 10, 0x8f86a8u, 256);
+            }
+        }
+        if (ui.page == PG_GLO) {                 /* GLO: the set's settings; the load above them */
+            static const uint8_t AUTO[4] = {JP_G_OFF, JP_G_RARE, JP_G_SOME, JP_G_OFTEN};
+            int32_t col;
             {
                 char t[40];
                 uint32_t v[4], i, n = 0;
@@ -406,7 +477,7 @@ static void draw(uint32_t now)
             }
             for (col = 0; col < 4; col++) {
                 int32_t cx = 30 + col * 60;
-                uint32_t vc = col == ui.glo_row ? 0xffffffu : 0xb9a4ffu;
+                uint32_t vc = col == ui.page_row ? 0xffffffu : 0xb9a4ffu;
                 if (col)
                     rect(col * 60, 196, 1, 36, 0x3a2f4fu, 256);
                 if (col == 0) {
@@ -434,7 +505,7 @@ static struct {
 } lt;
 static void lights(uint32_t now)
 {
-    uint32_t i, lit = 0, dim = 0, mid = 0, b = ui.on ? LED_PLAY_GREEN : 0u;
+    uint32_t i, lit = 0, dim = 0, mid = 0, b = (ui.on ? LED_PLAY_GREEN : 0u) | (ui.page >= 0 ? 1u << PAGE_BTN[ui.page] : 0u);
     int n = 0;
     if (!nc_stuck) {
         for (i = 0; i < NKEYS; i++)
@@ -499,10 +570,12 @@ void app_frame(void)
         nc_snow(0);
         ui.osd_until = now + 3000u;
     }
-    if (ui.glo_until && now >= ui.glo_until)
-        glo_close(now);
+    if (ui.page >= 0 && (int32_t)(now - ui.page_until) >= 0)
+        page_close();
     if (!set.autozap)
         ui.next_zap = now + 60000u;
+    if (ui.page >= 0 && (int32_t)(ui.next_zap - now) < 5000)   /* (not while a page is open) */
+        ui.next_zap = now + 5000u;
     if (ui.on && !ui.boot_until && (int32_t)(now - ui.next_zap) >= 0 &&   /* left alone, it changes by itself, */
         (!nc_busy || (int32_t)(now - ui.next_zap) >= 120000)) {   /* between things (a loop's end; two minutes at most) */
         if (ufrand() < 0.6f)
@@ -555,7 +628,22 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "autozap"))
         *got = set.autozap;
     else if (!strcmp(what, "glo"))
-        *got = plat_ms() < ui.glo_until;
+        *got = ui.page == PG_GLO;
+    else if (!strcmp(what, "page"))
+        *got = ui.page;
+    else if (!strcmp(what, "lit_page")) {        /* the page whose button is lit (-1: none) */
+        int p;
+        *got = -1;
+        for (p = 0; p < NPAGE; p++)
+            if (lit_btn >> PAGE_BTN[p] & 1u)
+                *got = p;
+    }
+    else if (what[0] == 'p' && what[1] == 'v' && what[2] >= '0' && what[2] <= '9') {   /* pvN: setting N, percent */
+        int id = atoi(what + 2);
+        if (id >= NC_NPARAM)
+            return 0;
+        *got = (int)(ui.pv[id] * 100.0f + 0.5f);
+    }
     else if (!strcmp(what, "on"))
         *got = ui.on;
     else if (!strcmp(what, "nonfinite"))
@@ -570,7 +658,6 @@ int app_expect(const char *what, int *got)
 }
 int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
 {
-    (void)b;
     (void)c;
     (void)d;
     if (!strcmp(cmd, "mark")) {                  /* the counts and the level from here */
@@ -591,6 +678,14 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         for (i = 0; i < 4; i++)
             ui.s[i] = s[i];
         nc_state(s);
+        return 1;
+    }
+    if (!strcmp(cmd, "param")) {                 /* param N V: page setting N to V percent */
+        int id = atoi(a);
+        if (id < 0 || id >= NC_NPARAM || !b)
+            return 0;
+        ui.pv[id] = fm_clampf((float)atoi(b) / 100.0f, 0.0f, 1.0f);
+        nc_param(id, ui.pv[id]);
         return 1;
     }
     if (!strcmp(cmd, "load")) {                  /* the render's share of the time, as measured on the host */

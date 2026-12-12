@@ -18,6 +18,17 @@ void nc_key(int k);                      /* a key: something may catch, or not *
 void nc_mute(int on);
 void nc_snow(int on);                    /* only the snow while on (the set warming up) */
 
+/* the panel's pages, four settings each, 0..1; nc_param_def: where each starts (0.5: as the programme has it, but the
+ * grain and the band, which start a little worn). The sound's follow at once (smoothly); the loops' and fragments'
+ * from the next one; the slowness from the next bar */
+enum { NC_P_GRIT, NC_P_DRIVE, NC_P_NARROW, NC_P_DUST,   /* FX: the grain, the tape's drive, the band, the dust */
+       NC_P_WOW, NC_P_FLUTTER, NC_P_DRIFT, NC_P_DRAG,   /* LFO: the wow, the flutter, the drift, the drags */
+       NC_P_ROOM, NC_P_FAR, NC_P_WIDE, NC_P_HAZE,       /* ENV: the room, the distance, the width, the haze */
+       NC_P_LOOP, NC_P_CHOP, NC_P_FRAG, NC_P_SLOW,      /* SEQ: the loops, the chops, the fragments, the slowness */
+       NC_NPARAM };
+extern const float nc_param_def[NC_NPARAM];
+void nc_param(int id, float v);
+
 /* (UI) read only */
 extern volatile uint8_t nc_stuck;        /* a fragment is looping */
 extern volatile uint8_t nc_static;       /* the static between channels is on */

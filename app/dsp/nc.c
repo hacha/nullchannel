@@ -1035,6 +1035,22 @@ static void song_make(uint32_t seed, const style_t *st)
 }
 
 static volatile float S[4] = {0.4f, 0.4f, 0.4f, 0.4f};
+/* the pages' settings: P as the UI set them (the loops and the fragments read these), Q the sound's, following */
+const float nc_param_def[NC_NPARAM] = {0.3f, 0.6f, 0.35f, 0.5f, 0.5f, 0.6f, 0.5f, 0.5f,
+                                       0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};
+static volatile float P[NC_NPARAM];
+static float Q[NC_NPARAM];
+static float pmul(float v, float top)            /* 0..1: none .. as it was (the middle, exactly) .. top times */
+{
+    return v < 0.5f ? 2.0f * v : 1.0f + (top - 1.0f) * 2.0f * (v - 0.5f);
+}
+static float rate_now(void)                      /* the record's speed (the hidden state's sink, then SLOW's) */
+{
+    float r = fm_clampf(song.r * (1.0f + (0.4f - S[0]) * 0.25f), 0.45f, 0.97f), v = P[NC_P_SLOW];
+    if (v != 0.5f)
+        r = fm_clampf(r * (v < 0.5f ? 1.0f + (0.5f - v) * 0.4f : 1.0f - (v - 0.5f) * 0.4f), 0.38f, 0.99f);
+    return r;
+}
 static uint32_t now, next_bar, linger_plan;      /* samples; the last planned fragment's end */
 static int bar, playing_ok = 1, key_req;
 static volatile int key_hits;                    /* (UI) keys pressed: the audio thread draws their chance */
@@ -1346,7 +1362,7 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
     while (w < 8 && (float)w * bar_s < 6.0f)
         w *= 2;
     pr_chop = 0;
-    if (frand() < pd->chop * 0.5f) {             /* a chop: two bars (four if fast), many times */
+    if (frand() < pd->chop * 0.5f * pmul(P[NC_P_CHOP], 2.5f)) {   /* a chop: two bars (four if fast), many times */
         pr_chop = 1 | (frand() < pd->gap ? 2 : 0);
         w = bar_s < 1.6f ? 4 : 2;
         pr_pat = (uint8_t)irand(256);
@@ -1360,7 +1376,7 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
     pr_len &= ~(BLK - 1u);                       /* whole chunks: each time round on the same grid (the voice's
                                                   * glides and vibrato step once a chunk: off it, they came out
                                                   * a little different every time) */
-    pr_drag = !pr_chop && frand() < 0.6f ? 0.003f + 0.004f * frand() : 0.0f;   /* a splice that drags, the same
+    pr_drag = !pr_chop && frand() < 0.6f * pmul(P[NC_P_DRAG], 1.6f) ? 0.003f + 0.004f * frand() : 0.0f;   /* a splice that drags, the same
                                                   * every time round */
     pr_passes = pr_chop ? 6 + irand(7) : 2 + irand(3) + (S[1] > 0.6f ? 1 : 0);
     if (!pr_chop && frand() < 0.2f + 0.2f * S[1])   /* sometimes it just goes on (a minute and more) */
@@ -1442,7 +1458,7 @@ static uint32_t bar_next(uint32_t t0)
     uint32_t len;
     int b;
     c.t0 = t0;
-    c.r = fm_clampf(song.r * (1.0f + (0.4f - S[0]) * 0.25f), 0.45f, 0.97f);
+    c.r = rate_now();
     c.beat = 60.0f / (float)song.tempo / c.r * SR;
     c.deg = song.prog[bar % song.nprog];
     c.key = song.key;
@@ -1456,7 +1472,8 @@ static uint32_t bar_next(uint32_t t0)
         tape_len_t = echo_t * TAPE_SR;
     if (pr_mode == PR_PLAY && bar > 1 && bar % 4 == 0 && !lingering && !rec_ending &&
         (int32_t)(t0 - rec_end) < 0 && (int32_t)(t0 - linger_plan) > 0 &&
-        frand() < PROD[st_kind].loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1]) * (bar % 8 == 0 ? 5.0f : 3.0f)) {
+        frand() < PROD[st_kind].loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1]) * (bar % 8 == 0 ? 5.0f : 3.0f) *
+                      pmul(P[NC_P_LOOP], 3.0f)) {
         /* at a phrase's start (most at a section's), by the bar's length (slow programmes as readily, a second, as
          * fast ones) */
         loop_begin(t0);
@@ -1494,7 +1511,8 @@ static uint32_t bar_next(uint32_t t0)
     if (pr_mode == PR_PLAY && !rec_ending && (int32_t)(t0 - rec_end) < 0) {   /* a fragment may catch: on a beat,
                                                * a whole number of beats long, as long as the tape (not once the
                                                * record is to end: its ending would wait for it) */
-        float p = (0.004f + S[1] * 0.025f) * st->lp;   /* (rarer than the loops: they are the main thing) */
+        float p = (0.004f + S[1] * 0.025f) * st->lp * pmul(P[NC_P_FRAG], 3.0f);   /* (rarer than the loops: they
+                                                  * are the main thing) */
         for (b = 0; b < 4; b++) {
             uint32_t ts = at((float)b);
             int ok = (int32_t)(ts - linger_plan) > (int32_t)(2.0f * SR), want = key_req || frand() < p;
@@ -1707,6 +1725,11 @@ static float muf_hz = 20000.0f, mf_l[2], mf_r[2];
 static int mf_on;
 static float mf_g;                               /* its makeup, back to 1 as it opens */
 static float sat_norm;
+/* the grain (FX): the record sampled again, coarser, slower and in fewer steps, no filter before (the highs fold
+ * back); its clock from a loop's seam, so each pass is grained the same */
+static float gr_ph = 1.0f, gr_l, gr_r;
+/* the band (FX): a cassette's, its lows (one pole) and highs (two) taken away */
+static float nw_hl, nw_hr, nw_l1, nw_l2, nw_r1, nw_r2;
 
 void nc_init(void)
 {
@@ -1721,6 +1744,8 @@ void nc_init(void)
     for (i = 0; i < NC_NVOICE + NTAIL; i++)
         vo[i].on = 0;
     sat_norm = 1.0f / fm_tanhf(2.2f);
+    for (i = 0; i < NC_NPARAM; i++)
+        P[i] = Q[i] = nc_param_def[i];
     svf_set(&st_bp, 2600.0f, 0.35f);
     svf_set(&jb_bp, 1800.0f, 1.4f);
     svf_set(&mur_bp, 650.0f, 0.7f);
@@ -1748,6 +1773,11 @@ void nc_key(int k)
     key_hits++;
 }
 void nc_mute(int on) { muted = on; }
+void nc_param(int id, float v)
+{
+    if (id >= 0 && id < NC_NPARAM)
+        P[id] = fm_clampf(v, 0.0f, 1.0f);
+}
 static volatile int snow;
 void nc_snow(int on) { snow = on; }
 
@@ -1757,10 +1787,33 @@ static void chunk(float *l, float *r, uint32_t n)
     uint32_t j;
     int i;
     float s0 = S[0], s2 = S[2], s3 = S[3];
-    float wet = st_cur->wet + s2 * 0.4f, dk = 1.0f - fm_expf(-FM_TWO_PI * st_cur->dist * (1.0f - s2 * 0.6f) / SR), mk;
-    float mur;
-    float wowd = 0.001f + s3 * 0.003f, hiss = 0.002f + s3 * 0.01f, crackle = 0.035f + s3 * 0.07f;
+    float wet, dk, mk, mur, wowd, hiss, crackle;
+    float sat_k, sat_o, gr_rate, gr_q, gr_iq, hzm, wd, nw_ah, nw_al;
     (void)s0;
+    {   /* the pages' settings, followed (~60 ms) */
+        float kq = fm_minf(1.0f, (float)n / (0.06f * SR)), far, drv, g, f;
+        for (i = 0; i < NC_NPARAM; i++)
+            Q[i] += (P[i] - Q[i]) * kq;
+        wet = (st_cur->wet + s2 * 0.4f) * pmul(Q[NC_P_ROOM], 2.0f);
+        far = Q[NC_P_FAR] == 0.5f ? 1.0f : fm_expf((0.5f - Q[NC_P_FAR]) * 2.2f);   /* (far: darker) */
+        dk = 1.0f - fm_expf(-FM_TWO_PI * fm_minf(0.4f * SR, st_cur->dist * (1.0f - s2 * 0.6f) * far) / SR);
+        wowd = (0.001f + s3 * 0.003f) * pmul(Q[NC_P_WOW], 2.5f);
+        hiss = (0.002f + s3 * 0.01f) * pmul(Q[NC_P_DUST], 2.5f);
+        crackle = (0.035f + s3 * 0.07f) * pmul(Q[NC_P_DUST], 2.5f);
+        drv = Q[NC_P_DRIVE] == 0.5f ? 1.0f : fm_expf((Q[NC_P_DRIVE] - 0.5f) * 2.77f);   /* 1/4 .. 4 times */
+        sat_k = 1.21f * drv;                     /* (the same level, small; the more, the sooner it bends) */
+        sat_o = 1.127f * sat_norm * 0.976f / drv;
+        g = Q[NC_P_GRIT];
+        gr_rate = g < 0.005f ? 0.0f : 1.0f / (1.0f + 5.0f * g);   /* 44.1 .. 7.4 kHz */
+        gr_q = fm_exp2f(-15.0f + 9.0f * fm_sqrtf(g));   /* 16 .. 7 bits (soon fewer) */
+        gr_iq = 1.0f / gr_q;
+        hzm = pmul(Q[NC_P_HAZE], 2.5f);
+        wd = pmul(Q[NC_P_WIDE], 2.0f);
+        f = 18.0f * fm_expf(Q[NC_P_NARROW] * 2.83f);   /* 18 .. 300 Hz */
+        nw_ah = 1.0f - fm_expf(-FM_TWO_PI * f / SR);
+        f = 22000.0f * fm_expf(-Q[NC_P_NARROW] * 2.04f);   /* 22 .. 2.9 kHz */
+        nw_al = 1.0f - fm_expf(-FM_TWO_PI * fm_minf(f, 0.45f * SR) / SR);
+    }
     if (seen_n != req_n) {                       /* the UI asked for a channel or a programme */
         int ch = req_ch, pr = req_prog;
         seen_n = req_n;
@@ -1799,6 +1852,7 @@ static void chunk(float *l, float *r, uint32_t n)
             if (d < 0)
                 d = 0;
             seam();
+            gr_ph = 1.0f;                        /* (the grain's clock from here: each pass the same) */
             if (ev[i].aux == 2 && pr_drag > 0.0f) {   /* (from its start, whatever was dragging) */
                 drag_ph = 1.0f;
                 drag_start(pr_drag, 0.3f);
@@ -1879,7 +1933,7 @@ static void chunk(float *l, float *r, uint32_t n)
         wipe_p = tape_w + 1;
         g_fb = 0.0f;
         if (frand() < 0.4f) {                    /* the record starts muffled, opening after four bars */
-            float r = fm_clampf(song.r * (1.0f + (0.4f - S[0]) * 0.25f), 0.45f, 0.97f);
+            float r = rate_now();
             uint32_t bar4 = (uint32_t)(16.0f * 60.0f / (float)song.tempo / r * SR);
             ev_add(t1, K_MUF, 0, 0, 0, 1, 1, (uint32_t)(500 + irand(400)));
             ev_add(t1 + bar4, K_MUF, 0, 0, 0, 1, 1, 0);
@@ -1913,8 +1967,11 @@ static void chunk(float *l, float *r, uint32_t n)
     wow_ph = (float)(src_clk % 88200u) * (1.0f / 88200.0f);   /* 0.5 Hz */
     flut_ph = (float)(src_clk % 7230u) * (1.0f / 7230.0f);    /* 6.1 Hz */
     src_clk += n;
-    tape_wow = wowd * 0.5f * sine(wow_ph) + 0.00006f * sine(flut_ph) +
-               0.0008f * sine((float)(src_clk % 339231u) * (1.0f / 339231.0f));   /* and a drift, 0.13 Hz */
+    tape_wow = wowd * 0.5f * sine(wow_ph) +
+               0.00006f * pmul(Q[NC_P_FLUTTER], 4.0f) *   /* the flutter: a capstan's, and a faster, smaller one */
+                   (sine(flut_ph) + 0.4f * sine((float)(src_clk % 3903u) * (1.0f / 3903.0f))) +
+               0.0008f * pmul(Q[NC_P_DRIFT], 3.0f) *
+                   sine((float)(src_clk % 339231u) * (1.0f / 339231.0f));   /* and a drift, 0.13 Hz */
     tape_wow_r = tape_wow + 0.00012f + 0.00009f * sine(wow_ph * 3.0f + 0.4f);   /* the right a little apart */
     if (drag_ph < 1.0f) {                        /* a drag: down and back, a raised cosine (a half sine bent the
                                                   * pitch at once, at its start and its end) */
@@ -1924,7 +1981,7 @@ static void chunk(float *l, float *r, uint32_t n)
         drag_ph += drag_inc * (float)n;
     } else if (playing_ok && pr_mode == PR_PLAY && (int32_t)(now - busy_until) >= 0 &&   /* now and then (not in
                                                   * a loop: it is played again the same) */
-               noise() > 1.0f - (float)n / SR * (0.02f + s3 * 0.06f))
+               noise() > 1.0f - (float)n / SR * (0.02f + s3 * 0.06f) * pmul(P[NC_P_DRAG], 3.0f))
         drag_start(0.004f + 0.006f * (0.5f + 0.5f * noise()), 0.35f + 0.4f * (0.5f + 0.5f * noise()));
 #if defined NC_NOCRACKLE
     hiss = crackle = 0.0f;                       /* (a test: clicks of our own, not the record's) */
@@ -1983,14 +2040,25 @@ static void chunk(float *l, float *r, uint32_t n)
         }
         if (++wow_w >= WOW_N)
             wow_w = 0;
-        y = 1.127f * fm_tanhf(1.21f * w) * sat_norm * 0.976f;   /* the tape's warmth */
-        y2 = 1.127f * fm_tanhf(1.21f * w2) * sat_norm * 0.976f;
+        y = sat_o * fm_tanhf(sat_k * w);         /* the tape's warmth */
+        y2 = sat_o * fm_tanhf(sat_k * w2);
+        if (gr_rate > 0.0f) {                    /* the grain */
+            gr_ph += gr_rate;
+            if (gr_ph >= 1.0f) {
+                gr_ph -= 1.0f;
+                gr_l = (float)(int32_t)(y * gr_iq + (y < 0.0f ? -0.5f : 0.5f)) * gr_q;
+                gr_r = (float)(int32_t)(y2 * gr_iq + (y2 < 0.0f ? -0.5f : 0.5f)) * gr_q;
+            }
+            y = gr_l;
+            y2 = gr_r;
+        } else
+            gr_ph = 1.0f;
         tp = tape_tick(0.5f * (y + y2));
         if (end_fall > 0.0f)
             g_end = fm_maxf(0.0f, g_end - end_fall);
         else
             g_end += (g_end_t - g_end) * 0.0005f;
-        tp = (tp * g_rd + hz_lp * g_haze) * g_end;
+        tp = (tp * g_rd + hz_lp * g_haze * hzm) * g_end;
         if (mur > 1e-5f)                         /* a shop's murmur, beyond the music */
             tp += svf_bp(&mur_bp, noise()) * mur;
         pre = y * g_dry + tp;
@@ -2023,15 +2091,29 @@ static void chunk(float *l, float *r, uint32_t n)
             hiss_lp += 0.5f * (nz - hiss_lp);
             x = (crk_s + rum * 0.6f) * crackle + (nz - hiss_lp) * hiss;
         }
-        {   /* the static between channels; the jingle through a narrow band */
+        if (wd != 1.0f) {                        /* the width (ENV) */
+            float m = 0.5f * (ol + or_), sd = 0.5f * (ol - or_) * wd;
+            ol = m + sd;
+            or_ = m - sd;
+        }
+        out_l = ol * g_drop + x;                 /* the band (FX): the record and its dust, through a cassette */
+        out_r = or_ * g_drop + x;
+        nw_hl += nw_ah * (out_l - nw_hl);
+        nw_hr += nw_ah * (out_r - nw_hr);
+        out_l -= nw_hl;
+        out_r -= nw_hr;
+        nw_l1 += nw_al * (out_l - nw_l1);
+        nw_l2 += nw_al * (nw_l1 - nw_l2);
+        nw_r1 += nw_al * (out_r - nw_r1);
+        nw_r2 += nw_al * (nw_r1 - nw_r2);
+        {   /* the static between channels; the jingle through a narrow band (the set's, not the record's) */
             float st = 0.0f;
             if (nc_static)
                 st = svf_bp(&st_bp, noise()) * 0.22f;
             st += svf_bp(&jb_bp, jb[j]) * 0.9f;
-            x += st;
+            out_l = (nw_l2 + st) * g_out * 0.7f;
+            out_r = (nw_r2 + st) * g_out * 0.7f;
         }
-        out_l = (ol * g_drop + x) * g_out * 0.7f;
-        out_r = (or_ * g_drop + x) * g_out * 0.7f;
         l[j] = fm_tanhf(out_l * 1.5f) * 0.95f;   /* the soft limit */
         r[j] = fm_tanhf(out_r * 1.5f) * 0.95f;
     }
