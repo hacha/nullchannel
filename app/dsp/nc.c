@@ -967,6 +967,7 @@ static int hour;                                 /* the programme's (0: as writt
 static uint32_t cm_end;                          /* the morning: a commercial plays until (0: none) */
 static uint8_t cm_had;                           /* (this gap has had one) */
 static uint32_t card_until;                      /* the broadcast's end, tuned in: the test card until (0: none) */
+static uint8_t cm_id;                            /* (what plays is the night's station name, not a commercial) */
 static float jb_g = 0.9f;                        /* the set's sounds' level (a commercial's: as a record's) */
 static uint32_t weak_at, weak_len;               /* the broadcast's end: the signal weak from, for (0: none) */
 static float weak, weak0;                        /* how weak now, 0..1; at the chunk's start */
@@ -1764,7 +1765,8 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
 }
 
 volatile uint8_t nc_cm;
-volatile uint32_t nc_cms;
+volatile uint32_t nc_cms, nc_ids;
+volatile uint8_t nc_id;
 
 static void cm_play(uint32_t t0, int tempo)      /* the morning: a commercial from t0, through the set (13.5 beats:
                                                   * two bars, a tag, the chord held) */
@@ -1806,7 +1808,25 @@ static void cm_play(uint32_t t0, int tempo)      /* the morning: a commercial fr
     }
     svf_set(&jb_bp, 1400.0f, 0.55f);             /* (the set's speaker: wider than a jingle's fragment) */
     jb_g = 6.3f;
+    cm_id = 0;
     nc_cms++;
+}
+
+static void id_play(uint32_t t0)                 /* the night: the station's name, through the set (a slow chord of
+                                                  * bells up, held; four seconds or so) */
+{
+    static const int8_t ID[3][5] = {{0, 7, 12, 16, 19}, {0, 4, 11, 14, 19}, {2, 9, 12, 16, 21}};
+    int i, q = irand(3), key = 51 + irand(6);
+    for (i = 0; i < 5; i++)
+        ev_add(t0 + (uint32_t)(0.32f * SR * (float)i), K_SET, P_BELL, key + 24 + ID[q][i], (uint32_t)(0.5f * SR), 0.55f,
+               1, 0);
+    for (i = 0; i < 3; i++)
+        ev_add(t0, K_SET, P_PAD, fold(key + 12 + ID[q][i], 58, 74), (uint32_t)(3.2f * SR), 0.7f, 1, 0);
+    cm_end = t0 + (uint32_t)(4.4f * SR);
+    cm_id = 1;
+    svf_set(&jb_bp, 1400.0f, 0.55f);
+    jb_g = 14.0f;
+    nc_ids++;
 }
 
 static void zap(int ch, int prog, uint32_t late) /* the static, a jingle's fragment, then the next channel (its
@@ -2005,6 +2025,9 @@ static void chunk(float *l, float *r, uint32_t n)
         if (hr == 2 && u >> 31) {                /* tuned in at the morning: half the time a commercial first */
             tempo = 120 + (int)(u >> 8 & 15u);
             late = (uint32_t)(13.5f * 60.0f / (float)tempo * SR + 0.5f * SR);
+        } else if (hr == 1 && (u >> 8 & 255u) < 77u) {   /* at night: three in ten, the station's name first */
+            tempo = -1;
+            late = (uint32_t)(4.9f * SR);
         } else if (hr == 3 && (u >> 8 & 255u) < 90u)   /* at the broadcast's end: a third, the test card first */
             late = (uint32_t)(5.5f * SR);
         if (zapped)
@@ -2013,8 +2036,10 @@ static void chunk(float *l, float *r, uint32_t n)
             tune_in(ch, pr, now + 64u + late);
             t_src = playable(ch, pr) ? 1.0f : 0.0f;
         }
-        if (tempo)
+        if (tempo > 0)
             cm_play(at0, tempo);
+        else if (tempo < 0)
+            id_play(at0);
         else if (late)
             card_until = at0 + late - (uint32_t)(0.5f * SR);
         cur_ch = ch;
@@ -2119,12 +2144,16 @@ static void chunk(float *l, float *r, uint32_t n)
         svf_set(&jb_bp, 1800.0f, 1.4f);
         jb_g = 0.9f;
     }
-    nc_cm = cm_end != 0;
-    if (rec_next && (int32_t)(now - rec_next) >= 0 && hour == 2 && !cm_had) {   /* the morning: a commercial first,
-                                                  * now and then */
+    nc_cm = cm_end != 0 && !cm_id;
+    nc_id = cm_end != 0 && cm_id;
+    if (rec_next && (int32_t)(now - rec_next) >= 0 && (hour == 2 || hour == 1) && !cm_had) {   /* the morning: a
+                                                  * commercial first, now and then; the night: the station's name */
         cm_had = 1;
-        if (frand() < 0.5f) {
-            cm_play(now + (uint32_t)(0.3f * SR), 120 + irand(16));
+        if (frand() < (hour == 2 ? 0.5f : 0.4f)) {
+            if (hour == 2)
+                cm_play(now + (uint32_t)(0.3f * SR), 120 + irand(16));
+            else
+                id_play(now + (uint32_t)(0.3f * SR));
             rec_next = cm_end + (uint32_t)(0.8f * SR);
         }
     }

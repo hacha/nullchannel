@@ -385,6 +385,7 @@ static struct {
     uint32_t cm_seq;                             /* the commercials seen: each the next of three (from a chance one) */
     int cm_kind;
     uint32_t cms;                                /* the commercials begun, seen */
+    uint32_t id_at, ids;                         /* the night: its station's name began (0: none on); those seen */
 } pc;
 static void picture_time(uint32_t now)
 {
@@ -455,6 +456,11 @@ static void picture_time(uint32_t now)
     }
     else if (!nc_cm)
         pc.cm_at = 0;
+    if (nc_id && (!pc.id_at || pc.ids != nc_ids)) {
+        pc.ids = nc_ids;
+        pc.id_at = now ? now : 1u;
+    } else if (!nc_id)
+        pc.id_at = 0;
     if (pc.again_n != nc_pass_again) {
         pc.again_n = nc_pass_again;
         pc.backs += pc.t != pc.t0;
@@ -527,7 +533,7 @@ static void look_make(look_t *lk, uint32_t now)
     lk->split = (int32_t)(up(NC_P_WIDE) * 4.0f + 0.5f);
     lk->lift = (int32_t)(up(NC_P_HAZE) * 120.0f);
     lk->lift_c = 0xd8c8ffu;
-    lk->keep = (int32_t)(256.0f * (0.3f + 0.7f * fm_clampf(fm_maxf(fm_maxf(nc_fade, pc.card * 0.85f), pc.cm_at ? 1.0f : 0.0f), 0.0f, 1.0f)) *
+    lk->keep = (int32_t)(256.0f * (0.3f + 0.7f * fm_clampf(fm_maxf(fm_maxf(nc_fade, pc.card * 0.85f), pc.cm_at || pc.id_at ? 1.0f : 0.0f), 0.0f, 1.0f)) *
                          (1.0f - 0.35f * nc_muf));
     if (nc_muf > 0.05f && lk->bleed > 256 - (int32_t)(nc_muf * 150.0f))
         lk->bleed = 256 - (int32_t)(nc_muf * 150.0f);
@@ -606,6 +612,8 @@ static void draw(uint32_t now)
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide};
             if (pc.cm_at)                        /* the morning's commercial: a cut to it, and back */
                 pic_cm(now - pc.cm_at, pc.cm_kind);
+            else if (pc.id_at)                   /* the night's station name */
+                pic_ident(now - pc.id_at);
             else
                 PIC[ui.ch * 3 + ui.prog % 3](&p);
             if (p.hour == 1)                     /* the hour's own */
@@ -877,6 +885,10 @@ int app_expect(const char *what, int *got)
         *got = (int)nc_cms;
     else if (!strcmp(what, "cm"))                /* (one on now) */
         *got = nc_cm;
+    else if (!strcmp(what, "ids"))               /* (the night's station names, since boot) */
+        *got = (int)nc_ids;
+    else if (!strcmp(what, "id"))                /* (one on now) */
+        *got = nc_id;
     else if (!strcmp(what, "rings"))             /* (the bells' rings the picture has heard) */
         *got = (int)pc.rings;
     else if (!strcmp(what, "card"))              /* (the test card shown now, 0..100) */

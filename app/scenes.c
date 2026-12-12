@@ -444,6 +444,28 @@ static void cm_window(uint32_t ms)
         jp_mid(JP_CM_NOTHING, 120, 232, 0x7a4a5au, a);
 }
 
+/* the night: between records, the station's name; an orbit turning slowly about nothing */
+static void pic_ident(uint32_t ms)
+{
+    int32_t y, a;
+    float t = (float)ms * 0.001f, an = t * 0.45f, q;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0x05040fu, 0x150c30u, 0x2c1652u), 256);
+    a = cm_in(ms, 0u, 900u);
+    ellipse(120.0f, 100.0f, 74.0f, 74.0f * fm_fabsf(fm_cosf(an)), 0x7ef0ffu, a * 100 / 256);
+    ellipse(120.0f, 100.0f, 74.0f * fm_fabsf(fm_sinf(an * 0.7f + 0.8f)), 74.0f, 0xb9a4ffu, a * 80 / 256);
+    q = t * 1.1f;                                /* something going round it */
+    dot(120.0f + 74.0f * fm_cosf(q), 100.0f + 74.0f * fm_fabsf(fm_cosf(an)) * fm_sinf(q), 1, 0xffffffu, a);
+    a = cm_in(ms, 300u, 700u);
+    if (a) {
+        jp_mid(JP_TITLE, 121, 107, 0x3a1f6bu, a);
+        jp_mid(JP_TITLE, 120, 106, 0xff9ad5u, a);
+    }
+    a = cm_in(ms, 1300u, 700u);
+    if (a)
+        jp_mid(JP_SUB, 120, 130, 0x7ef0ffu, a);
+}
+
 static void pic_cm(uint32_t ms, int kind)
 {
     if (kind == 1)

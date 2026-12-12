@@ -54,6 +54,8 @@ extern volatile uint8_t nc_between;      /* a record has ended, the next not beg
 extern volatile uint8_t nc_card;         /* the broadcast's end, just tuned in: the test card before the record */
 extern volatile uint8_t nc_cm;           /* the morning: a commercial on now */
 extern volatile uint32_t nc_cms;         /* such commercials, since boot */
+extern volatile uint8_t nc_id;           /* the night: the station's name on now */
+extern volatile uint32_t nc_ids;         /* such, since boot */
 extern volatile uint32_t nc_bells;       /* the records' bells struck (chimes, floors, transitions), since boot */
 extern volatile uint32_t nc_keys;        /* their electric piano's notes */
 extern volatile uint32_t nc_crashes;     /* their cymbals */
