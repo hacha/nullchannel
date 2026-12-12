@@ -666,8 +666,12 @@ static void draw(uint32_t now)
                     PIC[ui.ch * 3 + ui.prog % 3](&p);
                 if (p.hour == 1)                 /* the hour's own */
                     stars(p.t);
-                else if (p.hour == 2)
+                else if (p.hour == 2) {
                     rays(p.t);
+                    if (!pc.cm_at)               /* (the morning's programmes keep a clock in the corner; the
+                                                  * commercials don't) */
+                        morning_clock(ui.prog, now);
+                }
                 if (pc.card > 0.0f)
                     testcard((int32_t)(pc.card * pc.card * 256.0f), (int)((pc.card_seq + 1u) & 1u));
             }

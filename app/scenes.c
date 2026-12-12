@@ -282,6 +282,23 @@ static void stars(uint32_t t)
         }
     }
 }
+/* the morning: a clock in the corner, as the morning's programmes keep (from a little before seven, the
+ * programme's own; a minute a minute) */
+static void morning_clock(int prog, uint32_t now)
+{
+    uint32_t m = 6u * 60u + 52u + (uint32_t)(prog % 3) * 23u + now / 60000u, hh = m / 60u % 12u, mm = m % 60u;
+    int32_t x = 192, i;
+    rect(186, 11, 46, 17, 0x1a1040u, 110);       /* its plate */
+    for (i = 0; i < 2; i++) {                    /* a shadow, then the figures */
+        uint32_t c = i ? 0xffffffu : 0x1a1040u;
+        int32_t o = i ? 0 : 1, xx;
+        xx = jp_num(JP_N11_0, hh ? hh : 12u, 1, x + o, 24 + o, c, i ? 256 : 180);
+        rect(xx + 1, 17 + o, 2, 2, c, i ? 256 : 180);
+        rect(xx + 1, 21 + o, 2, 2, c, i ? 256 : 180);
+        jp_num(JP_N11_0, mm, 2, xx + 5, 24 + o, c, i ? 256 : 180);
+    }
+}
+
 static void rays(uint32_t t)
 {
     int32_t y, k;
