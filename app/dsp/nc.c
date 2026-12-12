@@ -281,74 +281,80 @@ typedef struct {
 } vox_t;
 static vox_t vx, vt;                             /* the voice; its last note's tail, let go in 3 ms when a fresh note
                                                   * starts while it still sounds */
-static void vox_start(float midi, float vel, float r, uint32_t dur, int32_t wait, int vow, uint32_t sd)
+static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uint32_t dur, int32_t wait, int vow,
+                         uint32_t sd)   /* a voice (x), its tail (t) */
 {
     float inc = mtof(midi) * r * (1.0f / SR);
-    int legato = vx.on && !vx.cut && (vx.stage < 2 || vx.env > 0.3f * vx.peak);
+    int legato = x->on && !x->cut && (x->stage < 2 || x->env > 0.3f * x->peak);
     uint32_t h = (sd + 11u) * 2246822519u;       /* the syllable's own chance */
     int on = (int)(h >> 29);                     /* 0..7: an onset for some (0-2), none for the rest */
-    vx.cut = 0;
+    x->cut = 0;
     if (vow < 0 || vow > 4)
         vow = 0;
-    vx.inc_t = inc;
-    vx.f1_t = VOW[vow][0] * r;
-    vx.f2_t = VOW[vow][1] * r;
-    vx.r = r;
+    x->inc_t = inc;
+    x->f1_t = VOW[vow][0] * r;
+    x->f2_t = VOW[vow][1] * r;
+    x->r = r;
     if (!legato) {                               /* a breath, then the note */
-        if (vx.on && vx.env > 1e-4f) {           /* what still sounds goes on as the tail, let go */
-            vt = vx;
-            vt.stage = 2;
-            vt.r_k = tc(0.003f);
-            vt.wait = 0;
-            vt.fr_t = 0.0f;
+        if (x->on && x->env > 1e-4f) {           /* what still sounds goes on as the tail, let go */
+            *t = *x;
+            t->stage = 2;
+            t->r_k = tc(0.003f);
+            t->wait = 0;
+            t->fr_t = 0.0f;
         }
-        vx.inc = inc * 0.972f;                   /* a scoop up into the note (half a semitone) */
-        vx.f1 = vx.f1_t;
-        vx.f2 = vx.f2_t;
-        vx.env = 0.0f;
-        vx.vg = 0.0f;
-        vx.ph = 0.0f;
-        vx.b1.ic1 = vx.b1.ic2 = vx.b2.ic1 = vx.b2.ic2 = vx.b3.ic1 = vx.b3.ic2 = 0.0f;
-        svf_set(&vx.b1, vx.f1, 6.0f);
-        svf_set(&vx.b2, vx.f2, 9.0f);
-        svf_set(&vx.b3, 2900.0f * r, 7.0f);
-        vx.nz = (sd + 3u) * 2891336453u + 1u;
-        vx.lp = 0.0f;
-        vx.lpk = 1.0f - fm_expf(-FM_TWO_PI * 3600.0f * r / SR);
-    } else if (vow != vx.vow)
-        vx.dip_up = 1;                           /* a new syllable: a consonant's dip */
-    if (!legato || vow != vx.vow) {              /* a consonant's hiss for some syllables: an s, a sh */
+        x->inc = inc * 0.972f;                   /* a scoop up into the note (half a semitone) */
+        x->f1 = x->f1_t;
+        x->f2 = x->f2_t;
+        x->env = 0.0f;
+        x->vg = 0.0f;
+        x->ph = 0.0f;
+        x->b1.ic1 = x->b1.ic2 = x->b2.ic1 = x->b2.ic2 = x->b3.ic1 = x->b3.ic2 = 0.0f;
+        svf_set(&x->b1, x->f1, 6.0f);
+        svf_set(&x->b2, x->f2, 9.0f);
+        svf_set(&x->b3, 2900.0f * r, 7.0f);
+        x->nz = (sd + 3u) * 2891336453u + 1u;
+        x->lp = 0.0f;
+        x->lpk = 1.0f - fm_expf(-FM_TWO_PI * 3600.0f * r / SR);
+    } else if (vow != x->vow)
+        x->dip_up = 1;                           /* a new syllable: a consonant's dip */
+    if (!legato || vow != x->vow) {              /* a consonant's hiss for some syllables: an s, a sh */
         int fr = (int)((h >> 3) & 7u);
         if (fr < 3) {
-            svf_set(&vx.bf, (fr < 2 ? 5200.0f : 2700.0f) * r, fr < 2 ? 1.6f : 1.3f);
-            vx.bf.ic1 = vx.bf.ic2 = 0.0f;
-            vx.fr = 0.0f;
-            vx.fr_t = 0.16f * vel * (fr < 2 ? 1.1f : 0.8f);
-            vx.fr_k = tc(0.07f / r);
+            svf_set(&x->bf, (fr < 2 ? 5200.0f : 2700.0f) * r, fr < 2 ? 1.6f : 1.3f);
+            x->bf.ic1 = x->bf.ic2 = 0.0f;
+            x->fr = 0.0f;
+            x->fr_t = 0.16f * vel * (fr < 2 ? 1.1f : 0.8f);
+            x->fr_k = tc(0.07f / r);
         }
     }
-    if ((!legato || vow != vx.vow) && on < 3) {  /* the onset: the formants start there and glide to the vowel */
-        vx.f1 = ONSET[on][0] * r;
-        vx.f2 = ONSET[on][1] * r;
-        svf_set(&vx.b1, vx.f1, 6.0f);
-        svf_set(&vx.b2, vx.f2, 9.0f);
+    if ((!legato || vow != x->vow) && on < 3) {  /* the onset: the formants start there and glide to the vowel */
+        x->f1 = ONSET[on][0] * r;
+        x->f2 = ONSET[on][1] * r;
+        svf_set(&x->b1, x->f1, 6.0f);
+        svf_set(&x->b2, x->f2, 9.0f);
     }
-    vx.vow = (uint8_t)vow;
-    vx.gk = tc(0.07f / r);
-    vx.fk = tc(0.05f / r);
-    vx.peak = 0.16f * vel;
-    vx.a_inc = vx.peak / (0.06f / r * SR);
-    vx.r_k = tc(0.16f / r);
-    vx.vinc = (4.8f + (float)((h >> 8) & 255u) * (1.2f / 255.0f)) * r * (1.0f / SR);   /* each note its own vibrato */
-    vx.vdep = 0.009f + (float)((h >> 16) & 255u) * (0.008f / 255.0f);
-    vx.vg_inc = 1.0f / (0.35f / r * SR);
+    x->vow = (uint8_t)vow;
+    x->gk = tc(0.07f / r);
+    x->fk = tc(0.05f / r);
+    x->peak = 0.16f * vel;
+    x->a_inc = x->peak / (0.06f / r * SR);
+    x->r_k = tc(0.16f / r);
+    x->vinc = (4.8f + (float)((h >> 8) & 255u) * (1.2f / 255.0f)) * r * (1.0f / SR);   /* each note its own vibrato */
+    x->vdep = 0.009f + (float)((h >> 16) & 255u) * (0.008f / 255.0f);
+    x->vg_inc = 1.0f / (0.35f / r * SR);
     if (!legato)
-        vx.vph = 0.0f;
-    vx.gate = dur;
-    vx.wait = legato ? 0 : wait;
-    vx.stage = 0;
-    vx.on = 1;
+        x->vph = 0.0f;
+    x->gate = dur;
+    x->wait = legato ? 0 : wait;
+    x->stage = 0;
+    x->on = 1;
 }
+static void vox_start(float midi, float vel, float r, uint32_t dur, int32_t wait, int vow, uint32_t sd)
+{
+    vox_start_on(&vx, &vt, midi, vel, r, dur, wait, vow, sd);
+}
+static vox_t vc, vct;                            /* the morning's commercials' singer, through the set; her tail */
 static inline float blep(float t, float dt)      /* the saw's corner smoothed (polyBLEP) */
 {
     if (t < dt) {
@@ -806,7 +812,7 @@ static float wow_ph, flut_ph;
 static uint32_t src_clk, pr_clk0;
 
 /* ----------------------------------------------------------- the songs --- */
-enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM, K_MUF, K_SET };
+enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM, K_MUF, K_SET, K_SETVOX };
 typedef struct {
     uint32_t t, dur, aux;
     float r, vel;
@@ -1727,6 +1733,11 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
                 vo[i].stage = 2;
                 vo[i].r_k = tc(0.03f);
             }
+        if (vc.on) {
+            vc.stage = 2;
+            vc.r_k = tc(0.03f);
+        }
+        vct.on = 0;
         cm_end = 0;
         cm_on = 0;
         if (jb_g > 0.9f)
@@ -1830,9 +1841,15 @@ static void cm_play(uint32_t t0, int tempo, uint32_t seed)   /* the morning: a c
     }
     {                                            /* the tag: four bells up, the chord held */
         uint32_t tt = t0 + (uint32_t)(bt * 8.0f);
-        for (i = 0; i < 4; i++)
+        static const int8_t SUNG[4][4] = {{0, 0, 0, 0}, {0, 1, 0, 0}, {3, 0, 3, 0}, {4, 0, 1, 0}};   /* la la la
+                                                  * laa: the vowels */
+        int sv = cm_irand(4);
+        for (i = 0; i < 4; i++) {
             ev_add(tt + (uint32_t)(bt * 0.5f * (float)i), K_SET, P_BELL, key + 24 + TAG[tg][i], (uint32_t)(bt * 0.45f),
                    0.7f, 1, 0);
+            ev_add(tt + (uint32_t)(bt * 0.5f * (float)i), K_SETVOX, 0, fold(key + 12 + TAG[tg][i], 62, 81),
+                   (uint32_t)(bt * (i < 3 ? 0.42f : 2.6f)), 0.28f, 1, (uint32_t)SUNG[sv][i]);
+        }
         for (k = 0; k < 3; k++)
             ev_add(tt + (uint32_t)(bt * 2.0f), K_SET, P_PAD, fold(key + tone(0, 2 * k), 58, 74), (uint32_t)(bt * 3.0f),
                    0.8f, 1, 0);
@@ -1919,6 +1936,7 @@ static void fire(const ev_t *e, int32_t wait)
         break;
     case K_JINGLE: voice_start(&BELL, e->note, e->vel, 1, e->dur, wait, 1, 0); break;
     case K_SET: voice_start(PATCH[e->p], e->note, e->vel, 1, e->dur, wait, 1, e->sd); break;
+    case K_SETVOX: vox_start_on(&vc, &vct, e->note, e->vel, 1.0f, e->dur, wait, (int)e->aux, e->sd); break;
     case K_KICK: kick_start(e->r, e->vel, wait); break;
     case K_SNARE: snare_start(e->r, wait, e->sd); break;
     case K_HIT:
@@ -2270,6 +2288,8 @@ static void chunk(float *l, float *r, uint32_t n)
     voices_render(src, jb, n);
     vox_render(&vx, src, n);
     vox_render(&vt, src, n);
+    vox_render(&vc, jb, n);                      /* (the commercial's singer: the set's) */
+    vox_render(&vct, jb, n);
     drums_render(src, n);
     plate_tick(0.82f);
     wow_ph = (float)(src_clk % 88200u) * (1.0f / 88200.0f);   /* 0.5 Hz */
