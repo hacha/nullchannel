@@ -379,6 +379,7 @@ static struct {
     uint8_t dragging;
     float card;                                  /* the broadcast's end: the test card between records, 0..1 */
     int src;                                     /* the picture whose sounds are counted */
+    uint32_t cm_at;                              /* the morning: a commercial began (0: none on) */
 } pc;
 static void picture_time(uint32_t now)
 {
@@ -435,6 +436,10 @@ static void picture_time(uint32_t now)
             pc.bell_last = now;
         }
     }
+    if (nc_cm && !pc.cm_at)
+        pc.cm_at = now ? now : 1u;
+    else if (!nc_cm)
+        pc.cm_at = 0;
     if (pc.again_n != nc_pass_again) {
         pc.again_n = nc_pass_again;
         pc.backs += pc.t != pc.t0;
@@ -507,7 +512,7 @@ static void look_make(look_t *lk, uint32_t now)
     lk->split = (int32_t)(up(NC_P_WIDE) * 4.0f + 0.5f);
     lk->lift = (int32_t)(up(NC_P_HAZE) * 120.0f);
     lk->lift_c = 0xd8c8ffu;
-    lk->keep = (int32_t)(256.0f * (0.3f + 0.7f * fm_clampf(fm_maxf(nc_fade, pc.card * 0.85f), 0.0f, 1.0f)) *
+    lk->keep = (int32_t)(256.0f * (0.3f + 0.7f * fm_clampf(fm_maxf(fm_maxf(nc_fade, pc.card * 0.85f), pc.cm_at ? 1.0f : 0.0f), 0.0f, 1.0f)) *
                          (1.0f - 0.35f * nc_muf));
     if (nc_muf > 0.05f && lk->bleed > 256 - (int32_t)(nc_muf * 150.0f))
         lk->bleed = 256 - (int32_t)(nc_muf * 150.0f);
@@ -583,7 +588,10 @@ static void draw(uint32_t now)
             cv_oy = -((y0 + roll) % 240);        /* rolling: the picture slides up, black where it has run out */
             static void (*const PIC[NC_NCH * 3])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide};
-            PIC[ui.ch * 3 + ui.prog % 3](&p);
+            if (pc.cm_at)                        /* the morning's commercial: a cut to it, and back */
+                pic_cm(now - pc.cm_at);
+            else
+                PIC[ui.ch * 3 + ui.prog % 3](&p);
             if (p.hour == 1)                     /* the hour's own */
                 stars(p.t);
             else if (p.hour == 2)
@@ -849,6 +857,10 @@ int app_expect(const char *what, int *got)
         *got = ui.page == PG_GLO;
     else if (!strcmp(what, "level_pm"))          /* (the output's level lately, per mille) */
         *got = (int)(nc_level * 1000.0f);
+    else if (!strcmp(what, "cms"))               /* (the morning's commercials, since boot) */
+        *got = (int)nc_cms;
+    else if (!strcmp(what, "cm"))                /* (one on now) */
+        *got = nc_cm;
     else if (!strcmp(what, "rings"))             /* (the bells' rings the picture has heard) */
         *got = (int)pc.rings;
     else if (!strcmp(what, "card"))              /* (the test card shown now, 0..100) */

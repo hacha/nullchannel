@@ -806,7 +806,7 @@ static float wow_ph, flut_ph;
 static uint32_t src_clk, pr_clk0;
 
 /* ----------------------------------------------------------- the songs --- */
-enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM, K_MUF };
+enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM, K_MUF, K_SET };
 typedef struct {
     uint32_t t, dur, aux;
     float r, vel;
@@ -964,6 +964,9 @@ static const hour_t HOUR[4] = {
     {.95f, .05f, .5f, .1f, 0, 2, 1.3f, 1.5f, 1.2f, 1, 0, .85f, .7f, .6f, {0, 1, 2, 3, 4, 5, 6}, -1},
 };
 static int hour;                                 /* the programme's (0: as written) */
+static uint32_t cm_end;                          /* the morning: a commercial plays until (0: none) */
+static uint8_t cm_had;                           /* (this gap has had one) */
+static float jb_g = 0.9f;                        /* the set's sounds' level (a commercial's: as a record's) */
 static uint32_t weak_at, weak_len;               /* the broadcast's end: the signal weak from, for (0: none) */
 static float weak, weak0;                        /* how weak now, 0..1; at the chunk's start */
 volatile float nc_weak;
@@ -1704,6 +1707,12 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     st_cur = &STYLE[st_kind];
     pd_cur = &PROD[st_kind];
     hour = (prog % 12 + 12) % 12 / 3;
+    if (cm_end) {                                /* (a commercial cut off) */
+        cm_end = 0;
+        svf_set(&jb_bp, 1800.0f, 1.4f);
+        jb_g = 0.9f;
+    }
+    cm_had = 0;
     weak_len = 0;                                /* (a weak moment planned is the last programme's) */
     weak = weak0 = 0.0f;
     if (hour) {                                  /* the kind at its hour */
@@ -1746,6 +1755,53 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     bar = 0;
     next_bar = when;
     playing_ok = playable(ch, prog);
+}
+
+volatile uint8_t nc_cm;
+volatile uint32_t nc_cms;
+
+static void cm_play(void)                        /* the morning: between records, now and then a commercial, through
+                                                  * the set (a few seconds: two bars, a tag, the chord held) */
+{
+    static const int8_t PR[4][4] = {{0, 3, 4, 0}, {0, 5, 3, 4}, {3, 4, 2, 5}, {0, 2, 3, 4}};
+    static const int8_t TAG[4][4] = {{0, 4, 7, 12}, {7, 4, 7, 12}, {0, 7, 12, 16}, {4, 7, 9, 12}};
+    int i, k, b, q = irand(4), tg = irand(4), key = 53 + irand(7), d = 2 + irand(3);
+    float bt = 60.0f / (float)(120 + irand(16)) * SR;   /* a beat (samples) */
+    uint32_t t0 = now + (uint32_t)(0.3f * SR);
+    for (b = 0; b < 4; b++) {                    /* the two bars: a chord each two beats, the bass under, a bell
+                                                  * figure over */
+        int deg = PR[q][b], root = fold(key - 12 + tone(deg, 0), 36, 48);
+        uint32_t tb = t0 + (uint32_t)(bt * 2.0f * (float)b);
+        for (k = 0; k < 3; k++) {
+            int m = fold(key + tone(deg, 2 * k), 58, 74);
+            ev_add(tb, K_SET, P_EP, m, (uint32_t)(bt * 0.45f), 0.75f, 1, 0);
+            ev_add(tb + (uint32_t)(bt * 1.5f), K_SET, P_EP, m, (uint32_t)(bt * 0.4f), 0.6f, 1, 0);
+        }
+        ev_add(tb, K_SET, P_BASS, root, (uint32_t)(bt * 0.45f), 0.9f, 1, 0);
+        ev_add(tb + (uint32_t)bt, K_SET, P_BASS, root + 12, (uint32_t)(bt * 0.4f), 0.7f, 1, 0);
+        for (i = 0; i < 4; i++)
+            if (frand() < 0.7f) {
+                static const int8_t STEP[5] = {-2, -1, 1, 1, 2};
+                d += STEP[irand(5)];
+                d = d < 0 ? 0 : d > 7 ? 7 : d;
+                ev_add(tb + (uint32_t)(bt * 0.5f * (float)i), K_SET, P_BELL, key + 24 + PENT[d % 5] + 12 * (d / 5),
+                       (uint32_t)(bt * 0.4f), 0.5f, 1, 0);
+            }
+    }
+    {                                            /* the tag: four bells up, the chord held */
+        uint32_t tt = t0 + (uint32_t)(bt * 8.0f);
+        for (i = 0; i < 4; i++)
+            ev_add(tt + (uint32_t)(bt * 0.5f * (float)i), K_SET, P_BELL, key + 24 + TAG[tg][i], (uint32_t)(bt * 0.45f),
+                   0.7f, 1, 0);
+        for (k = 0; k < 3; k++)
+            ev_add(tt + (uint32_t)(bt * 2.0f), K_SET, P_PAD, fold(key + tone(0, 2 * k), 58, 74), (uint32_t)(bt * 3.0f),
+                   0.8f, 1, 0);
+        ev_add(tt + (uint32_t)(bt * 2.0f), K_SET, P_BASS, fold(key - 12, 36, 48), (uint32_t)(bt * 2.0f), 0.9f, 1, 0);
+        cm_end = tt + (uint32_t)(bt * 5.5f);
+    }
+    svf_set(&jb_bp, 1400.0f, 0.55f);             /* (the set's speaker: wider than a jingle's fragment) */
+    jb_g = 6.3f;
+    nc_cms++;
 }
 
 static void zap(int ch, int prog)                /* the static, a jingle's fragment, then the next channel */
@@ -1797,6 +1853,7 @@ static void fire(const ev_t *e, int32_t wait)
             nc_keys++;
         break;
     case K_JINGLE: voice_start(&BELL, e->note, e->vel, 1, e->dur, wait, 1, 0); break;
+    case K_SET: voice_start(PATCH[e->p], e->note, e->vel, 1, e->dur, wait, 1, e->sd); break;
     case K_KICK: kick_start(e->r, e->vel, wait); break;
     case K_SNARE: snare_start(e->r, wait, e->sd); break;
     case K_HIT:
@@ -2039,10 +2096,25 @@ static void chunk(float *l, float *r, uint32_t n)
     }
     g_wx += ((frz && frz_rate < 1.0f ? 0.45f : 0.0f) - g_wx) * fm_minf(1.0f, (float)n / (1.5f * SR));
     nc_busy = (uint8_t)(pr_mode != PR_PLAY || lingering || rec_ending || (int32_t)(busy_until - now) > 0);
+    if (cm_end && (int32_t)(now - cm_end) >= 0) {   /* the commercial over */
+        cm_end = 0;
+        svf_set(&jb_bp, 1800.0f, 1.4f);
+        jb_g = 0.9f;
+    }
+    nc_cm = cm_end != 0;
+    if (rec_next && (int32_t)(now - rec_next) >= 0 && hour == 2 && !cm_had) {   /* the morning: a commercial first,
+                                                  * now and then */
+        cm_had = 1;
+        if (frand() < 0.5f) {
+            cm_play();
+            rec_next = cm_end + (uint32_t)(0.8f * SR);
+        }
+    }
     if (rec_next && (int32_t)(now - rec_next) >= 0) {   /* the next record */
 #if defined NC_DEBUG
         fprintf(stderr, "next record at %.1f s\n", (double)now / SR);
 #endif
+        cm_had = 0;
         uint32_t t1 = now + (uint32_t)(0.04f * SR);   /* (after the last record's sounds are let go) */
         float ge = g_end;
         trk[rec_slot]++;
@@ -2249,7 +2321,7 @@ static void chunk(float *l, float *r, uint32_t n)
                 st = svf_bp(&st_bp, noise()) * 0.12f * wk;
                 gw = 1.0f - 0.45f * wk;
             }
-            st += svf_bp(&jb_bp, jb[j]) * 0.9f;
+            st += svf_bp(&jb_bp, jb[j]) * jb_g;
             out_l = (nw_l2 * gw + st) * g_out * 0.7f;
             out_r = (nw_r2 * gw + st) * g_out * 0.7f;
         }

@@ -311,6 +311,54 @@ static void glint(float x, float y, int32_t r, uint32_t ms, uint32_t c)   /* a b
     }
 }
 
+/* the morning's commercial: a pedestal in a light, nothing on it; what is new, and that it was what you wanted */
+static void pic_cm(uint32_t ms)
+{
+    static const int8_t SP[5][3] = {{-30, -14, 0}, {26, -22, 5}, {4, -34, 9}, {-12, -4, 3}, {38, -6, 7}};
+    int32_t y, x, i, a;
+    float sw = (float)(ms % 2600u) * (1.0f / 2600.0f) * 200.0f - 40.0f;   /* the light passing, left to right */
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0xffd2e6u, 0xfff6f2u, 0xc9b6ffu), 256);
+    for (y = 0; y < 206; y++) {                  /* the spotlight from above */
+        int32_t w = 14 + y * 46 / 206;
+        hspan(120 - w, 120 + w, y, 0xffffffu, 46 + y * 30 / 206);
+    }
+    ellipse_fill(120, 206, 70, 12, 0xb7a3e6u, 120);   /* its pool on the floor */
+    for (x = -44; x <= 44; x++) {                /* the pedestal: lit from the left; the light passes over it */
+        float u = (float)x / 44.0f, sh = 0.5f + 0.5f * fm_cosf((u + 0.35f) * 1.6f);
+        float d = (float)(x + 120) - sw - (float)(158 - 180) * 0.4f;
+        uint32_t c = lerpc(0xc9bce0u, 0xffffffu, (int32_t)(sh * 256.0f));
+        rect(120 + x, 158, 1, 46, c, 256);
+        if (d > -10.0f && d < 10.0f)
+            rect(120 + x, 158, 1, 46, 0xffffffu, (int32_t)((10.0f - fm_fabsf(d)) * 14.0f));
+    }
+    ellipse_fill(120, 204, 44, 8, 0xc9bce0u, 256);
+    for (x = -44; x <= 44; x++) {                /* (the bottom's edge, shaded as the side) */
+        float u = (float)x / 44.0f, sh = 0.5f + 0.5f * fm_cosf((u + 0.35f) * 1.6f);
+        int32_t h = (int32_t)(8.0f * fm_sqrtf(1.0f - u * u));
+        rect(120 + x, 204, 1, h, lerpc(0xc9bce0u, 0xffffffu, (int32_t)(sh * 256.0f)), 256);
+    }
+    ellipse_fill(120, 158, 44, 9, 0xfffaffu, 256);   /* its top: empty */
+    ellipse(120.0f, 158.0f, 44.0f, 9.0f, 0xd8c8ecu, 256);
+    for (i = 0; i < 5; i++)                      /* above it, glints: something there, or not */
+        glint(120.0f + (float)SP[i][0], 150.0f + (float)SP[i][1], 7, (ms + (uint32_t)SP[i][2] * 160u) % 1500u, 0xff8fc4u);
+    if (ms > 400u) {                             /* what is new */
+        a = ms < 650u ? (int32_t)(ms - 400u) * 256 / 250 : 256;
+        jp_mid(JP_CM_NEW, 122, 72, 0x8a2a6au, a / 2);
+        jp_mid(JP_CM_NEW, 120, 70, 0xff3a7au, a);
+    }
+    if (ms > 1600u) {                            /* the badge, popping */
+        float q = (float)(ms - 1600u) * (1.0f / 180.0f), r = q < 1.0f ? q * 21.0f : 18.0f + 3.0f * fm_maxf(0.0f, 1.0f - (q - 1.0f));
+        ellipse_fill(190, 110, (int32_t)r, (int32_t)r, 0xffd23au, 256);
+        if (q >= 1.0f)
+            jp_mid(JP_CM_BADGE, 190, 114, 0xe0285au, 256);
+    }
+    if (ms > 4300u) {                            /* and that it was what you wanted */
+        a = ms < 4700u ? (int32_t)(ms - 4300u) * 256 / 400 : 256;
+        jp_mid(JP_CM_LINE, 120, 232, 0x5a3a8au, a);
+    }
+}
+
 /* CH 03: a song that stays. A dusk, a sun in bands, a floor that runs (to and fro, while a fragment holds), a statue */
 static const int16_t BUST[22][2] = {{30, 200}, {30, 172}, {27, 150}, {25, 128}, {29, 101}, {39, 83}, {55, 74},
                                     {71, 76}, {81, 87}, {84, 99}, {89, 109}, {96, 121}, {88, 124}, {89, 130},
