@@ -348,6 +348,20 @@ static void pic_bars(void)                       /* the colour bars, a moment af
     rect(0, 173, 240, 67, 0x101010u, 256);
 }
 
+static void testcard(int32_t a)                  /* the broadcast's end, between records: the bars, the night's
+                                                  * last words */
+{
+    static const uint32_t BAR[7] = {0xc0c0c0u, 0xc0c000u, 0x00c0c0u, 0x00c000u, 0xc000c0u, 0xc00000u, 0x0000c0u},
+                          LOW[7] = {0x0000c0u, 0x101010u, 0xc000c0u, 0x101010u, 0x00c0c0u, 0x101010u, 0xc0c0c0u};
+    int32_t i;
+    for (i = 0; i < 7; i++) {
+        rect(i * 240 / 7, 0, 240 / 7 + 1, 150, BAR[i], a);
+        rect(i * 240 / 7, 150, 240 / 7 + 1, 18, LOW[i], a);
+    }
+    rect(0, 168, 240, 72, 0x101010u, a);
+    jp_mid(JP_END, 120, 210, 0xd8d8d8u, a);
+}
+
 /* the picture follows the record: its time runs as fast as the record plays (slower, slowing to a stop), goes back
  * when a loop plays its bars again; the record's ending fades it, a muffle dims it, a drag tears it */
 static struct {
@@ -362,6 +376,7 @@ static struct {
                                                   * one); when the last ring began; the last bell */
     int32_t tear_y, tear_h, tear_s;
     uint8_t dragging;
+    float card;                                  /* the broadcast's end: the test card between records, 0..1 */
 } pc;
 static void picture_time(uint32_t now)
 {
@@ -396,6 +411,11 @@ static void picture_time(uint32_t now)
             pc.lv_mid += ((float)(hi + lo) * 0.5f - pc.lv_mid) * k;
             pc.lv_sc += (30.0f / (float)(hi - lo < 50 ? 50 : hi - lo) - pc.lv_sc) * k;
         }
+    }
+    {                                            /* (the card: in over 1.2 s once the record has gone quiet, out
+                                                  * over 0.4 s as the next begins) */
+        int on = nc_between && nc_fade < 0.1f && ui.prog / 3 == 3;
+        pc.card = fm_clampf(pc.card + (on ? rdt / 1200.0f : -rdt / 400.0f), 0.0f, 1.0f);
     }
     if (pc.bells != nc_bells) {
         pc.bells = nc_bells;
@@ -477,7 +497,8 @@ static void look_make(look_t *lk, uint32_t now)
     lk->split = (int32_t)(up(NC_P_WIDE) * 4.0f + 0.5f);
     lk->lift = (int32_t)(up(NC_P_HAZE) * 120.0f);
     lk->lift_c = 0xd8c8ffu;
-    lk->keep = (int32_t)(256.0f * (0.3f + 0.7f * fm_clampf(nc_fade, 0.0f, 1.0f)) * (1.0f - 0.35f * nc_muf));
+    lk->keep = (int32_t)(256.0f * (0.3f + 0.7f * fm_clampf(fm_maxf(nc_fade, pc.card * 0.85f), 0.0f, 1.0f)) *
+                         (1.0f - 0.35f * nc_muf));
     if (nc_muf > 0.05f && lk->bleed > 256 - (int32_t)(nc_muf * 150.0f))
         lk->bleed = 256 - (int32_t)(nc_muf * 150.0f);
     lk->band_y = (int32_t)((now * 22u / 1000u) % 300u) - 30;   /* the wear */
@@ -557,6 +578,8 @@ static void draw(uint32_t now)
                 stars(p.t);
             else if (p.hour == 2)
                 rays(p.t);
+            if (pc.card > 0.0f)
+                testcard((int32_t)(pc.card * pc.card * 256.0f));
             cv_oy = -y0;
         }
         if (now < ui.slip_until) {               /* a key: a strip of the picture slips sideways for a moment */
@@ -816,6 +839,8 @@ int app_expect(const char *what, int *got)
         *got = ui.page == PG_GLO;
     else if (!strcmp(what, "level_pm"))          /* (the output's level lately, per mille) */
         *got = (int)(nc_level * 1000.0f);
+    else if (!strcmp(what, "card"))              /* (the test card shown now, 0..100) */
+        *got = (int)(pc.card * 100.0f);
     else if (!strcmp(what, "weaks"))             /* the broadcast's end's weak moments, since boot */
         *got = (int)nc_weaks;
     else if (!strcmp(what, "passes"))            /* passes played again (loops', chops'), since boot */

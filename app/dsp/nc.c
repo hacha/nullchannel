@@ -1659,6 +1659,7 @@ volatile uint8_t nc_stuck, nc_static, nc_busy, nc_chop;
 volatile uint32_t nc_lingers, nc_notes;
 volatile float nc_level, nc_speed = 1.0f, nc_fade = 1.0f, nc_drag, nc_muf;
 volatile uint32_t nc_pass_rec, nc_pass_again, nc_records, nc_bells;
+volatile uint8_t nc_between;
 
 static int playable(int ch, int prog) { (void)ch; (void)prog; return 1; }
 
@@ -2255,6 +2256,7 @@ static void chunk(float *l, float *r, uint32_t n)
             pk = fm_maxf(pk, fm_fabsf(l[j]));
         nc_level += (pk - nc_level) * 0.05f;
     }
+    nc_between = rec_next != 0;
     nc_speed = rate_now() / song.r * (frz && frz_dec ? frz_vs : 1.0f);
     nc_fade = g_rec * g_end * (frz && frz_dec ? stop_g : 1.0f);
     nc_drag = drag_ph < 1.0f ? fm_minf(1.0f, drag_dep * 100.0f * (0.5f - 0.5f * sine(drag_ph + 0.25f))) : 0.0f;
