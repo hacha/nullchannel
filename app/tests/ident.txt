@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# the night (CH03 programmes 4, 5): tuned in, now and then the station's name first, then the record. (Measured
+# when this was written: from programme 4 to 5 at 3.5 s, the name; if the chances change, sample "expect id <0".)
+wait 500
+tap GLO
+turn K1 -3
+tap GLO
+turn PRESET 3
+wait 3000
+turn PRESET 1
+expect prog 4
+wait 1500
+expect id 1
+expect ids 1
+wait 5000
+expect id 0
+mark
+wait 10000
+expect rms_pm >15
+expect nonfinite 0
+expect peak_pm <990
