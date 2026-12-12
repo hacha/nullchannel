@@ -287,12 +287,17 @@ static void stars(uint32_t t)
 static void morning_clock(int prog, uint32_t now)
 {
     uint32_t m = 6u * 60u + 52u + (uint32_t)(prog % 3) * 23u + now / 60000u, hh = m / 60u % 12u, mm = m % 60u;
-    int32_t x = 192, i;
-    rect(186, 11, 46, 17, 0x1a1040u, 110);       /* its plate */
+    int32_t x, i, w = 5;
+    hh = hh ? hh : 12u;
+    w += (int32_t)JP[JP_N11_0 + (int)(mm / 10u)].w + (int32_t)JP[JP_N11_0 + (int)(mm % 10u)].w + 2;
+    w += hh >= 10u ? (int32_t)JP[JP_N11_1].w + (int32_t)JP[JP_N11_0 + (int)(hh % 10u)].w + 2 :
+                     (int32_t)JP[JP_N11_0 + (int)hh].w + 1;
+    x = 226 - w;                                 /* (to the right, ten to twelve as wide as they are) */
+    rect(x - 6, 11, w + 12, 17, 0x1a1040u, 110); /* its plate */
     for (i = 0; i < 2; i++) {                    /* a shadow, then the figures */
         uint32_t c = i ? 0xffffffu : 0x1a1040u;
         int32_t o = i ? 0 : 1, xx;
-        xx = jp_num(JP_N11_0, hh ? hh : 12u, 1, x + o, 24 + o, c, i ? 256 : 180);
+        xx = jp_num(JP_N11_0, hh, hh >= 10u ? 2 : 1, x + o, 24 + o, c, i ? 256 : 180);
         rect(xx + 1, 17 + o, 2, 2, c, i ? 256 : 180);
         rect(xx + 1, 21 + o, 2, 2, c, i ? 256 : 180);
         jp_num(JP_N11_0, mm, 2, xx + 5, 24 + o, c, i ? 256 : 180);
@@ -531,7 +536,7 @@ static void pic_ident(uint32_t ms, int kind)
 }
 
 /* the morning: the day's weather. Morning, noon and night; the last a weather of its own */
-static void fc_icon(int w, int32_t cx, int32_t cy, uint32_t ms, uint32_t bg)
+static void fc_icon(int w, int32_t cx, int32_t cy, uint32_t ms)
 {
     int32_t i, y;
     float t = (float)ms * 0.001f;
@@ -554,9 +559,22 @@ static void fc_icon(int w, int32_t cx, int32_t cy, uint32_t ms, uint32_t bg)
                 float x = (float)(cx - 10 + i * 5), y0 = (float)cy + 10.0f + q * 12.0f;
                 line_a(x, y0, x - 1.5f, y0 + 4.0f, 0x9ad8ffu, (int32_t)((1.0f - q) * 230.0f));
             }
-    } else if (w == 3) {                         /* still: a moon */
-        ellipse_fill(cx, cy, 11, 11, 0xfff1b0u, 256);
-        ellipse_fill(cx + 6, cy - 4, 10, 10, bg, 256);
+    } else if (w == 3) {                         /* still: a moon (a crescent, row by row: nothing painted over
+                                                  * the panel) */
+        for (y = -11; y <= 11; y++) {
+            int32_t a = 0, b = 0, dy = y + 4;
+            while ((a + 1) * (a + 1) + y * y <= 121)
+                a++;
+            if (dy >= -10 && dy <= 10)
+                while ((b + 1) * (b + 1) + dy * dy <= 100)
+                    b++;
+            if (dy < -10 || dy > 10 || cx + 6 - b > cx + a)
+                hspan(cx - a, cx + a + 1, cy + y, 0xfff1b0u, 256);
+            else {
+                hspan(cx - a, cx + 6 - b, cy + y, 0xfff1b0u, 256);
+                hspan(cx + 6 + b + 1, cx + a + 1, cy + y, 0xfff1b0u, 256);
+            }
+        }
     } else if (w == 4) {                         /* fond: a sun of bands, setting */
         for (y = -11; y <= 3; y++) {
             int32_t hw = 0;
@@ -598,16 +616,16 @@ static void cm_forecast(uint32_t ms, uint32_t seed)
         rect(px, 197, 64, 1, 0x8fb0ffu, a);
         jp_mid(FT[i], cx, 101, 0xffe58fu, a);
         if (a == 256)
-            fc_icon(w, cx, 130, ms, BG);
+            fc_icon(w, cx, 130, ms);
         jp_mid(FW[w], cx, 166, 0xffffffu, a);
         x0 = jp_num(JP_N15_0, tmp, 2, cx - 20, 189, 0xffffffu, a);
         jp(JP_FC_DEG, x0, 189, 0xdfe8ffu, a);
     }
     rect(0, 208, W, 18, 0x08164au, 256);
-    tw = JP[JP_FC_TICK].w;
+    tw = JP[JP_FC_TICK].w + 24;                  /* (its spaces at the end are not in the image: a gap) */
     x0 = W - (int32_t)((ms * 30u / 1000u) % (uint32_t)tw);
     jp(JP_FC_TICK, x0, 221, 0xffe58fu, 256);
-    jp(JP_FC_TICK, x0 + tw, 221, 0xffe58fu, 256);
+    jp(JP_FC_TICK, x0 - tw, 221, 0xffe58fu, 256);   /* (the one before, still going: no gap at the turn) */
 }
 
 static void pic_cm(uint32_t ms, int kind, uint32_t seed)
@@ -804,10 +822,10 @@ static void pic_corp(const pic_t *p)
     {
         const int tk = p->hour == 3 ? JP_TICKER_END : JP_TICKER;   /* (at the broadcast's end, the day's business
                                                   * over) */
-        tw = JP[tk].w;
+        tw = JP[tk].w + 24;                      /* (its spaces at the end are not in the image: a gap) */
         x0 = W - (int32_t)((p->t * 28u / 1000u) % (uint32_t)tw);
         jp(tk, x0, 226, 0xffe58fu, 256);
-        jp(tk, x0 + tw, 226, 0xffe58fu, 256);
+        jp(tk, x0 - tw, 226, 0xffe58fu, 256);    /* (the one before, still going: no gap at the turn) */
     }
 }
 
