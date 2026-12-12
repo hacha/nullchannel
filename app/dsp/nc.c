@@ -1843,12 +1843,15 @@ static void cm_play(uint32_t t0, int tempo, uint32_t seed)   /* the morning: a c
         uint32_t tt = t0 + (uint32_t)(bt * 8.0f);
         static const int8_t SUNG[4][4] = {{0, 0, 0, 0}, {0, 1, 0, 0}, {3, 0, 3, 0}, {4, 0, 1, 0}};   /* la la la
                                                   * laa: the vowels */
-        int sv = cm_irand(4);
+        int sv = cm_irand(4), sk = key + 12;
+        while (sk + TAG[tg][3] > 84)             /* the line whole an octave down if it goes too
+                                                  * high (one note at a time, it fell apart) */
+            sk -= 12;
         for (i = 0; i < 4; i++) {
             ev_add(tt + (uint32_t)(bt * 0.5f * (float)i), K_SET, P_BELL, key + 24 + TAG[tg][i], (uint32_t)(bt * 0.45f),
                    0.7f, 1, 0);
-            ev_add(tt + (uint32_t)(bt * 0.5f * (float)i), K_SETVOX, 0, fold(key + 12 + TAG[tg][i], 62, 81),
-                   (uint32_t)(bt * (i < 3 ? 0.42f : 2.6f)), 0.28f, 1, (uint32_t)SUNG[sv][i]);
+            ev_add(tt + (uint32_t)(bt * 0.5f * (float)i), K_SETVOX, 0, sk + TAG[tg][i],
+                   (uint32_t)(bt * (i < 3 ? 0.42f : 2.6f)), 0.22f, 1, (uint32_t)SUNG[sv][i]);
         }
         for (k = 0; k < 3; k++)
             ev_add(tt + (uint32_t)(bt * 2.0f), K_SET, P_PAD, fold(key + tone(0, 2 * k), 58, 74), (uint32_t)(bt * 3.0f),
@@ -1936,7 +1939,10 @@ static void fire(const ev_t *e, int32_t wait)
         break;
     case K_JINGLE: voice_start(&BELL, e->note, e->vel, 1, e->dur, wait, 1, 0); break;
     case K_SET: voice_start(PATCH[e->p], e->note, e->vel, 1, e->dur, wait, 1, e->sd); break;
-    case K_SETVOX: vox_start_on(&vc, &vct, e->note, e->vel, 1.0f, e->dur, wait, (int)e->aux, e->sd); break;
+    case K_SETVOX:                               /* (each syllable afresh: la la la, not one aaa) */
+        vc.cut = 1;
+        vox_start_on(&vc, &vct, e->note, e->vel, 1.0f, e->dur, wait, (int)e->aux, e->sd);
+        break;
     case K_KICK: kick_start(e->r, e->vel, wait); break;
     case K_SNARE: snare_start(e->r, wait, e->sd); break;
     case K_HIT:

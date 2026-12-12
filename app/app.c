@@ -493,8 +493,11 @@ static void look_make(look_t *lk, uint32_t now)
     if (v) {                                     /* the programme's hour */
         grade_make(v);
         lk->gk = 176;
-        if (v == 3)                              /* (more while the signal is weak) */
+        if (v == 3) {                            /* (more while the signal is weak; the hour's tint goes with its
+                                                  * colour: grey) */
             lk->snow = 22 + (int32_t)(fm_clampf(nc_weak, 0.0f, 1.0f) * 110.0f);
+            lk->gk = 176 - (int32_t)(fm_clampf(nc_weak, 0.0f, 1.0f) * 150.0f);
+        }
     }
     u = up(NC_P_GRIT);                           /* FX */
     if (u > 0.0f) {
