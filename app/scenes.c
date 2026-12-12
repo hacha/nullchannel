@@ -231,6 +231,10 @@ typedef struct {
     uint32_t t;
     int prog, hour, stuck;                       /* hour: the programme's (0 as drawn, 1 night, 2 morning, 3 the
                                                   * broadcast's end) */
+    float lv, lv_frac, lv_mid, lv_sc;            /* the sound's level lately, 0..1 (eased); how far the chart
+                                                  * has slid to its next point, 0..1; the chart's middle and
+                                                  * scale (px a step; eased, so it doesn't jump) */
+    const uint8_t *lv_hist;                      /* the level, a point every 0.8 s: [0] oldest .. [9] now */
     uint32_t bells, rings, ring_ms;              /* the records' bells so far; their rings (a bell or a few close
                                                   * together, a chime); since the last ring began (ms) */
     uint32_t stuck_ms;                           /* how long the fragment has held */
@@ -452,13 +456,24 @@ static void pic_corp(const pic_t *p)
     }
     glint(cx + 30.0f, cy - 34.0f, 9, p->ring_ms, 0xfffaf0u);   /* (a bell) */
     jp_mid(JP_COMPANY, 120, (int32_t)(cy + r) + 20, 0xff9ad5u, 256);
-    for (i = 0; i < 7; i++) {
-        int32_t h = 8 + (int32_t)((fm_sinf(t * 0.8f + (float)i * 1.3f + (float)p->prog) + 1.0f) * 0.5f * 30.0f);
+    for (i = 0; i < 7; i++) {                    /* the figures: they breathe with the sound */
+        float sh = (fm_sinf(t * 0.8f + (float)i * 1.3f + (float)p->prog) + 1.0f) * 0.5f;
+        int32_t h = 6 + (int32_t)(34.0f * (0.3f + 0.7f * p->lv) * (0.45f + 0.55f * sh));
         rect(20 + i * 12, 196 - h, 8, h, i & 1 ? 0x7ef0ffu : 0xb9a4ffu, 256);
     }
-    for (i = 0; i < 8; i++)
-        line_a((float)(130 + i * 11), 190.0f - (fm_cosf(t * 0.6f + (float)i) + 1.0f) * 14.0f, (float)(130 + (i + 1) * 11),
-               190.0f - (fm_cosf(t * 0.6f + (float)(i + 1)) + 1.0f) * 14.0f, 0xffe58fu, 256);
+    if (p->lv_hist) {                            /* the chart: the sound's level, sliding to the left (scaled
+                                                  * to what it shows, as such charts are) */
+        float sc = p->lv_sc, mid = p->lv_mid;
+        for (i = 0; i < 9; i++) {
+            float xa = 130.0f + ((float)i - p->lv_frac) * 11.0f, xb = xa + 11.0f;
+            float ya = 177.0f - ((float)p->lv_hist[i] - mid) * sc, yb = 177.0f - ((float)p->lv_hist[i + 1] - mid) * sc;
+            if (xa < 130.0f) {
+                ya += (yb - ya) * (130.0f - xa) / 11.0f;
+                xa = 130.0f;
+            }
+            line_a(xa, ya, xb, yb, 0xffe58fu, 256);
+        }
+    }
     rect(0, 214, W, 16, 0x120a2au, 256);
     tw = JP[JP_TICKER].w;
     x0 = W - (int32_t)((p->t * 28u / 1000u) % (uint32_t)tw);

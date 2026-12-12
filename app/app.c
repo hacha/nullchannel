@@ -355,6 +355,9 @@ static struct {
     float frac;
     uint32_t t0, last, again_at;                 /* a loop's start, to go back to; a pass again: when */
     uint32_t rec_n, again_n, backs;              /* (backs: times it went back, for the tests) */
+    float lv, lv_mid, lv_sc;                     /* the sound's level, eased; the chart's middle and scale */
+    uint8_t lv_hist[10];                         /* the chart's points, 0.8 s apart */
+    uint32_t lv_at;                              /* when the last point was taken */
     uint32_t bells, rings, ring_at, bell_last;   /* the bells heard; their rings (bells within 1.5 s of each other,
                                                   * one); when the last ring began; the last bell */
     int32_t tear_y, tear_h, tear_s;
@@ -362,7 +365,7 @@ static struct {
 } pc;
 static void picture_time(uint32_t now)
 {
-    float dt = (float)(now - pc.last) * fm_clampf(nc_speed, 0.0f, 2.0f) + pc.frac;
+    float rdt = fm_minf((float)(now - pc.last), 400.0f), dt = (float)(now - pc.last) * fm_clampf(nc_speed, 0.0f, 2.0f) + pc.frac;
     pc.last = now;
     if (dt > 400.0f)
         dt = 400.0f;
@@ -371,6 +374,28 @@ static void picture_time(uint32_t now)
     if (pc.rec_n != nc_pass_rec) {
         pc.rec_n = nc_pass_rec;
         pc.t0 = pc.t;
+    }
+    {                                            /* the level: eased over ~0.3 s; a chart point every 0.8 s */
+        float m = fm_clampf((nc_level - 0.08f) * (1.0f / 0.3f), 0.0f, 1.0f);
+        pc.lv += (m - pc.lv) * fm_minf(1.0f, rdt * (1.0f / 300.0f));   /* (in the room's time: it hears the
+                                                  * record slow, not slowly) */
+        if (now - pc.lv_at >= 800u) {
+            int i;
+            for (i = 0; i < 9; i++)
+                pc.lv_hist[i] = pc.lv_hist[i + 1];
+            pc.lv_hist[9] = (uint8_t)(pc.lv * 255.0f);
+            pc.lv_at = now - (now - pc.lv_at) % 800u;
+        }
+        {                                        /* the chart's scale: fitted to its points, eased over ~0.4 s */
+            int32_t i, lo = 255, hi = 0;
+            float k = fm_minf(1.0f, rdt * (1.0f / 400.0f));
+            for (i = 0; i < 10; i++) {
+                lo = pc.lv_hist[i] < lo ? pc.lv_hist[i] : lo;
+                hi = pc.lv_hist[i] > hi ? pc.lv_hist[i] : hi;
+            }
+            pc.lv_mid += ((float)(hi + lo) * 0.5f - pc.lv_mid) * k;
+            pc.lv_sc += (30.0f / (float)(hi - lo < 50 ? 50 : hi - lo) - pc.lv_sc) * k;
+        }
     }
     if (pc.bells != nc_bells) {
         pc.bells = nc_bells;
@@ -487,6 +512,11 @@ static void draw(uint32_t now)
     look_make(&lk, now);
     p.prog = ui.prog;
     p.hour = ui.prog / 3;
+    p.lv = pc.lv;
+    p.lv_hist = pc.lv_hist;
+    p.lv_mid = pc.lv_mid;
+    p.lv_sc = pc.lv_sc;
+    p.lv_frac = fm_clampf((float)(now - pc.lv_at) * (1.0f / 800.0f), 0.0f, 1.0f);
     p.bells = pc.bells;
     p.rings = pc.rings;
     p.ring_ms = pc.ring_at ? now - pc.ring_at : 100000u;
@@ -784,6 +814,8 @@ int app_expect(const char *what, int *got)
         *got = set.autozap;
     else if (!strcmp(what, "glo"))
         *got = ui.page == PG_GLO;
+    else if (!strcmp(what, "level_pm"))          /* (the output's level lately, per mille) */
+        *got = (int)(nc_level * 1000.0f);
     else if (!strcmp(what, "weaks"))             /* the broadcast's end's weak moments, since boot */
         *got = (int)nc_weaks;
     else if (!strcmp(what, "passes"))            /* passes played again (loops', chops'), since boot */
