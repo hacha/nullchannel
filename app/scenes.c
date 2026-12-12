@@ -666,8 +666,68 @@ static void pic_slide(const pic_t *p)
 }
 
 /* ---------------------------------------------------------- the glass --- */
-/* the programme's colours turned (programmes 4 and on: the same picture in other colours), scan lines, a dark rim,
- * and, worn, a pale band rolling down */
+/* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
+ * picture's own), the pages' settings as the picture's (the grain: fewer colours, bigger dots; the drive: more colour;
+ * the band: the colour smeared along the row; the dust: specks; the wow, the flutter, the drift: the rows swaying; a
+ * drag: a band of rows torn sideways; the room: a ghost; far: a mist; the width: red and blue apart, or, narrowed to
+ * one, grey; the haze: the darks lifted), the record's fading, then the glass itself (scan lines, a dark rim and,
+ * worn, a pale band rolling down). Each starts past where its setting starts: there, the picture as drawn */
+typedef struct {
+    int32_t gk;                                  /* the grade's share (of 256; 0: none) */
+    int32_t pmask;                               /* the grain: the bits of each colour kept (0xff: all) */
+    int32_t blk;                                 /* the grain: the dots' size (1: as drawn) */
+    int32_t sat, con;                            /* the colour (256: as is, 0: grey); contrast added (of 256) */
+    int32_t bleed;                               /* the colour's smear along a row: its step (of 256; 256: none) */
+    int32_t split;                               /* red and blue apart (pixels) */
+    int32_t gd, ga;                              /* a ghost: how far to the right; how strong (of 256) */
+    int32_t fog, lift;                           /* the mist; the darks lifted (of 256) */
+    uint32_t fog_c, lift_c;
+    int32_t keep;                                /* the picture's level (of 256: the record ending, the muffle) */
+    float wob, wob_ph, jit, jit_ph, sway;        /* the rows moved: the wow's wave (pixels) and its phase (turns); the
+                                                  * flutter's; the drift's (all rows alike) */
+    int32_t tear_y, tear_h, tear_dx;             /* a drag: rows torn sideways */
+    int32_t track_y;                             /* a pass played again: a line of noise rolling up (-1: none) */
+    int32_t dust;                                /* a speck's chance a row (of 256) */
+    int32_t band_y, band_h, band_a;              /* the wear's pale band */
+} look_t;
+static void look_clear(look_t *lk)
+{
+    lk->gk = 0;
+    lk->pmask = 0xff;
+    lk->blk = 1;
+    lk->sat = 256;
+    lk->con = 0;
+    lk->bleed = 256;
+    lk->split = lk->gd = lk->ga = 0;
+    lk->fog = lk->lift = 0;
+    lk->fog_c = lk->lift_c = 0u;
+    lk->keep = 256;
+    lk->wob = lk->wob_ph = lk->jit = lk->jit_ph = lk->sway = 0.0f;
+    lk->tear_y = lk->tear_h = lk->tear_dx = 0;
+    lk->track_y = -1;
+    lk->dust = 0;
+    lk->band_y = lk->band_h = lk->band_a = 0;
+}
+static uint32_t grade_lut[256];                  /* the grade: a colour for each lightness */
+static int grade_of;
+static void grade_make(int v)                    /* the hours: 1 night (violet to ice), 2 morning (rose to cream),
+                                                  * 3 the broadcast's end (teal to pink) */
+{
+    static const uint32_t STOP[3][4] = {{0x0a0820u, 0x4a2f8au, 0x7fd8f0u, 0xf0f8ffu},
+                                        {0x2e2140u, 0xc77a9au, 0xffc8a8u, 0xfff6e6u},
+                                        {0x061418u, 0x2a6f80u, 0xff7ab8u, 0xfff0f8u}};
+    static const int16_t AT[4] = {0, 90, 180, 255};
+    int l, k;
+    if (v == grade_of || v < 1 || v > 3)
+        return;
+    grade_of = v;
+    for (l = 0; l < 256; l++) {
+        for (k = 0; k < 2 && l > AT[k + 1]; k++)
+            ;
+        grade_lut[l] = lerpc(STOP[v - 1][k], STOP[v - 1][k + 1], (l - AT[k]) * 256 / (AT[k + 1] - AT[k]));
+    }
+}
+
 #define RIM_N 226                                /* to the corners: 2 x 120 x 120 / 128 */
 static uint8_t rim[RIM_N];                       /* the darkening by the distance from the middle, squared / 128 */
 static void glass_init(void)
@@ -679,44 +739,146 @@ static void glass_init(void)
         rim[i] = (uint8_t)(a * a * (3.0f - 2.0f * a) * 115.0f);   /* smoothstep: no edge anywhere */
     }
 }
-static void glass(int32_t y0, int32_t h, int hue, float wear, uint32_t t)
+#define GP 32                                    /* a row's margins: what a sway, a ghost or a split reads past its
+                                                  * ends (black) */
+static uint8_t RR[W + 2 * GP], GG[W + 2 * GP], BB[W + 2 * GP];
+static uint32_t gl_rng = 0x2545f491u;
+static uint32_t glrnd(void)
 {
-    int32_t x, y, by = (int32_t)((t * 22u / 1000u) % (H + 60u)) - 30, bh = 10 + (int32_t)(wear * 14.0f);
-    int32_t ba = wear > 0.35f ? (int32_t)((wear - 0.35f) * 0.18f * 256.0f) : 0;
+    gl_rng = gl_rng * 1664525u + 1013904223u;
+    return gl_rng >> 8;
+}
+static int32_t row_off(const look_t *lk, int32_t y)
+{
+    float o = lk->sway;
+    if (lk->wob > 0.0f)
+        o += lk->wob * fm_sinf(FM_TWO_PI * (lk->wob_ph + (float)y * (1.0f / 300.0f)));
+    if (lk->jit > 0.0f)
+        o += lk->jit * fm_sinf(FM_TWO_PI * (lk->jit_ph + (float)y * (1.0f / 37.0f)));
+    if (lk->tear_dx && y >= lk->tear_y && y < lk->tear_y + lk->tear_h)
+        o += (float)lk->tear_dx * (float)(y - lk->tear_y + 4) / (float)(lk->tear_h + 4);   /* (most at its foot) */
+    return (int32_t)(o < 0.0f ? o - 0.5f : o + 0.5f);
+}
+static inline int32_t clamp255(int32_t v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+static void glass(int32_t y0, int32_t h, const look_t *lk)
+{
+    int32_t x, y, i;
+    const int plain = lk->blk == 1 && !lk->split && !lk->ga && lk->bleed >= 256 && lk->sway == 0.0f &&
+                      lk->wob == 0.0f && lk->jit == 0.0f && !lk->tear_dx;
+    const int tone = lk->pmask != 0xff || lk->bleed < 256 || lk->sat != 256 || lk->con || lk->gk || lk->fog || lk->lift;
     for (y = y0; y < y0 + h; y++) {
         uint16_t *row = &cv_px[(uint32_t)(y - y0) * 240u];
         int32_t dy = y - 120, scan = (y & 1) ? 0 : 56;   /* .22 */
-        int32_t inb = ba && y >= by && y < by + bh;
+        int32_t inb = lk->band_a && y >= lk->band_y && y < lk->band_y + lk->band_h;
+        int32_t ar = 0, ag = 0, ab = 0;          /* the smear's colour so far (of the lightness) */
+        int32_t trk = lk->track_y >= 0 && y >= lk->track_y && y < lk->track_y + 3;
+        if (!plain && (lk->blk == 1 || y % lk->blk == 0)) {   /* the row read once, moved (in a block of dots, its
+                                                  * first row's, which the rest take again) */
+            int32_t o = row_off(lk, y);
+            for (i = 0; i < W + 2 * GP; i++) {
+                int32_t xo = i - GP, sx = (lk->blk > 1 ? xo - (xo + 4 * W) % lk->blk : xo) - o;
+                if (sx >= 0 && sx < W) {
+                    uint32_t c = swap16(row[sx]);
+                    RR[i] = (uint8_t)((c >> 11) << 3);
+                    GG[i] = (uint8_t)(((c >> 5) & 63u) << 2);
+                    BB[i] = (uint8_t)((c & 31u) << 3);
+                } else
+                    RR[i] = GG[i] = BB[i] = 0;
+            }
+        }
         for (x = 0; x < W; x++) {
-            uint32_t c = swap16(row[x]), r = (c >> 11) << 3, g = ((c >> 5) & 63u) << 2, b = (c & 31u) << 3, k;
-            int32_t dx = x - 120, d2 = (dx * dx + dy * dy) >> 7, dark;
-            if (hue == 1) {                      /* other colours: the channels turned */
-                k = r;
-                r = g;
-                g = b;
-                b = k;
-            } else if (hue == 2) {
-                k = b;
-                b = g;
-                g = r;
-                r = k;
-            } else if (hue == 3) {
-                k = g;
-                g = b;
-                b = k;
+            int32_t r, g, b, d2, dark;
+            if (plain) {
+                uint32_t c = swap16(row[x]);
+                r = (int32_t)((c >> 11) << 3);
+                g = (int32_t)(((c >> 5) & 63u) << 2);
+                b = (int32_t)((c & 31u) << 3);
+            } else {
+                i = x + GP;
+                r = RR[i - lk->split];
+                g = GG[i];
+                b = BB[i + lk->split];
+                if (lk->ga) {
+                    r += (RR[i - lk->split - lk->gd] - r) * lk->ga >> 8;
+                    g += (GG[i - lk->gd] - g) * lk->ga >> 8;
+                    b += (BB[i + lk->split - lk->gd] - b) * lk->ga >> 8;
+                }
             }
-            if (inb) {
-                r += (255u - r) * (uint32_t)ba / 256u;
-                g += (255u - g) * (uint32_t)ba / 256u;
-                b += (255u - b) * (uint32_t)ba / 256u;
+            if (tone) {
+                int32_t Y;
+                r &= lk->pmask;
+                g &= lk->pmask;
+                b &= lk->pmask;
+                Y = (r * 77 + g * 150 + b * 29) >> 8;
+                if (lk->bleed < 256) {           /* the colour smeared along, the lightness kept */
+                    if (!x) {
+                        ar = r - Y;
+                        ag = g - Y;
+                        ab = b - Y;
+                    }
+                    ar += (r - Y - ar) * lk->bleed >> 8;
+                    ag += (g - Y - ag) * lk->bleed >> 8;
+                    ab += (b - Y - ab) * lk->bleed >> 8;
+                    r = Y + ar;
+                    g = Y + ag;
+                    b = Y + ab;
+                }
+                if (lk->sat != 256) {
+                    r = Y + ((r - Y) * lk->sat >> 8);
+                    g = Y + ((g - Y) * lk->sat >> 8);
+                    b = Y + ((b - Y) * lk->sat >> 8);
+                }
+                if (lk->con) {
+                    r += (r - 128) * lk->con >> 8;
+                    g += (g - 128) * lk->con >> 8;
+                    b += (b - 128) * lk->con >> 8;
+                }
+                r = clamp255(r);
+                g = clamp255(g);
+                b = clamp255(b);
+                if (lk->gk) {                    /* the hour */
+                    uint32_t q = grade_lut[clamp255(Y)];
+                    r += ((int32_t)(q >> 16) - r) * lk->gk >> 8;
+                    g += ((int32_t)(q >> 8 & 255u) - g) * lk->gk >> 8;
+                    b += ((int32_t)(q & 255u) - b) * lk->gk >> 8;
+                }
+                if (lk->fog) {
+                    r += ((int32_t)(lk->fog_c >> 16) - r) * lk->fog >> 8;
+                    g += ((int32_t)(lk->fog_c >> 8 & 255u) - g) * lk->fog >> 8;
+                    b += ((int32_t)(lk->fog_c & 255u) - b) * lk->fog >> 8;
+                }
+                if (lk->lift) {                  /* the darker, the more */
+                    int32_t a = lk->lift * (255 - clamp255(Y)) >> 8;
+                    r += ((int32_t)(lk->lift_c >> 16) - r) * a >> 8;
+                    g += ((int32_t)(lk->lift_c >> 8 & 255u) - g) * a >> 8;
+                    b += ((int32_t)(lk->lift_c & 255u) - b) * a >> 8;
+                }
             }
-            dark = 256 - scan - rim[d2 < RIM_N ? d2 : RIM_N - 1];
+            if (inb || trk) {
+                int32_t a = inb ? lk->band_a : 0;
+                if (trk)
+                    a += (int32_t)(glrnd() & 127u);   /* (the tracking line: noise) */
+                r += (255 - r) * a >> 8;
+                g += (255 - g) * a >> 8;
+                b += (255 - b) * a >> 8;
+            }
+            {
+                int32_t dx = x - 120;
+                d2 = (dx * dx + dy * dy) >> 7;
+            }
+            dark = (256 - scan - rim[d2 < RIM_N ? d2 : RIM_N - 1]) * lk->keep >> 8;
             if (dark < 0)
                 dark = 0;
-            r = r * (uint32_t)dark >> 8;
-            g = g * (uint32_t)dark >> 8;
-            b = b * (uint32_t)dark >> 8;
-            row[x] = swap16(RGB(r, g, b));
+            r = r * dark >> 8;
+            g = g * dark >> 8;
+            b = b * dark >> 8;
+            row[x] = swap16(RGB((uint32_t)r, (uint32_t)g, (uint32_t)b));
+        }
+        if (lk->dust && (int32_t)(glrnd() & 255u) < lk->dust) {   /* a speck, pale (now and then dark) */
+            int32_t sx = (int32_t)(glrnd() % (uint32_t)W), n = 1 + (int32_t)(glrnd() & 1u);
+            int dk = (glrnd() & 3u) == 0u;
+            for (x = sx; x < sx + n && x < W; x++)
+                row[x] = dk ? swap16(RGB(24, 16, 32)) : swap16(RGB(232, 224, 240));
         }
     }
 }

@@ -1576,7 +1576,8 @@ static float g_out = 0.0f;
 
 volatile uint8_t nc_stuck, nc_static, nc_busy;
 volatile uint32_t nc_lingers, nc_notes;
-volatile float nc_level;
+volatile float nc_level, nc_speed = 1.0f, nc_fade = 1.0f, nc_drag, nc_muf;
+volatile uint32_t nc_pass_rec, nc_pass_again;
 
 static int playable(int ch, int prog) { (void)ch; (void)prog; return 1; }
 
@@ -1860,9 +1861,11 @@ static void chunk(float *l, float *r, uint32_t n)
                 drag_start(pr_drag, 0.3f);
             }
             if (ev[i].aux == 1) {
+                nc_pass_rec++;
                 pr_clk0 = src_clk + (uint32_t)d;
                 plate_lfo_fit(pr_chop ? pr_len / 2u : pr_len);   /* (the room's wobble too) */
             } else if (ev[i].aux == 2) {
+                nc_pass_again++;
                 plate_lfo_back();
                 src_clk = pr_clk0 - (uint32_t)d;   /* (the wow again from the loop's start: the heads jump; */
                 xf_l = tape_wow;                 /* the old ones stay a moment, fading) */
@@ -2125,6 +2128,10 @@ static void chunk(float *l, float *r, uint32_t n)
             pk = fm_maxf(pk, fm_fabsf(l[j]));
         nc_level += (pk - nc_level) * 0.05f;
     }
+    nc_speed = rate_now() / song.r * (frz && frz_dec ? frz_vs : 1.0f);
+    nc_fade = g_rec * g_end * (frz && frz_dec ? stop_g : 1.0f);
+    nc_drag = drag_ph < 1.0f ? fm_minf(1.0f, drag_dep * 100.0f * (0.5f - 0.5f * sine(drag_ph + 0.25f))) : 0.0f;
+    nc_muf = fm_clampf(1.0f - muf_hz * (1.0f / 14000.0f), 0.0f, 1.0f);
     now += n;
 }
 

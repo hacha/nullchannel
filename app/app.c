@@ -348,6 +348,106 @@ static void pic_bars(void)                       /* the colour bars, a moment af
     rect(0, 173, 240, 67, 0x101010u, 256);
 }
 
+/* the picture follows the record: its time runs as fast as the record plays (slower, slowing to a stop), goes back
+ * when a loop plays its bars again; the record's ending fades it, a muffle dims it, a drag tears it */
+static struct {
+    uint32_t t;                                  /* the picture's own time (ms) */
+    float frac;
+    uint32_t t0, last, again_at;                 /* a loop's start, to go back to; a pass again: when */
+    uint32_t rec_n, again_n, backs;              /* (backs: times it went back, for the tests) */
+    int32_t tear_y, tear_h, tear_s;
+    uint8_t dragging;
+} pc;
+static void picture_time(uint32_t now)
+{
+    float dt = (float)(now - pc.last) * fm_clampf(nc_speed, 0.0f, 2.0f) + pc.frac;
+    pc.last = now;
+    if (dt > 400.0f)
+        dt = 400.0f;
+    pc.t += (uint32_t)dt;
+    pc.frac = dt - (float)(uint32_t)dt;
+    if (pc.rec_n != nc_pass_rec) {
+        pc.rec_n = nc_pass_rec;
+        pc.t0 = pc.t;
+    }
+    if (pc.again_n != nc_pass_again) {
+        pc.again_n = nc_pass_again;
+        pc.backs += pc.t != pc.t0;
+        pc.t = pc.t0;
+        pc.again_at = now;
+    }
+}
+static float up(int id)                          /* a page's setting past where it starts, 0..1 */
+{
+    float d = nc_param_def[id];
+    return ui.pv[id] > d ? (ui.pv[id] - d) / (1.0f - d) : 0.0f;
+}
+static float down(int id)                        /* below where it starts, 0..1 */
+{
+    float d = nc_param_def[id];
+    return ui.pv[id] < d ? (d - ui.pv[id]) / d : 0.0f;
+}
+static void look_make(look_t *lk, uint32_t now)
+{
+    int v = ui.prog / 3;
+    float u, w = ui.s[3];
+    look_clear(lk);
+    if (v) {                                     /* the programme's hour */
+        grade_make(v);
+        lk->gk = 176;
+    }
+    u = up(NC_P_GRIT);                           /* FX */
+    if (u > 0.0f) {
+        lk->pmask = 0xff << (3 + (int)(u * 2.99f)) & 0xff;   /* 5 .. 3 bits */
+        lk->blk = u < 0.45f ? 1 : u < 0.8f ? 2 : 3;
+    }
+    u = up(NC_P_DRIVE);
+    lk->sat = 256 + (int32_t)(u * 200.0f);
+    lk->con = (int32_t)(u * 90.0f);
+    lk->bleed = 256 - (int32_t)(up(NC_P_NARROW) * 215.0f);
+    u = up(NC_P_DUST);
+    lk->dust = (int32_t)(u * u * 40.0f);
+    lk->wob = up(NC_P_WOW) * 7.0f;               /* LFO */
+    lk->wob_ph = (float)(now % 2000u) * (1.0f / 2000.0f);
+    lk->jit = up(NC_P_FLUTTER) * 2.5f;
+    lk->jit_ph = (float)(now % 164u) * (1.0f / 164.0f);
+    u = up(NC_P_DRIFT);
+    if (u > 0.0f)
+        lk->sway = u * 12.0f * fm_sinf(FM_TWO_PI * (float)(now % 7692u) * (1.0f / 7692.0f));
+    if (nc_drag > 0.02f) {                       /* a drag, as the record's */
+        if (!pc.dragging) {
+            pc.dragging = 1;
+            pc.tear_y = 20 + (int32_t)(urnd() % 180u);
+            pc.tear_h = 16 + (int32_t)(urnd() % 40u);
+            pc.tear_s = urnd() & 1u ? 1 : -1;
+        }
+        lk->tear_y = pc.tear_y;
+        lk->tear_h = pc.tear_h;
+        lk->tear_dx = (int32_t)(nc_drag * (3.0f + up(NC_P_DRAG) * 14.0f) * (1.0f - down(NC_P_DRAG)) + 0.5f) * pc.tear_s;
+    } else
+        pc.dragging = 0;
+    u = up(NC_P_ROOM);                           /* ENV */
+    if (u > 0.0f) {
+        lk->gd = 6 + (int32_t)(u * 10.0f);
+        lk->ga = (int32_t)(u * 90.0f);
+    }
+    lk->fog = (int32_t)(up(NC_P_FAR) * 150.0f);
+    lk->fog_c = 0x4a4262u;
+    lk->con += (int32_t)(down(NC_P_FAR) * 40.0f);
+    lk->sat = lk->sat * (int32_t)(256.0f - down(NC_P_WIDE) * 256.0f) >> 8;
+    lk->split = (int32_t)(up(NC_P_WIDE) * 4.0f + 0.5f);
+    lk->lift = (int32_t)(up(NC_P_HAZE) * 120.0f);
+    lk->lift_c = 0xd8c8ffu;
+    lk->keep = (int32_t)(256.0f * (0.3f + 0.7f * fm_clampf(nc_fade, 0.0f, 1.0f)) * (1.0f - 0.35f * nc_muf));
+    if (nc_muf > 0.05f && lk->bleed > 256 - (int32_t)(nc_muf * 150.0f))
+        lk->bleed = 256 - (int32_t)(nc_muf * 150.0f);
+    lk->band_y = (int32_t)((now * 22u / 1000u) % 300u) - 30;   /* the wear */
+    lk->band_h = 10 + (int32_t)(w * 14.0f);
+    lk->band_a = w > 0.35f ? (int32_t)((w - 0.35f) * 0.18f * 256.0f) : 0;
+    if (pc.again_at && now - pc.again_at < 500u)
+        lk->track_y = 240 - (int32_t)((now - pc.again_at) * 260u / 500u);
+}
+
 static uint32_t draw_ms;
 static void draw(uint32_t now)
 {
@@ -355,14 +455,17 @@ static void draw(uint32_t now)
     static uint8_t was_stuck;
     int32_t band, roll = now < ui.roll_until ? (int32_t)((ui.roll_until - now) / 3u) : 0;
     pic_t p;
+    look_t lk;
+    picture_time(now);
     if (nc_stuck && !was_stuck) {                /* a fragment caught: the picture holds too, a moment over and over */
         stuck_since = now;
-        stuck_t0 = now;
+        stuck_t0 = pc.t;
     }
     was_stuck = nc_stuck;
     p.stuck = nc_stuck;
     p.stuck_ms = nc_stuck ? now - stuck_since : 0u;
-    p.t = nc_stuck ? stuck_t0 + p.stuck_ms % 500u : now;
+    p.t = nc_stuck ? stuck_t0 + p.stuck_ms % 500u : pc.t;
+    look_make(&lk, now);
     p.prog = ui.prog;
     p.s = ui.s;
     for (band = 0; band < 2; band++) {
@@ -379,8 +482,10 @@ static void draw(uint32_t now)
             continue;
         }
         if (now < ui.boot_until) {               /* warming up: the snow, the name */
+            look_t lk0;
+            look_clear(&lk0);
             pic_static(140);
-            glass(y0, 120, 0, 0.0f, now);
+            glass(y0, 120, &lk0);
             jp_shadow(JP_TITLE, 120 - JP[JP_TITLE].w / 2, 112, 0xff9ad5u);
             jp_shadow(JP_SUB, 120 - JP[JP_SUB].w / 2, 136, 0x7ef0ffu);
             cv_blit(0, (uint32_t)y0);
@@ -411,7 +516,7 @@ static void draw(uint32_t now)
                         row[x] = row[x + ui.slip];
             }
         }
-        glass(y0, 120, (ui.prog / 3) % 4, ui.s[3], now);
+        glass(y0, 120, &lk);
         if (band == 0 && (now < ui.osd_until || nc_static)) {   /* the channel, green, top left */
             int32_t x = jp(JP_CH, 15, 27, 0x000000u, 154);
             jp_num(JP_N14_0, CH_NUM[ui.ch], 2, x, 27, 0x000000u, 154);
@@ -632,6 +737,10 @@ int app_expect(const char *what, int *got)
         *got = set.autozap;
     else if (!strcmp(what, "glo"))
         *got = ui.page == PG_GLO;
+    else if (!strcmp(what, "pic_backs"))         /* the picture gone back with a loop, since boot */
+        *got = (int)pc.backs;
+    else if (!strcmp(what, "pic_slow"))          /* the picture's time against the clock's, per cent */
+        *got = (int)(pc.t * 100.0 / (double)(plat_ms() ? plat_ms() : 1u));
     else if (!strcmp(what, "page"))
         *got = ui.page;
     else if (!strcmp(what, "lit_page")) {        /* the page whose button is lit (-1: none) */

@@ -39,3 +39,10 @@ extern volatile uint8_t nc_busy;         /* in the middle of something (a loop, 
 extern volatile uint32_t nc_notes;       /* notes started since boot */
 extern volatile uint32_t nc_steals;      /* notes cut while still held, for a new one (8 voices) */
 extern volatile float nc_level;          /* the output's level lately, for the lights */
+/* (UI) for the picture, which follows the sound */
+extern volatile uint32_t nc_pass_rec;    /* loops begun (their first pass kept), since boot */
+extern volatile uint32_t nc_pass_again;  /* passes played again (a loop's, a chop's), since boot */
+extern volatile float nc_speed;          /* the record's speed, of its own (slower: below 1; a tape stopping: to 0) */
+extern volatile float nc_fade;           /* the record's level (ending: to 0) */
+extern volatile float nc_drag;           /* the tape held back now, 0..1 */
+extern volatile float nc_muf;            /* the muffle, 0 open .. 1 shut */
