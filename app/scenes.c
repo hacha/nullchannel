@@ -1069,7 +1069,8 @@ static void pic_chart(const pic_t *p)
     rect(0, 0, 240, 240, 0x0a0c26u, 256);
     for (i = 0; i < 12; i++)
         hspan(20, 230, 30 + i * 16, 0x7ef0ffu, 38);
-    jp(JP_INDEX, 228 - JP[JP_INDEX].w, 20, 0xb9a4ffu, 256);
+    jp(JP_INDEX, p->hour == 2 ? 20 : 228 - JP[JP_INDEX].w, 20, 0xb9a4ffu, 256);   /* (the morning's clock has the
+                                                  * right corner) */
     for (k = 0; k < 3; k++) {
         float px = 0, py = 0;
         for (i = 0; i <= 20; i++) {
