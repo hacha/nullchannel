@@ -287,12 +287,10 @@ static void stars(uint32_t t)
 static void morning_clock(int prog, uint32_t now)
 {
     uint32_t m = 6u * 60u + 52u + (uint32_t)(prog % 3) * 23u + now / 60000u, hh = m / 60u % 12u, mm = m % 60u;
-    int32_t x, i, w = 5;
+    int32_t x, i, w = 5 + 2 * 11 + (hh >= 10u || !hh ? 2 * 11 : 11);   /* (each figure given the widest's room:
+                                                  * the plate still from minute to minute) */
     hh = hh ? hh : 12u;
-    w += (int32_t)JP[JP_N11_0 + (int)(mm / 10u)].w + (int32_t)JP[JP_N11_0 + (int)(mm % 10u)].w + 2;
-    w += hh >= 10u ? (int32_t)JP[JP_N11_1].w + (int32_t)JP[JP_N11_0 + (int)(hh % 10u)].w + 2 :
-                     (int32_t)JP[JP_N11_0 + (int)hh].w + 1;
-    x = 226 - w;                                 /* (to the right, ten to twelve as wide as they are) */
+    x = 226 - w;                                 /* (to the right, ten to twelve wider) */
     rect(x - 6, 11, w + 12, 17, 0x1a1040u, 110); /* its plate */
     for (i = 0; i < 2; i++) {                    /* a shadow, then the figures */
         uint32_t c = i ? 0xffffffu : 0x1a1040u;
@@ -669,7 +667,7 @@ static void pic_song(const pic_t *p)
     else
     for (y = hz - 50; y < hz; y++) {             /* the sun: its top half, cut in bands toward the horizon (at
                                                   * the broadcast's end, set: a sliver) */
-        int32_t dy = (p->hour == 3 ? hz + 26 : hz - 6) - y, w;
+        int32_t dy = (p->hour == 3 ? hz + 22 : hz - 6) - y, w;
         if (dy < 0 || dy > 44)
             continue;
         w = (int32_t)fm_sqrtf((float)(44 * 44 - dy * dy));
@@ -693,8 +691,8 @@ static void pic_song(const pic_t *p)
         line_a((float)(120 + i * 4), (float)hz, (float)(120 + i * 40), (float)H, 0xff9ad5u, 140);
     poly_fill(BUST, 22, BUST_DX, BUST_DY, bust_shade);
     quad(74 + BUST_DX, 102 + BUST_DY, 79 + BUST_DX, 99 + BUST_DY, 83 + BUST_DX, 103 + BUST_DY, 0, 0x462864u, 115);
-    glint(p->hour == 1 ? 158.0f : 166.0f, p->hour == 1 ? 40.0f : p->hour == 3 ? 132.0f : 104.0f, 11, p->ring_ms,
-          0xfffaf0u);                            /* (a bell: on the sun, the moon) */
+    glint(p->hour == 1 ? 158.0f : p->hour == 3 ? 132.0f : 166.0f, p->hour == 1 ? 40.0f : p->hour == 3 ? 123.0f : 104.0f,
+          11, p->ring_ms, 0xfffaf0u);           /* (a bell: on the sun, the moon) */
 }
 
 /* CH 06: layers in a haze. Windows nobody opened drift over a pale sky, see-through */
@@ -824,7 +822,8 @@ static void pic_corp(const pic_t *p)
         const int tk = p->hour == 3 ? JP_TICKER_END : JP_TICKER;   /* (at the broadcast's end, the day's business
                                                   * over) */
         tw = JP[tk].w + 24;                      /* (its spaces at the end are not in the image: a gap) */
-        x0 = W - (int32_t)((p->t * 28u / 1000u) % (uint32_t)tw);
+        x0 = W - (int32_t)(((p->t / 1000u) * 28u + p->t % 1000u * 28u / 1000u) % (uint32_t)tw);   /* (no overflow
+                                                  * in a day or two) */
         jp(tk, x0, 226, 0xffe58fu, 256);
         jp(tk, x0 - tw, 226, 0xffe58fu, 256);    /* (the one before, still going: no gap at the turn) */
     }
@@ -1011,7 +1010,7 @@ static void pic_desktop(const pic_t *p)
         static const uint32_t SC[5] = {0xff9ad5u, 0x7ef0ffu, 0xffe58fu, 0xb9a4ffu, 0x6dff8au};
         int32_t rx = W - JP[JP_TITLE].w - 8, ry = H - JP[JP_TITLE].h - 24, x, yy;
         uint32_t q = p->t / 60u;                 /* (about 17 pixels a second) */
-        rect(0, 0, W, H, 0x04030au, 256);
+        rect(0, 0, W, H, 0x06030au, 256);
         x = (int32_t)(q % (uint32_t)(2 * rx));
         x = x > rx ? 2 * rx - x : x;
         yy = (int32_t)((q * 7u / 10u) % (uint32_t)(2 * ry));
@@ -1130,8 +1129,11 @@ static void pic_chart(const pic_t *p)
     rect(0, 0, 240, 240, 0x0a0c26u, 256);
     for (i = 0; i < 12; i++)
         hspan(20, 230, 30 + i * 16, 0x7ef0ffu, 38);
-    jp(JP_INDEX, p->hour == 2 ? 20 : 228 - JP[JP_INDEX].w, 20, 0xb9a4ffu, 256);   /* (the morning's clock has the
-                                                  * right corner) */
+    if (p->hour == 2)                            /* (the morning's clock has the right corner, the channel's
+                                                  * caption the left) */
+        jp_mid(JP_INDEX, 120, 20, 0xb9a4ffu, 256);
+    else
+        jp(JP_INDEX, 228 - JP[JP_INDEX].w, 20, 0xb9a4ffu, 256);
     for (k = 0; k < 3; k++) {
         float px = 0, py = 0;
         for (i = 0; i <= 20; i++) {
