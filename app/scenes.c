@@ -447,8 +447,44 @@ static void cm_window(uint32_t ms)
         jp_mid(JP_CM_NOTHING, 120, 232, 0x7a4a5au, a);
 }
 
+/* the night: between records, the station's name; a tower sending out to no one */
+static void ident_tower(uint32_t ms)
+{
+    int32_t y, i, a;
+    const float tx = 120.0f, ty = 122.0f;         /* the mast's top */
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0x05040fu, 0x120a2au, 0x24123eu), 256);
+    for (i = 0; i < 3; i++) {                    /* its waves, going out */
+        float q = (float)((ms + (uint32_t)i * 900u) % 2700u) * (1.0f / 2700.0f);
+        ellipse(tx, ty, 8.0f + q * 120.0f, 8.0f + q * 120.0f, 0x7ef0ffu, (int32_t)((1.0f - q) * (1.0f - q) * 170.0f));
+    }
+    for (y = (int32_t)ty; y < 214; y++) {        /* the tower: a lattice, narrowing */
+        float u = (float)(y - (int32_t)ty) / (214.0f - ty);
+        int32_t w = (int32_t)(2.0f + u * 30.0f);
+        hspan(120 - w, 120 - w + 2, y, 0x6a58a8u, 256);
+        hspan(120 + w - 2, 120 + w, y, 0x6a58a8u, 256);
+    }
+    for (i = 0; i < 6; i++) {                    /* its braces */
+        float y0 = ty + 6.0f + (float)i * 14.5f, y1 = y0 + 14.5f;
+        float w0 = 2.0f + (y0 - ty) / (214.0f - ty) * 30.0f, w1 = 2.0f + (y1 - ty) / (214.0f - ty) * 30.0f;
+        line_a(120.0f - w0, y0, 120.0f + w1, y1, 0x6a58a8u, 256);
+        line_a(120.0f + w0, y0, 120.0f - w1, y1, 0x6a58a8u, 256);
+    }
+    rect(0, 214, W, 26, 0x0a0618u, 256);
+    a = 90 + (int32_t)(80.0f * (0.5f + 0.5f * fm_sinf((float)ms * 0.0026f)));   /* its light, breathing */
+    dot(tx, ty - 2.0f, 1, 0xff5a7au, a);
+    a = cm_in(ms, 300u, 700u);
+    if (a) {
+        jp_mid(JP_TITLE, 121, 71, 0x3a1f6bu, a);
+        jp_mid(JP_TITLE, 120, 70, 0xff9ad5u, a);
+    }
+    a = cm_in(ms, 1300u, 700u);
+    if (a)
+        jp_mid(JP_SUB, 120, 93, 0x7ef0ffu, a);
+}
+
 /* the night: between records, the station's name; an orbit turning slowly about nothing */
-static void pic_ident(uint32_t ms)
+static void ident_orbit(uint32_t ms)
 {
     int32_t y, a;
     float t = (float)ms * 0.001f, an = t * 0.45f, q;
@@ -467,6 +503,14 @@ static void pic_ident(uint32_t ms)
     a = cm_in(ms, 1300u, 700u);
     if (a)
         jp_mid(JP_SUB, 120, 130, 0x7ef0ffu, a);
+}
+
+static void pic_ident(uint32_t ms, int kind)
+{
+    if (kind)
+        ident_tower(ms);
+    else
+        ident_orbit(ms);
 }
 
 static void pic_cm(uint32_t ms, int kind)

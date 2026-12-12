@@ -385,7 +385,8 @@ static struct {
     uint32_t cm_seq;                             /* the commercials seen: each the next of three (from a chance one) */
     int cm_kind;
     uint32_t cms;                                /* the commercials begun, seen */
-    uint32_t id_at, ids;                         /* the night: its station's name began (0: none on); those seen */
+    uint32_t id_at, ids, id_seq;                 /* the night: its station's name began (0: none on); those seen */
+    int id_kind;
 } pc;
 static void picture_time(uint32_t now)
 {
@@ -463,6 +464,7 @@ static void picture_time(uint32_t now)
     if (nc_id && (!pc.id_at || pc.ids != nc_ids)) {
         pc.ids = nc_ids;
         pc.id_at = now ? now : 1u;
+        pc.id_kind = (int)(pc.id_seq++ & 1u);    /* (the orbit, the tower, in turn) */
     } else if (!nc_id)
         pc.id_at = 0;
     if (pc.again_n != nc_pass_again) {
@@ -623,7 +625,7 @@ static void draw(uint32_t now)
                 if (pc.cm_at)                    /* the morning's commercial: a cut to it, and back */
                     pic_cm(now - pc.cm_at, pc.cm_kind);
                 else if (pc.id_at)               /* the night's station name */
-                    pic_ident(now - pc.id_at);
+                    pic_ident(now - pc.id_at, pc.id_kind);
                 else
                     PIC[ui.ch * 3 + ui.prog % 3](&p);
                 if (p.hour == 1)                 /* the hour's own */
