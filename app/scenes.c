@@ -882,13 +882,19 @@ static void pic_disc(const pic_t *p)
     float a = p->stuck ? -(float)(p->stuck_ms % 500u) * 0.004f : (float)p->t * 0.0012f;
     float a0 = a * 0.15915494f;
     int32_t y, x, i;
+    const int night = p->hour == 1;              /* (at night the room's light off: the disc alone catches what
+                                                  * there is) */
     for (y = 0; y < 240; y++)
-        hspan(0, 240, y, grad3(y, 0, 240, 0xffd6eau, 0xc7b5ffu, 0x8fd8f0u), 256);
+        hspan(0, 240, y, night ? grad3(y, 0, 240, 0x0c0a26u, 0x1c1446u, 0x2c1a52u) :
+                                 grad3(y, 0, 240, 0xffd6eau, 0xc7b5ffu, 0x8fd8f0u), 256);
     for (i = 0; i < 12; i++) {
-        hspan(0, 240, i * 20, 0xffffffu, 90);
-        rect(i * 20, 0, 1, 240, 0xffffffu, 90);
+        hspan(0, 240, i * 20, night ? 0x8f7ac0u : 0xffffffu, night ? 26 : 90);
+        rect(i * 20, 0, 1, 240, night ? 0x8f7ac0u : 0xffffffu, night ? 26 : 90);
     }
-    ellipse_fill(126, 198, 64, 8, 0x3c1e5au, 64);
+    if (night)
+        for (i = 0; i < 4; i++)
+            ellipse_fill(120, 112, 96 - i * 6, 96 - i * 6, 0x6a4ab0u, 22);
+    ellipse_fill(126, 198, 64, 8, night ? 0x000000u : 0x3c1e5au, night ? 110 : 64);
     for (y = 112 - 72; y <= 112 + 72; y++) {     /* the disc: its colours round it, turning */
         int32_t dy = y - 112, w;
         if (!pxp(0, y))
@@ -907,7 +913,7 @@ static void pic_disc(const pic_t *p)
     }
     ellipse_fill(120, 112, 24, 24, 0xffffffu, 154);
     ellipse_fill(120, 112, 9, 9, 0xc7b5ffu, 256);
-    jp_mid(p->hour & 1 ? JP_SIDE_B : JP_SIDE_A, 120, 224, 0x5b3d8cu, 256);
+    jp_mid(p->hour & 1 ? JP_SIDE_B : JP_SIDE_A, 120, 224, night ? 0xb8a8e8u : 0x5b3d8cu, 256);
 }
 
 /* CH 06 (2): dialogs, one after another, each done */
@@ -1010,16 +1016,23 @@ static void pic_elevator(const pic_t *p)
 {
     int32_t x, i, sq = (int32_t)(p->rings % 16u), fl = sq < 8 ? 1 + sq : 17 - sq, up = sq < 8;   /* a floor a
                                                   * chime: up to the ninth, down to the first */
+    const int night = p->hour == 1;              /* (at night the hall's lights down: the floor's number and the
+                                                  * buttons lit) */
     for (x = 0; x < 240; x++) {
         int32_t u = x < 120 ? x * 256 / 120 : (240 - x) * 256 / 120;
-        rect(x, 0, 1, 240, lerpc(0x8c8aa0u, 0xe8e4f2u, u), 256);
+        rect(x, 0, 1, 240, night ? lerpc(0x14102au, 0x34304eu, u) : lerpc(0x8c8aa0u, 0xe8e4f2u, u), 256);
     }
-    rect(50, 60, 140, 170, 0xd9d3e6u, 256);
-    rect(119, 60, 2, 170, 0xbfb8cfu, 256);
+    rect(50, 60, 140, 170, night ? 0x48425eu : 0xd9d3e6u, 256);
+    rect(119, 60, 2, 170, night ? 0x221e34u : 0xbfb8cfu, 256);
     for (x = 50; x < 190; x++) {                 /* the doors' sheen */
         int32_t u = (x - 50) * 256 / 140, a = u < 77 ? u * 115 / 77 : u < 115 ? (115 - u) * 115 / 38 : 0;
         if (a > 0)
-            rect(x, 60, 1, 170, 0xffffffu, a);
+            rect(x, 60, 1, 170, night ? 0x9a94c0u : 0xffffffu, night ? a / 2 : a);
+    }
+    if (night) {                                 /* the number's light on the wall */
+        ellipse_fill(120, 35, 52, 24, 0xff9a6bu, 22);
+        ellipse_fill(120, 35, 40, 18, 0xff9a6bu, 22);
+        ellipse_fill(215, 134, 16, 32, 0xffd3a0u, 26);
     }
     rect(90, 22, 60, 26, 0x1a1026u, 256);
     x = jp(JP_N15_0 + fl, 100, 41, 0xff9a6bu, 256);
@@ -1069,12 +1082,14 @@ static void pic_slide(const pic_t *p)
     float sz = 22.0f * (1.0f + (p->ring_ms < 600u ? 0.12f * (float)(600u - p->ring_ms) / 600.0f : 0.0f));   /* (the
                                                   * transition's chime: it swells a moment) */
     int32_t i;
-    rect(0, 0, 240, 240, 0xf6f2fbu, 256);
-    rect(0, 0, 240, 34, 0xb9a4ffu, 256);
+    const int night = p->hour == 1;              /* (at night, after hours: the slide in its dark colours) */
+    const uint32_t ink = night ? 0xd8ccffu : 0x3d2b55u;
+    rect(0, 0, 240, 240, night ? 0x141026u : 0xf6f2fbu, 256);
+    rect(0, 0, 240, 34, night ? 0x2a1f4au : 0xb9a4ffu, 256);
     rect(0, 34, 240, 3, 0xff9ad5u, 256);
-    jp(JP_AGENDA, 20, 72, 0x3d2b55u, 256);
+    jp(JP_AGENDA, 20, 72, ink, 256);
     for (i = 0; i < 3; i++)
-        jp(JP_A_1 + i, 24, 104 + i * 24, 0x3d2b55u, 256);
+        jp(JP_A_1 + i, 24, 104 + i * 24, ink, 256);
     for (i = 0; i < 8; i++) {
         float X = (float)V[i][0] * ca - (float)V[i][2] * sa, Z = (float)V[i][0] * sa + (float)V[i][2] * ca;
         float Y = (float)V[i][1] * cb - Z * sb;
@@ -1083,7 +1098,8 @@ static void pic_slide(const pic_t *p)
     }
     for (i = 0; i < 12; i++)
         thick(P[E[i][0]][0], P[E[i][0]][1], P[E[i][1]][0], P[E[i][1]][1], 0x7ef0ffu, 256);
-    glint(200.0f, 146.0f, 10, p->ring_ms, 0x3fb8d0u);   /* (on the pale slide, in the cube's colour) */
+    glint(200.0f, 146.0f, 10, p->ring_ms, night ? 0x7ef0ffu : 0x3fb8d0u);   /* (on the pale slide, in the cube's
+                                                  * colour) */
     jp(JP_PAGE, 204, 230, 0x8f7ac0u, 256);
 }
 
