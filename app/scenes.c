@@ -231,6 +231,8 @@ typedef struct {
     uint32_t t;
     int prog, hour, stuck;                       /* hour: the programme's (0 as drawn, 1 night, 2 morning, 3 the
                                                   * broadcast's end) */
+    uint32_t bells, rings, ring_ms;              /* the records' bells so far; their rings (a bell or a few close
+                                                  * together, a chime); since the last ring began (ms) */
     uint32_t stuck_ms;                           /* how long the fragment has held */
     const float *s;
 } pic_t;
@@ -287,6 +289,24 @@ static void rays(uint32_t t)
     }
 }
 
+static void glint(float x, float y, int32_t r, uint32_t ms, uint32_t c)   /* a bell: a glint, four points, gone
+                                                  * in 0.7 s */
+{
+    int32_t i, a;
+    if (ms >= 700u)
+        return;
+    a = (int32_t)(700u - ms) * 256 / 700;
+    r = r * (int32_t)(1400u - ms) / 1400;
+    dot(x, y, 1, c, a * 3 / 4);          /* a bright middle, the points thinning out */
+    for (i = -r; i <= r; i++) {
+        int32_t f = a * (r + 1 - (i < 0 ? -i : i)) / (r + 1);
+        f = f + (a - f) / 2;
+        pblend((int32_t)x + i, (int32_t)y, c, f);
+        if (i)
+            pblend((int32_t)x, (int32_t)y + i, c, f);
+    }
+}
+
 /* CH 03: a song that stays. A dusk, a sun in bands, a floor that runs (to and fro, while a fragment holds), a statue */
 static const int16_t BUST[22][2] = {{30, 200}, {30, 172}, {27, 150}, {25, 128}, {29, 101}, {39, 83}, {55, 74},
                                     {71, 76}, {81, 87}, {84, 99}, {89, 109}, {96, 121}, {88, 124}, {89, 130},
@@ -339,6 +359,8 @@ static void pic_song(const pic_t *p)
         line_a((float)(120 + i * 4), (float)hz, (float)(120 + i * 40), (float)H, 0xff9ad5u, 140);
     poly_fill(BUST, 22, BUST_DX, BUST_DY, bust_shade);
     quad(74 + BUST_DX, 102 + BUST_DY, 79 + BUST_DX, 99 + BUST_DY, 83 + BUST_DX, 103 + BUST_DY, 0, 0x462864u, 115);
+    glint(p->hour == 1 ? 158.0f : 166.0f, p->hour == 1 ? 40.0f : 104.0f, 11, p->ring_ms, 0xfffaf0u);   /* (a bell: on the sun,
+                                                  * the moon) */
 }
 
 /* CH 06: layers in a haze. Windows nobody opened drift over a pale sky, see-through */
@@ -401,8 +423,13 @@ static void pic_mall(const pic_t *p)
     palm(70, 150);
     palm(170, 150);
     ellipse_fill(120, 168, 40, 9, 0xbfe9eeu, 256);
-    for (i = -2; i <= 2; i++)
-        quad(120, 166, 120 + (float)i * 10, 118, 120 + (float)i * 20, 164, 1, 0x7ef0ffu, 230);
+    {                                            /* the water stands still; at the chime it rises a little and
+                                                  * settles, three seconds and a half */
+        float f = p->ring_ms < 3500u ? fm_sinf(FM_PI * (float)p->ring_ms * (1.0f / 3500.0f)) : 0.0f;
+        for (i = -2; i <= 2; i++)
+            quad(120, 166, 120 + (float)i * 10, 118.0f - 16.0f * f, 120 + (float)i * (20.0f + 4.0f * f), 164, 1,
+                 0x7ef0ffu, 230);
+    }
     for (y = 0; y < H; y++)                      /* the mist */
         hspan(0, W, y, lerpc(0xfff0fau, 0xffdcf0u, y * 256 / H),
               (int32_t)(256.0f * ((0.15f + d * 0.35f) + ((0.05f + d * 0.2f) - (0.15f + d * 0.35f)) * (float)y / (float)H)));
@@ -423,6 +450,7 @@ static void pic_corp(const pic_t *p)
         float yy = cy + (float)k * r / 3.0f, ww = fm_sqrtf(r * r - ((float)k * r / 3.0f) * ((float)k * r / 3.0f));
         ellipse(cx, yy, ww, ww * 0.18f, 0x7ef0ffu, 218);
     }
+    glint(cx + 30.0f, cy - 34.0f, 9, p->ring_ms, 0xfffaf0u);   /* (a bell) */
     jp_mid(JP_COMPANY, 120, (int32_t)(cy + r) + 20, 0xff9ad5u, 256);
     for (i = 0; i < 7; i++) {
         int32_t h = 8 + (int32_t)((fm_sinf(t * 0.8f + (float)i * 1.3f + (float)p->prog) + 1.0f) * 0.5f * 30.0f);
@@ -576,9 +604,9 @@ static void win(int32_t X, int32_t Y, int32_t w, int32_t h, int title)
 static void pic_dialogs(const pic_t *p)
 {
     static const float WARN[3][2] = {{12, 38}, {20, 22}, {28, 38}};
-    int32_t k, ph = (int32_t)(p->t * 6u / 1000u % 12u);
+    int32_t k, ph = (int32_t)(p->t * 6u / 1000u % 12u), n = 1 + (int32_t)(p->bells % 12u);   /* one more a chime */
     rect(0, 0, 240, 240, p->hour == 1 ? 0x10262eu : 0x6fb3b8u, 256);
-    for (k = 0; k < 12; k++) {
+    for (k = 12 - n; k < 12; k++) {
         int32_t X = -30 + (k * 12 + ph) % 280, Y = -10 + (k * 12 + ph) % 260;
         win(X, Y, 112, 54, JP_D_OK);
         shape(WARN, 3, (float)X, (float)Y, 0, 0xffe58fu, 256);
@@ -655,7 +683,8 @@ static void pic_escalator(const pic_t *p)
 /* CH 09 (3): inside the lift, the floors going by */
 static void pic_elevator(const pic_t *p)
 {
-    int32_t x, i, fl = 1 + (int32_t)(p->t / 5000u % 9u), up = (int32_t)(p->t / 45000u % 2u);
+    int32_t x, i, sq = (int32_t)(p->rings % 16u), fl = sq < 8 ? 1 + sq : 17 - sq, up = sq < 8;   /* a floor a
+                                                  * chime: up to the ninth, down to the first */
     for (x = 0; x < 240; x++) {
         int32_t u = x < 120 ? x * 256 / 120 : (240 - x) * 256 / 120;
         rect(x, 0, 1, 240, lerpc(0x8c8aa0u, 0xe8e4f2u, u), 256);
@@ -712,6 +741,8 @@ static void pic_slide(const pic_t *p)
     static const uint8_t E[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5},
                                      {2, 6}, {3, 7}};
     float a = (float)p->t * 0.0007f, P[8][2], ca = fm_cosf(a), sa = fm_sinf(a), cb = fm_cosf(a * 0.6f), sb = fm_sinf(a * 0.6f);
+    float sz = 22.0f * (1.0f + (p->ring_ms < 600u ? 0.12f * (float)(600u - p->ring_ms) / 600.0f : 0.0f));   /* (the
+                                                  * transition's chime: it swells a moment) */
     int32_t i;
     rect(0, 0, 240, 240, 0xf6f2fbu, 256);
     rect(0, 0, 240, 34, 0xb9a4ffu, 256);
@@ -722,11 +753,12 @@ static void pic_slide(const pic_t *p)
     for (i = 0; i < 8; i++) {
         float X = (float)V[i][0] * ca - (float)V[i][2] * sa, Z = (float)V[i][0] * sa + (float)V[i][2] * ca;
         float Y = (float)V[i][1] * cb - Z * sb;
-        P[i][0] = 178.0f + X * 22.0f;
-        P[i][1] = 170.0f + Y * 22.0f;
+        P[i][0] = 178.0f + X * sz;
+        P[i][1] = 170.0f + Y * sz;
     }
     for (i = 0; i < 12; i++)
         thick(P[E[i][0]][0], P[E[i][0]][1], P[E[i][1]][0], P[E[i][1]][1], 0x7ef0ffu, 256);
+    glint(200.0f, 146.0f, 10, p->ring_ms, 0x3fb8d0u);   /* (on the pale slide, in the cube's colour) */
     jp(JP_PAGE, 204, 230, 0x8f7ac0u, 256);
 }
 

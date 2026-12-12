@@ -1658,7 +1658,7 @@ static float g_out = 0.0f;
 volatile uint8_t nc_stuck, nc_static, nc_busy, nc_chop;
 volatile uint32_t nc_lingers, nc_notes;
 volatile float nc_level, nc_speed = 1.0f, nc_fade = 1.0f, nc_drag, nc_muf;
-volatile uint32_t nc_pass_rec, nc_pass_again, nc_records;
+volatile uint32_t nc_pass_rec, nc_pass_again, nc_records, nc_bells;
 
 static int playable(int ch, int prog) { (void)ch; (void)prog; return 1; }
 
@@ -1790,6 +1790,8 @@ static void fire(const ev_t *e, int32_t wait)
     case K_NOTE:
         voice_start(PATCH[e->p], e->note, e->vel, e->r, e->dur, wait, 0, e->sd);
         nc_notes++;
+        if (e->p == P_BELL)
+            nc_bells++;
         break;
     case K_JINGLE: voice_start(&BELL, e->note, e->vel, 1, e->dur, wait, 1, 0); break;
     case K_KICK: kick_start(e->r, e->vel, wait); break;

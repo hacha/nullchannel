@@ -355,6 +355,8 @@ static struct {
     float frac;
     uint32_t t0, last, again_at;                 /* a loop's start, to go back to; a pass again: when */
     uint32_t rec_n, again_n, backs;              /* (backs: times it went back, for the tests) */
+    uint32_t bells, rings, ring_at, bell_last;   /* the bells heard; their rings (bells within 1.5 s of each other,
+                                                  * one); when the last ring began; the last bell */
     int32_t tear_y, tear_h, tear_s;
     uint8_t dragging;
 } pc;
@@ -369,6 +371,14 @@ static void picture_time(uint32_t now)
     if (pc.rec_n != nc_pass_rec) {
         pc.rec_n = nc_pass_rec;
         pc.t0 = pc.t;
+    }
+    if (pc.bells != nc_bells) {
+        pc.bells = nc_bells;
+        if (now - pc.bell_last > 1500u) {
+            pc.rings++;
+            pc.ring_at = now;
+        }
+        pc.bell_last = now;
     }
     if (pc.again_n != nc_pass_again) {
         pc.again_n = nc_pass_again;
@@ -477,6 +487,9 @@ static void draw(uint32_t now)
     look_make(&lk, now);
     p.prog = ui.prog;
     p.hour = ui.prog / 3;
+    p.bells = pc.bells;
+    p.rings = pc.rings;
+    p.ring_ms = pc.ring_at ? now - pc.ring_at : 100000u;
     p.s = ui.s;
     for (band = 0; band < 2; band++) {
         int32_t y0 = band * 120;
@@ -836,6 +849,12 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             return 0;
         ui.pv[id] = fm_clampf((float)atoi(b) / 100.0f, 0.0f, 1.0f);
         nc_param(id, ui.pv[id]);
+        return 1;
+    }
+    if (!strcmp(cmd, "ring")) {                  /* (a test: the picture hears a bell now) */
+        pc.bells++;
+        pc.rings++;
+        pc.ring_at = pc.bell_last = plat_ms();
         return 1;
     }
     if (!strcmp(cmd, "drawstats")) {             /* the drawing's mean time on the host, by programme (us) */
