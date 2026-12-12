@@ -1006,6 +1006,19 @@ static void pic_desktop(const pic_t *p)
     static const float ARROW[7][2] = {{0, 0}, {0, 14}, {4, 10}, {8, 16}, {10, 15}, {7, 9}, {12, 9}};
     float t = (float)p->t * 0.001f, cx, cy;
     int32_t y, i, k;
+    if (p->hour == 3) {                          /* at the broadcast's end, left on: its screen saver, the
+                                                  * station's name drifting, a colour of its own at each key */
+        static const uint32_t SC[5] = {0xff9ad5u, 0x7ef0ffu, 0xffe58fu, 0xb9a4ffu, 0x6dff8au};
+        int32_t rx = W - JP[JP_TITLE].w - 8, ry = H - JP[JP_TITLE].h - 24, x, yy;
+        uint32_t q = p->t / 60u;                 /* (about 17 pixels a second) */
+        rect(0, 0, W, H, 0x04030au, 256);
+        x = (int32_t)(q % (uint32_t)(2 * rx));
+        x = x > rx ? 2 * rx - x : x;
+        yy = (int32_t)((q * 7u / 10u) % (uint32_t)(2 * ry));
+        yy = yy > ry ? 2 * ry - yy : yy;
+        jp(JP_TITLE, x + 4, yy + 12 + JP[JP_TITLE].asc, SC[p->rings % 5u], 230);
+        return;
+    }
     for (y = 0; y < 240; y++)
         hspan(0, 240, y, p->hour == 1 ? grad3(y, 0, 240, 0x060818u, 0x1c2458u, 0x3a3478u) :
                                         grad3(y, 0, 240, 0x7fb8ffu, 0xb9d8ffu, 0xf3e6ffu), 256);
