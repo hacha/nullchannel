@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# between records: in the morning a commercial (CH06 programme 7: its first gap has one), at the broadcast's end
+# the test card (CH03 programme 10); both come and go, nothing not finite, nothing clipped
+wait 500
+tap GLO
+turn K1 -3
+tap GLO
+turn ALGO 1
+turn PRESET 6
+expect prog 6
+mark
+wait 287000
+expect cm 1
+expect cms 1
+wait 9000
+expect cm 0
+expect nonfinite 0
+expect peak_pm <990
+turn ALGO -1
+turn PRESET 3
+expect prog 9
+wait 207500
+expect card >80
+wait 9000
+expect card 0
+expect nonfinite 0
+expect peak_pm <990
