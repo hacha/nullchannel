@@ -821,18 +821,72 @@ static int32_t row_off(const look_t *lk, int32_t y)
     return (int32_t)(o < 0.0f ? o - 0.5f : o + 0.5f);
 }
 static inline int32_t clamp255(int32_t v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
+static void glass_dust(uint16_t *row, const look_t *lk)   /* a speck, pale (now and then dark) */
+{
+    int32_t x, sx, n;
+    int dk;
+    if (!lk->dust || (int32_t)(glrnd() & 255u) >= lk->dust)
+        return;
+    sx = (int32_t)(glrnd() % (uint32_t)W);
+    n = 1 + (int32_t)(glrnd() & 1u);
+    dk = (glrnd() & 3u) == 0u;
+    for (x = sx; x < sx + n && x < W; x++)
+        row[x] = dk ? swap16(RGB(24, 16, 32)) : swap16(RGB(232, 224, 240));
+}
+static void glass_row(uint16_t *row, int32_t y, const look_t *lk, int32_t inb, int32_t trk)   /* a row as drawn,
+                                                  * graded or not (the usual: the quick way) */
+{
+    const int32_t gk = lk->gk, sn = lk->snow, keep = lk->keep, dy2 = (y - 120) * (y - 120);
+    const int32_t base = 256 - ((y & 1) ? 0 : 56), ba = inb ? lk->band_a : 0;
+    int32_t x;
+    for (x = 0; x < W; x++) {
+        uint32_t c = swap16(row[x]);
+        int32_t r = (int32_t)((c >> 11) << 3), g = (int32_t)(((c >> 5) & 63u) << 2), b = (int32_t)((c & 31u) << 3);
+        int32_t d2 = ((x - 120) * (x - 120) + dy2) >> 7, dark;
+        if (gk) {
+            uint32_t q = grade_lut[(r * 77 + g * 150 + b * 29) >> 8];
+            r += ((int32_t)(q >> 16) - r) * gk >> 8;
+            g += ((int32_t)(q >> 8 & 255u) - g) * gk >> 8;
+            b += ((int32_t)(q & 255u) - b) * gk >> 8;
+        }
+        if (sn) {
+            int32_t n = ((int32_t)(glrnd() & 255u) - 128) * sn >> 8;
+            r = clamp255(r + n);
+            g = clamp255(g + n);
+            b = clamp255(b + n);
+        }
+        if (ba | trk) {
+            int32_t a = ba + (trk ? (int32_t)(glrnd() & 127u) : 0);
+            r += (255 - r) * a >> 8;
+            g += (255 - g) * a >> 8;
+            b += (255 - b) * a >> 8;
+        }
+        dark = (base - rim[d2 < RIM_N ? d2 : RIM_N - 1]) * keep >> 8;
+        r = r * dark >> 8;
+        g = g * dark >> 8;
+        b = b * dark >> 8;
+        row[x] = swap16(RGB((uint32_t)r, (uint32_t)g, (uint32_t)b));
+    }
+}
 static void glass(int32_t y0, int32_t h, const look_t *lk)
 {
     int32_t x, y, i;
     const int plain = lk->blk == 1 && !lk->split && !lk->ga && lk->bleed >= 256 && lk->sway == 0.0f &&
                       lk->wob == 0.0f && lk->jit == 0.0f && !lk->tear_dx;
     const int tone = lk->pmask != 0xff || lk->bleed < 256 || lk->sat != 256 || lk->con || lk->gk || lk->fog || lk->lift;
+    const int quick = plain && lk->pmask == 0xff && lk->bleed >= 256 && lk->sat == 256 && !lk->con && !lk->fog &&
+                      !lk->lift;
     for (y = y0; y < y0 + h; y++) {
         uint16_t *row = &cv_px[(uint32_t)(y - y0) * 240u];
         int32_t dy = y - 120, scan = (y & 1) ? 0 : 56;   /* .22 */
         int32_t inb = lk->band_a && y >= lk->band_y && y < lk->band_y + lk->band_h;
         int32_t ar = 0, ag = 0, ab = 0;          /* the smear's colour so far (of the lightness) */
         int32_t trk = lk->track_y >= 0 && y >= lk->track_y && y < lk->track_y + 3;
+        if (quick) {
+            glass_row(row, y, lk, inb, trk);
+            glass_dust(row, lk);
+            continue;
+        }
         if (!plain && (lk->blk == 1 || y % lk->blk == 0)) {   /* the row read once, moved (in a block of dots, its
                                                   * first row's, which the rest take again) */
             int32_t o = row_off(lk, y);
@@ -941,12 +995,7 @@ static void glass(int32_t y0, int32_t h, const look_t *lk)
             b = b * dark >> 8;
             row[x] = swap16(RGB((uint32_t)r, (uint32_t)g, (uint32_t)b));
         }
-        if (lk->dust && (int32_t)(glrnd() & 255u) < lk->dust) {   /* a speck, pale (now and then dark) */
-            int32_t sx = (int32_t)(glrnd() % (uint32_t)W), n = 1 + (int32_t)(glrnd() & 1u);
-            int dk = (glrnd() & 3u) == 0u;
-            for (x = sx; x < sx + n && x < W; x++)
-                row[x] = dk ? swap16(RGB(24, 16, 32)) : swap16(RGB(232, 224, 240));
-        }
+        glass_dust(row, lk);
     }
 }
 #undef W

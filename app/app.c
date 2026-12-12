@@ -451,6 +451,11 @@ static void look_make(look_t *lk, uint32_t now)
 }
 
 static uint32_t draw_ms;
+#if defined PLAT_HOST && !defined __EMSCRIPTEN__
+#include <time.h>
+static double dr_ns[NC_NCH * NPROG];
+static uint32_t dr_n[NC_NCH * NPROG];
+#endif
 static void draw(uint32_t now)
 {
     static uint32_t stuck_since, stuck_t0;
@@ -700,10 +705,22 @@ void app_frame(void)
         zap_next(now);
     }
     if (now - ui.last_draw >= 40u) {
+#if defined PLAT_HOST && !defined __EMSCRIPTEN__
+        struct timespec t0, t1;
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t0);
+#endif
         ui.last_draw = now;
         ui.frame++;
         draw(now);
         draw_ms = plat_ms() - now;
+#if defined PLAT_HOST && !defined __EMSCRIPTEN__
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t1);   /* (the drawing's time on the host, by programme: drawstats) */
+        if (ui.on && !ui.boot_until && !nc_static) {
+            int k = ui.ch * NPROG + ui.prog;
+            dr_ns[k] += (double)(t1.tv_sec - t0.tv_sec) * 1e9 + (double)(t1.tv_nsec - t0.tv_nsec);
+            dr_n[k]++;
+        }
+#endif
         lights(now);
     }
 }
@@ -805,6 +822,16 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             return 0;
         ui.pv[id] = fm_clampf((float)atoi(b) / 100.0f, 0.0f, 1.0f);
         nc_param(id, ui.pv[id]);
+        return 1;
+    }
+    if (!strcmp(cmd, "drawstats")) {             /* the drawing's mean time on the host, by programme (us) */
+#if !defined __EMSCRIPTEN__
+        int k;
+        for (k = 0; k < NC_NCH * NPROG; k++)
+            if (dr_n[k])
+                printf("draw ch %d prog %2d: %6.0f us over %u\n", k / NPROG, k % NPROG, dr_ns[k] / dr_n[k] / 1000.0,
+                       dr_n[k]);
+#endif
         return 1;
     }
     if (!strcmp(cmd, "load")) {                  /* the render's share of the time, as measured on the host */
