@@ -1166,9 +1166,13 @@ static void pic_slide(const pic_t *p)
     rect(0, 0, 240, 240, night ? 0x141026u : 0xf6f2fbu, 256);
     rect(0, 0, 240, 34, night ? 0x2a1f4au : 0xb9a4ffu, 256);
     rect(0, 34, 240, 3, 0xff9ad5u, 256);
-    jp(JP_AGENDA, 20, 72, ink, 256);
-    for (i = 0; i < 3; i++)
-        jp(JP_A_1 + i, 24, 104 + i * 24, ink, 256);
+    if (p->hour == 3)                            /* (at the broadcast's end, the last slide) */
+        jp_mid(JP_THANKS, 120, 92, ink, 256);
+    else {
+        jp(JP_AGENDA, 20, 72, ink, 256);
+        for (i = 0; i < 3; i++)
+            jp(JP_A_1 + i, 24, 104 + i * 24, ink, 256);
+    }
     for (i = 0; i < 8; i++) {
         float X = (float)V[i][0] * ca - (float)V[i][2] * sa, Z = (float)V[i][0] * sa + (float)V[i][2] * ca;
         float Y = (float)V[i][1] * cb - Z * sb;
