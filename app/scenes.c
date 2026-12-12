@@ -278,11 +278,11 @@ static void rays(uint32_t t)
     int32_t y, k;
     float br = 0.75f + 0.25f * fm_sinf((float)t * 0.0004f);
     for (k = 0; k < 3; k++) {
-        int32_t x0 = 20 + k * 64, w = 16 + k * 8, a = (int32_t)((float)(24 - k * 5) * br);
+        int32_t x0 = 20 + k * 64, w = 16 + k * 8, a = (int32_t)((float)(32 - k * 6) * br);
         for (y = 0; y < 240; y++) {
             int32_t xc = x0 + y * 2 / 3, f = a * (260 - y) / 260;
             if (pxp(0, y))
-                hspan(xc - w / 2, xc + w / 2, y, 0xfff4e0u, f);
+                hspan(xc - w / 2, xc + w / 2, y, 0xffe2b4u, f);
         }
     }
 }
@@ -351,7 +351,8 @@ static void pic_haze(const pic_t *p)
     float t = (float)p->t * 0.001f;
     int32_t y, i;
     for (y = 0; y < H; y++)
-        hspan(0, W, y, grad3(y, 0, H, 0x2b2350u, 0x8d7bd6u, 0x9fe8f2u), 256);
+        hspan(0, W, y, p->hour == 1 ? grad3(y, 0, H, 0x05061au, 0x2b2350u, 0x4a3f8au) :
+                                      grad3(y, 0, H, 0x2b2350u, 0x8d7bd6u, 0x9fe8f2u), 256);
     for (i = 0; i < 4; i++) {
         int32_t ox = (int32_t)(fm_sinf(t * 0.11f + (float)i * 2.0f) * 14.0f) + (p->prog * 7 % 20);
         int32_t oy = (int32_t)(fm_cosf(t * 0.07f + (float)i) * 8.0f);
@@ -385,8 +386,8 @@ static void pic_mall(const pic_t *p)
     float d = p->s[2];
     for (y = 0; y < 150; y++)
         hspan(0, W, y, grad3(y, 0, 150, 0xfff1e6u, 0xffc9dfu, 0xe8b7e0u), 256);
-    for (i = 0; i < 5; i++)
-        rect(40 + i * 34, 8, 28, 22, 0xffffffu, 141);
+    for (i = 0; i < 5; i++)                      /* the skylights (at night, the dark) */
+        rect(40 + i * 34, 8, 28, 22, p->hour == 1 ? 0x0a0a24u : 0xffffffu, p->hour == 1 ? 256 : 141);
     for (r = 0; r < 9; r++) {
         int32_t y0 = 150 + (int32_t)(fm_powf((float)r / 9.0f, 1.8f) * 90.0f);
         int32_t y1 = 150 + (int32_t)(fm_powf((float)(r + 1) / 9.0f, 1.8f) * 90.0f);
@@ -576,7 +577,7 @@ static void pic_dialogs(const pic_t *p)
 {
     static const float WARN[3][2] = {{12, 38}, {20, 22}, {28, 38}};
     int32_t k, ph = (int32_t)(p->t * 6u / 1000u % 12u);
-    rect(0, 0, 240, 240, 0x6fb3b8u, 256);
+    rect(0, 0, 240, 240, p->hour == 1 ? 0x10262eu : 0x6fb3b8u, 256);
     for (k = 0; k < 12; k++) {
         int32_t X = -30 + (k * 12 + ph) % 280, Y = -10 + (k * 12 + ph) % 260;
         win(X, Y, 112, 54, JP_D_OK);
@@ -595,11 +596,15 @@ static void pic_desktop(const pic_t *p)
     float t = (float)p->t * 0.001f, cx, cy;
     int32_t y, i, k;
     for (y = 0; y < 240; y++)
-        hspan(0, 240, y, grad3(y, 0, 240, 0x7fb8ffu, 0xb9d8ffu, 0xf3e6ffu), 256);
+        hspan(0, 240, y, p->hour == 1 ? grad3(y, 0, 240, 0x050818u, 0x1c2458u, 0x3a3478u) :
+                                        grad3(y, 0, 240, 0x7fb8ffu, 0xb9d8ffu, 0xf3e6ffu), 256);
+    if (p->hour == 1)
+        moon(196, 34, 12, 6, 0xf4ecffu);
     for (i = 0; i < 6; i++) {
         int32_t ccx = (int32_t)((uint32_t)(i * 67) + p->t * 4u / 1000u) % 320 - 40, ccy = 40 + (i * 53) % 150;
         for (k = 0; k < 4; k++)
-            ellipse_fill(ccx + k * 12, ccy - (k % 2) * 6, 16, 10, 0xffffffu, 205);
+            ellipse_fill(ccx + k * 12, ccy - (k % 2) * 6, 16, 10, p->hour == 1 ? 0x8a8ab8u : 0xffffffu,
+                         p->hour == 1 ? 90 : 205);
     }
     for (i = 0; i < 4; i++) {
         int32_t iy = 62 + i * 42;
@@ -622,8 +627,8 @@ static void pic_escalator(const pic_t *p)
     int32_t y, i, e;
     for (y = 0; y < 240; y++)
         hspan(0, 240, y, grad3(y, 0, 240, 0xfff4eau, 0xffd0e4u, 0xe6c6f0u), 256);
-    for (i = 0; i < 4; i++)
-        rect(150 + i * 20, 0, 12, 240, 0xffffffu, 128);
+    for (i = 0; i < 4; i++)                      /* the tall windows (at night, the dark) */
+        rect(150 + i * 20, 0, 12, 240, p->hour == 1 ? 0x1a1a40u : 0xffffffu, p->hour == 1 ? 180 : 128);
     for (e = 0; e < 2; e++) {
         float ox = 20.0f + (float)(e * 46), oy = 230.0f, rot = -0.62f, cr = fm_cosf(rot), sr = fm_sinf(rot), st;
         float ph = t * 10.0f - (float)(int32_t)(t * 10.0f / 12.0f) * 12.0f;   /* the steps: up one, down the other */
