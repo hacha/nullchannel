@@ -1097,6 +1097,14 @@ static float sw(float b)                         /* the off eighths a little lat
 static uint32_t at(float beats) { return c.t0 + (uint32_t)(beats * c.beat); }
 static void note(float b, int patch, int m, float len, float vel)   /* at beat b, len beats */
 {
+    if (hour == 1 && (patch == P_BRASS || patch == P_MAR)) {   /* night, softer: the brass on the piano, the marimba
+                                                  * on the vibraphone (as loud as they were) */
+        vel *= patch == P_BRASS ? 0.45f : 1.7f;
+        patch = patch == P_BRASS ? P_EP : P_VIB;
+    } else if (hour == 2 && patch == P_LEAD) {   /* morning: the line on the vibraphone */
+        vel *= 1.07f;
+        patch = P_VIB;
+    }
     ev_add(at(b), K_NOTE, patch, m, (uint32_t)(len * c.beat), vel, c.r, 0);
 }
 static void drum(float b, int kind, int p, float vel, float late)   /* late: seconds after the beat, unslowed */
