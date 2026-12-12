@@ -667,8 +667,9 @@ static void pic_song(const pic_t *p)
     if (p->hour == 1)                            /* night: a moon instead */
         moon(150, 50, 18, 9, 0xf4ecffu);
     else
-    for (y = hz - 50; y < hz; y++) {             /* the sun: its top half, cut in bands toward the horizon */
-        int32_t dy = hz - 6 - y, w;
+    for (y = hz - 50; y < hz; y++) {             /* the sun: its top half, cut in bands toward the horizon (at
+                                                  * the broadcast's end, set: a sliver) */
+        int32_t dy = (p->hour == 3 ? hz + 26 : hz - 6) - y, w;
         if (dy < 0 || dy > 44)
             continue;
         w = (int32_t)fm_sqrtf((float)(44 * 44 - dy * dy));
@@ -692,8 +693,8 @@ static void pic_song(const pic_t *p)
         line_a((float)(120 + i * 4), (float)hz, (float)(120 + i * 40), (float)H, 0xff9ad5u, 140);
     poly_fill(BUST, 22, BUST_DX, BUST_DY, bust_shade);
     quad(74 + BUST_DX, 102 + BUST_DY, 79 + BUST_DX, 99 + BUST_DY, 83 + BUST_DX, 103 + BUST_DY, 0, 0x462864u, 115);
-    glint(p->hour == 1 ? 158.0f : 166.0f, p->hour == 1 ? 40.0f : 104.0f, 11, p->ring_ms, 0xfffaf0u);   /* (a bell: on the sun,
-                                                  * the moon) */
+    glint(p->hour == 1 ? 158.0f : 166.0f, p->hour == 1 ? 40.0f : p->hour == 3 ? 132.0f : 104.0f, 11, p->ring_ms,
+          0xfffaf0u);                            /* (a bell: on the sun, the moon) */
 }
 
 /* CH 06: layers in a haze. Windows nobody opened drift over a pale sky, see-through */
@@ -892,9 +893,9 @@ static void pic_water(const pic_t *p)
     if (p->hour == 1)                            /* night: a moon high, its road pale */
         moon(120, 46, 16, -8, 0xf4ecffu);
     else
-        for (y = hz - 34; y < hz; y++) {
-            int32_t dy = hz - 4 - y, w;
-            if (dy < 0)
+        for (y = hz - 34; y < hz; y++) {         /* (at the broadcast's end, set: a sliver) */
+            int32_t dy = (p->hour == 3 ? hz + 18 : hz - 4) - y, w;
+            if (dy < 0 || dy > 30)
                 continue;
             w = (int32_t)fm_sqrtf((float)(30 * 30 - dy * dy));
             hspan(120 - w, 120 + w, y, 0xffd3a0u, 256);
@@ -906,7 +907,8 @@ static void pic_water(const pic_t *p)
         int32_t x0 = (int32_t)(120.0f - w / 2.0f + fm_sinf(t + (float)i) * 3.0f);
         rect(x0, hz + 4 + i * 7, (int32_t)w, 2,
              p->hour == 1 ? 0xd8dcffu : 0xff0000u | (uint32_t)(190 - i * 6) << 8 | (uint32_t)(170 + i * 3),
-             (int32_t)((p->hour == 1 ? 0.55f - 0.035f * (float)i : 0.8f - 0.05f * (float)i) * 256.0f));
+             (int32_t)((p->hour == 1 ? 0.55f - 0.035f * (float)i : 0.8f - 0.05f * (float)i) *
+                       (p->hour == 3 ? 150.0f : 256.0f)));
     }
     if (p->ring_ms < 2600u) {                    /* a bell: rings spread on the water, somewhere near the road */
         uint32_t h = p->rings * 2654435761u;
