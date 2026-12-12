@@ -801,10 +801,14 @@ static void pic_corp(const pic_t *p)
         }
     }
     rect(0, 214, W, 16, 0x120a2au, 256);
-    tw = JP[JP_TICKER].w;
-    x0 = W - (int32_t)((p->t * 28u / 1000u) % (uint32_t)tw);
-    jp(JP_TICKER, x0, 226, 0xffe58fu, 256);
-    jp(JP_TICKER, x0 + tw, 226, 0xffe58fu, 256);
+    {
+        const int tk = p->hour == 3 ? JP_TICKER_END : JP_TICKER;   /* (at the broadcast's end, the day's business
+                                                  * over) */
+        tw = JP[tk].w;
+        x0 = W - (int32_t)((p->t * 28u / 1000u) % (uint32_t)tw);
+        jp(tk, x0, 226, 0xffe58fu, 256);
+        jp(tk, x0 + tw, 226, 0xffe58fu, 256);
+    }
 }
 
 /* ---------------------------------------------- the other programmes --- */
@@ -1014,12 +1018,14 @@ static void pic_desktop(const pic_t *p)
 /* CH 09 (2): an escalator nobody rides, two of them, going */
 static void pic_escalator(const pic_t *p)
 {
-    float t = (float)p->t * 0.001f, d = p->s[2];
+    const int shut = p->hour == 3;               /* (at the broadcast's end, closed: the steps stopped, the
+                                                  * windows dark, the lights low) */
+    float t = shut ? 1.15f : (float)p->t * 0.001f, d = p->s[2];
     int32_t y, i, e;
     for (y = 0; y < 240; y++)
         hspan(0, 240, y, grad3(y, 0, 240, 0xfff4eau, 0xffd0e4u, 0xe6c6f0u), 256);
     for (i = 0; i < 4; i++)                      /* the tall windows (at night, the dark) */
-        rect(150 + i * 20, 0, 12, 240, p->hour == 1 ? 0x1a1a40u : 0xffffffu, p->hour == 1 ? 180 : 128);
+        rect(150 + i * 20, 0, 12, 240, p->hour & 1 ? 0x1a1a40u : 0xffffffu, p->hour & 1 ? 180 : 128);
     for (e = 0; e < 2; e++) {
         float ox = 20.0f + (float)(e * 46), oy = 230.0f, rot = -0.62f, cr = fm_cosf(rot), sr = fm_sinf(rot), st;
         float ph = t * 10.0f - (float)(int32_t)(t * 10.0f / 12.0f) * 12.0f;   /* the steps: up one, down the other */
@@ -1041,6 +1047,9 @@ static void pic_escalator(const pic_t *p)
     }
     palm(205, 230);
     rect(0, 0, 240, 240, 0xfff0fau, (int32_t)((0.2f + d * 0.35f) * 256.0f));
+    if (shut)
+        for (y = 0; y < 240; y++)
+            hspan(0, 240, y, 0x1a1030u, 70 + y * 40 / 240);
 }
 
 /* CH 09 (3): inside the lift, the floors going by */
