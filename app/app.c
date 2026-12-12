@@ -553,8 +553,9 @@ static void look_make(look_t *lk, uint32_t now)
 static uint32_t draw_ms;
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
 #include <time.h>
-static double dr_ns[NC_NCH * NPROG];
-static uint32_t dr_n[NC_NCH * NPROG];
+static double dr_ns[NC_NCH * NPROG + 6];         /* (after the programmes: the commercials' three, the station's
+                                                  * name, the test card, the weak signal) */
+static uint32_t dr_n[NC_NCH * NPROG + 6];
 #endif
 static void draw(uint32_t now)
 {
@@ -616,18 +617,22 @@ static void draw(uint32_t now)
             cv_oy = -((y0 + roll) % 240);        /* rolling: the picture slides up, black where it has run out */
             static void (*const PIC[NC_NCH * 3])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide};
-            if (pc.cm_at)                        /* the morning's commercial: a cut to it, and back */
-                pic_cm(now - pc.cm_at, pc.cm_kind);
-            else if (pc.id_at)                   /* the night's station name */
-                pic_ident(now - pc.id_at);
-            else
-                PIC[ui.ch * 3 + ui.prog % 3](&p);
-            if (p.hour == 1)                     /* the hour's own */
-                stars(p.t);
-            else if (p.hour == 2)
-                rays(p.t);
-            if (pc.card > 0.0f)
-                testcard((int32_t)(pc.card * pc.card * 256.0f));
+            if (pc.card >= 1.0f)                 /* the test card, whole: nothing under it drawn */
+                testcard(256);
+            else {
+                if (pc.cm_at)                    /* the morning's commercial: a cut to it, and back */
+                    pic_cm(now - pc.cm_at, pc.cm_kind);
+                else if (pc.id_at)               /* the night's station name */
+                    pic_ident(now - pc.id_at);
+                else
+                    PIC[ui.ch * 3 + ui.prog % 3](&p);
+                if (p.hour == 1)                 /* the hour's own */
+                    stars(p.t);
+                else if (p.hour == 2)
+                    rays(p.t);
+                if (pc.card > 0.0f)
+                    testcard((int32_t)(pc.card * pc.card * 256.0f));
+            }
             cv_oy = -y0;
         }
         if (now < ui.slip_until) {               /* a key: a strip of the picture slips sideways for a moment */
@@ -840,7 +845,8 @@ void app_frame(void)
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
         clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t1);   /* (the drawing's time on the host, by programme: drawstats) */
         if (ui.on && !ui.boot_until && !nc_static) {
-            int k = ui.ch * NPROG + ui.prog;
+            int k = pc.cm_at ? NC_NCH * NPROG + pc.cm_kind : pc.id_at ? NC_NCH * NPROG + 3 :
+                    pc.card > 0.0f ? NC_NCH * NPROG + 4 : nc_weak > 0.01f ? NC_NCH * NPROG + 5 : ui.ch * NPROG + ui.prog;
             dr_ns[k] += (double)(t1.tv_sec - t0.tv_sec) * 1e9 + (double)(t1.tv_nsec - t0.tv_nsec);
             dr_n[k]++;
         }
@@ -975,10 +981,14 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     if (!strcmp(cmd, "drawstats")) {             /* the drawing's mean time on the host, by programme (us) */
 #if !defined __EMSCRIPTEN__
         int k;
-        for (k = 0; k < NC_NCH * NPROG; k++)
-            if (dr_n[k])
+        static const char *const X[6] = {"cm pedestal", "cm sphere", "cm window", "station name", "test card",
+                                         "weak signal"};
+        for (k = 0; k < NC_NCH * NPROG + 6; k++)
+            if (dr_n[k] && k < NC_NCH * NPROG)
                 printf("draw ch %d prog %2d: %6.0f us over %u\n", k / NPROG, k % NPROG, dr_ns[k] / dr_n[k] / 1000.0,
                        dr_n[k]);
+            else if (dr_n[k])
+                printf("draw %s: %6.0f us over %u\n", X[k - NC_NCH * NPROG], dr_ns[k] / dr_n[k] / 1000.0, dr_n[k]);
 #endif
         return 1;
     }
