@@ -692,6 +692,14 @@ void app_frame(void)
     }
     if (ui.page >= 0 && (int32_t)(now - ui.page_until) >= 0)
         page_close(now);
+    {
+        static uint32_t records;
+        if (records != nc_records) {             /* the programme's next record: its channel and number, a moment */
+            records = nc_records;
+            if (ui.on && !ui.boot_until)
+                ui.osd_until = now + 2500u;
+        }
+    }
     if (!set.autozap)
         ui.next_zap = now + 60000u;
     if (ui.page >= 0 && (int32_t)(ui.next_zap - now) < 5000)   /* (not while a page is open) */

@@ -46,3 +46,4 @@ extern volatile float nc_speed;          /* the record's speed, of its own (slow
 extern volatile float nc_fade;           /* the record's level (ending: to 0) */
 extern volatile float nc_drag;           /* the tape held back now, 0..1 */
 extern volatile float nc_muf;            /* the muffle, 0 open .. 1 shut */
+extern volatile uint32_t nc_records;     /* records begun after another ended (a programme's next), since boot */

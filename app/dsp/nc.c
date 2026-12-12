@@ -1621,7 +1621,7 @@ static float g_out = 0.0f;
 volatile uint8_t nc_stuck, nc_static, nc_busy;
 volatile uint32_t nc_lingers, nc_notes;
 volatile float nc_level, nc_speed = 1.0f, nc_fade = 1.0f, nc_drag, nc_muf;
-volatile uint32_t nc_pass_rec, nc_pass_again;
+volatile uint32_t nc_pass_rec, nc_pass_again, nc_records;
 
 static int playable(int ch, int prog) { (void)ch; (void)prog; return 1; }
 
@@ -1992,6 +1992,7 @@ static void chunk(float *l, float *r, uint32_t n)
         uint32_t t1 = now + (uint32_t)(0.04f * SR);   /* (after the last record's sounds are let go) */
         float ge = g_end;
         trk[rec_slot]++;
+        nc_records++;
         tune_in(cur_ch, cur_prog, t1);
         g_rec = 0.0f;                            /* rising to the record's first note */
         g_end = ge;                              /* the tape cleared (the last record's echoes) before it is read: */
