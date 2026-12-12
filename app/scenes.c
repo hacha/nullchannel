@@ -723,8 +723,20 @@ static void pic_mall(const pic_t *p)
     float d = p->s[2];
     for (y = 0; y < 150; y++)
         hspan(0, W, y, grad3(y, 0, 150, 0xfff1e6u, 0xffc9dfu, 0xe8b7e0u), 256);
+    const int shut = p->hour == 3;               /* (at the broadcast's end the mall has closed: the dark in the
+                                                  * skylights, a shutter half down, the lights low) */
     for (i = 0; i < 5; i++)                      /* the skylights (at night, the dark) */
-        rect(40 + i * 34, 8, 28, 22, p->hour == 1 ? 0x0a0a24u : 0xffffffu, p->hour == 1 ? 256 : 141);
+        rect(40 + i * 34, 8, 28, 22, p->hour & 1 ? 0x0a0a24u : 0xffffffu, p->hour & 1 ? 256 : 141);
+    if (shut) {
+        rect(76, 44, 88, 106, 0x6a5878u, 256);   /* the shop behind, its light off */
+        for (y = 44; y < 112; y += 4) {          /* the shutter's slats */
+            rect(78, y, 84, 3, 0xd8cce0u, 256);
+            rect(78, y + 3, 84, 1, 0xa898b8u, 256);
+        }
+        rect(78, 112, 84, 3, 0x8a7a9au, 256);
+        rect(76, 44, 2, 106, 0xc0b0cau, 256);
+        rect(162, 44, 2, 106, 0xc0b0cau, 256);
+    }
     for (r = 0; r < 9; r++) {
         int32_t y0 = 150 + (int32_t)(fm_powf((float)r / 9.0f, 1.8f) * 90.0f);
         int32_t y1 = 150 + (int32_t)(fm_powf((float)(r + 1) / 9.0f, 1.8f) * 90.0f);
@@ -748,6 +760,9 @@ static void pic_mall(const pic_t *p)
     for (y = 0; y < H; y++)                      /* the mist */
         hspan(0, W, y, lerpc(0xfff0fau, 0xffdcf0u, y * 256 / H),
               (int32_t)(256.0f * ((0.15f + d * 0.35f) + ((0.05f + d * 0.2f) - (0.15f + d * 0.35f)) * (float)y / (float)H)));
+    if (shut)
+        for (y = 0; y < H; y++)
+            hspan(0, W, y, 0x1a1030u, 70 + y * 40 / H);
 }
 
 /* CH 12: a company that is not. A globe turning, its name, graphs of nothing, a ticker that reassures */
