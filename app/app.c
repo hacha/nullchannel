@@ -427,11 +427,15 @@ static void picture_time(uint32_t now)
         pc.card = fm_clampf(pc.card + (on ? rdt / 1200.0f : -rdt / 400.0f), 0.0f, 1.0f);
     }
     {
-        int pic = ui.ch * 3 + ui.prog % 3;        /* (the water: its cymbal; the desktop: its keys; the rest, bells) */
-        uint32_t heard = pic == 1 ? nc_crashes : pic == 5 ? nc_keys : nc_bells, apart = pic == 5 ? 200u : 1500u;
-        if (pic != pc.src) {                     /* (another picture: its own sounds from now) */
-            pc.src = pic;
+        int pic = ui.ch * 3 + ui.prog % 3;        /* (the water: its cymbal, at night when it rests every fourth bar;
+                                                  * the desktop: its keys; the rest, bells) */
+        uint32_t heard = pic == 1 ? (ui.prog / 3 == 1 ? nc_bars / 4u : nc_crashes) : pic == 5 ? nc_keys : nc_bells,
+                 apart = pic == 5 ? 200u : 1500u;
+        if (pic + 12 * (ui.prog / 3) != pc.src) {   /* (another picture, or hour: its own sounds from now) */
+            pc.src = pic + 12 * (ui.prog / 3);
             pc.bells = heard;
+            pc.ring_at = 0;
+            pc.in_bar = 0;
         }
         if (pc.bars != nc_bars) {
             pc.bars = nc_bars;

@@ -3,7 +3,7 @@
 # between records. CH06 programme 7 (the morning): tuned in, a commercial first, then the record; later, between
 # records, another. CH03 programme 10 (the broadcast's end, from power-on): the test card between its first two
 # records. Each comes and goes; nothing not finite, nothing clipped. (The waits are where these fell when this was
-# written, measured: a commercial at 1-7 s and 516-522 s; the card at 205-209 s. If the chances change, measure
+# written, measured: a commercial at 1-7 s and 293-299 s; the card at 205-209 s. If the chances change, measure
 # again: sample "expect cm <0", "expect card <0" each second.)
 wait 500
 tap GLO
@@ -17,7 +17,7 @@ expect cm 1
 expect cms 1
 wait 8000
 expect cm 0
-wait 508000
+wait 285000
 expect cm 1
 expect cms 2
 wait 9000

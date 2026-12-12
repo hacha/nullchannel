@@ -138,6 +138,8 @@ static void ellipse(float cx, float cy, float rx, float ry, uint32_t c, int32_t 
 static void ellipse_fill(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint32_t c, int32_t a)
 {
     int32_t j;
+    if (rx < 0 || ry < 1)                        /* (nothing to fill) */
+        return;
     for (j = -ry; j <= ry; j++) {
         int32_t w = (int32_t)((float)rx * fm_sqrtf(1.0f - (float)(j * j) / (float)(ry * ry)) + 0.5f);
         hspan(cx - w, cx + w + 1, cy + j, c, a);
@@ -235,9 +237,9 @@ typedef struct {
                                                   * has slid to its next point, 0..1; the chart's middle and
                                                   * scale (px a step; eased, so it doesn't jump) */
     const uint8_t *lv_hist;                      /* the level, a point every 0.8 s: [0] oldest .. [9] now */
-    uint32_t bells, rings, ring_ms;
-    int32_t in_bar;                              /* the sounds answered since this bar began */              /* the records' bells so far; their rings (a bell or a few close
+    uint32_t bells, rings, ring_ms;              /* the records' bells so far; their rings (a bell or a few close
                                                   * together, a chime); since the last ring began (ms) */
+    int32_t in_bar;                              /* the sounds answered since this bar began */
     uint32_t stuck_ms;                           /* how long the fragment has held */
     const float *s;
 } pic_t;
@@ -350,7 +352,8 @@ static void cm_pedestal(uint32_t ms)
     }
     if (ms > 1600u) {                            /* the badge, popping */
         float q = (float)(ms - 1600u) * (1.0f / 180.0f), r = q < 1.0f ? q * 21.0f : 18.0f + 3.0f * fm_maxf(0.0f, 1.0f - (q - 1.0f));
-        ellipse_fill(190, 110, (int32_t)r, (int32_t)r, 0xffd23au, 256);
+        if (r >= 1.0f)
+            ellipse_fill(190, 110, (int32_t)r, (int32_t)r, 0xffd23au, 256);
         if (q >= 1.0f)
             jp_mid(JP_CM_BADGE, 190, 114, 0xe0285au, 256);
     }

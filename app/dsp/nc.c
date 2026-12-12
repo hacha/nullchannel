@@ -973,6 +973,8 @@ static float cm_g;                               /* (the level it takes when the
 static uint32_t cm_from;                         /* when it begins: the set's speaker widens then, not before (a
                                                   * jingle's fragment before it stays as it was) */
 static uint8_t cm_on;
+static float jb_g0, jb_down;                     /* the set's level at the chunk's start; going down by (a sample),
+                                                  * back to a jingle's after a commercial (0: not going) */
 static uint32_t weak_at, weak_len;               /* the broadcast's end: the signal weak from, for (0: none) */
 static float weak, weak0;                        /* how weak now, 0..1; at the chunk's start */
 volatile float nc_weak;
@@ -1717,11 +1719,18 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     st_cur = &STYLE[st_kind];
     pd_cur = &PROD[st_kind];
     hour = (prog % 12 + 12) % 12 / 3;
-    if (cm_end) {                                /* (a commercial cut off) */
+    if (cm_end) {                                /* (a commercial cut off: its notes let go, 30 ms; the set's level
+                                                  * down in 60 ms, before a jingle's fragment could come) */
+        int i;
+        for (i = 0; i < NC_NVOICE + NTAIL; i++)
+            if (vo[i].on && vo[i].bus) {
+                vo[i].stage = 2;
+                vo[i].r_k = tc(0.03f);
+            }
         cm_end = 0;
         cm_on = 0;
-        svf_set(&jb_bp, 1800.0f, 1.4f);
-        jb_g = 0.9f;
+        if (jb_g > 0.9f)
+            jb_down = (jb_g - 0.9f) / (0.06f * SR);
     }
     cm_had = 0;
     card_until = 0;
@@ -1773,12 +1782,31 @@ volatile uint8_t nc_cm;
 volatile uint32_t nc_cms, nc_ids;
 volatile uint8_t nc_id;
 
-static void cm_play(uint32_t t0, int tempo)      /* the morning: a commercial from t0, through the set (13.5 beats:
-                                                  * two bars, a tag, the chord held) */
+static uint32_t cm_r;                            /* the commercial's own chance (not the record's: a record after
+                                                  * one is as it would be without) */
+static int cm_irand(int n)
+{
+    cm_r = cm_r * 1664525u + 1013904223u;
+    return (int)((cm_r >> 8) % (uint32_t)n);
+}
+static float cm_frand(void)
+{
+    cm_r = cm_r * 1664525u + 1013904223u;
+    return (float)(cm_r >> 8) * (1.0f / 16777216.0f);
+}
+
+static void cm_play(uint32_t t0, int tempo, uint32_t seed)   /* the morning: a commercial from t0, through the set
+                                                  * (13.5 beats: two bars, a tag, the chord held) */
 {
     static const int8_t PR[4][4] = {{0, 3, 4, 0}, {0, 5, 3, 4}, {3, 4, 2, 5}, {0, 2, 3, 4}};
     static const int8_t TAG[4][4] = {{0, 4, 7, 12}, {7, 4, 7, 12}, {0, 7, 12, 16}, {4, 7, 9, 12}};
-    int i, k, b, q = irand(4), tg = irand(4), key = 53 + irand(7), d = 2 + irand(3);
+    int i, k, b, q, tg, key, d;
+    uint32_t sd = ev_sd;                         /* (the record's events after: their chances as without) */
+    cm_r = seed;
+    q = cm_irand(4);
+    tg = cm_irand(4);
+    key = 53 + cm_irand(7);
+    d = 2 + cm_irand(3);
     float bt = 60.0f / (float)tempo * SR;        /* a beat (samples) */
     for (b = 0; b < 4; b++) {                    /* the two bars: a chord each two beats, the bass under, a bell
                                                   * figure over */
@@ -1792,9 +1820,9 @@ static void cm_play(uint32_t t0, int tempo)      /* the morning: a commercial fr
         ev_add(tb, K_SET, P_BASS, root, (uint32_t)(bt * 0.45f), 0.9f, 1, 0);
         ev_add(tb + (uint32_t)bt, K_SET, P_BASS, root + 12, (uint32_t)(bt * 0.4f), 0.7f, 1, 0);
         for (i = 0; i < 4; i++)
-            if (frand() < 0.7f) {
+            if (cm_frand() < 0.7f) {
                 static const int8_t STEP[5] = {-2, -1, 1, 1, 2};
-                d += STEP[irand(5)];
+                d += STEP[cm_irand(5)];
                 d = d < 0 ? 0 : d > 7 ? 7 : d;
                 ev_add(tb + (uint32_t)(bt * 0.5f * (float)i), K_SET, P_BELL, key + 24 + PENT[d % 5] + 12 * (d / 5),
                        (uint32_t)(bt * 0.4f), 0.5f, 1, 0);
@@ -1814,14 +1842,19 @@ static void cm_play(uint32_t t0, int tempo)      /* the morning: a commercial fr
     cm_from = t0;                                /* (the set's speaker then: wider than a jingle's fragment) */
     cm_g = 6.3f;
     cm_id = 0;
+    ev_sd = sd;
     nc_cms++;
 }
 
-static void id_play(uint32_t t0)                 /* the night: the station's name, through the set (a slow chord of
-                                                  * bells up, held; four seconds or so) */
+static void id_play(uint32_t t0, uint32_t seed)  /* the night: the station's name, through the set (a slow chord
+                                                  * of bells up, held; four seconds or so) */
 {
     static const int8_t ID[3][5] = {{0, 7, 12, 16, 19}, {0, 4, 11, 14, 19}, {2, 9, 12, 16, 21}};
-    int i, q = irand(3), key = 51 + irand(6);
+    int i, q, key;
+    uint32_t sd = ev_sd;
+    cm_r = seed;
+    q = cm_irand(3);
+    key = 51 + cm_irand(6);
     for (i = 0; i < 5; i++)
         ev_add(t0 + (uint32_t)(0.32f * SR * (float)i), K_SET, P_BELL, key + 24 + ID[q][i], (uint32_t)(0.5f * SR), 0.55f,
                1, 0);
@@ -1831,6 +1864,7 @@ static void id_play(uint32_t t0)                 /* the night: the station's nam
     cm_id = 1;
     cm_from = t0;
     cm_g = 14.0f;
+    ev_sd = sd;
     nc_ids++;
 }
 
@@ -2042,9 +2076,9 @@ static void chunk(float *l, float *r, uint32_t n)
             t_src = playable(ch, pr) ? 1.0f : 0.0f;
         }
         if (tempo > 0)
-            cm_play(at0, tempo);
+            cm_play(at0, tempo, u);
         else if (tempo < 0)
-            id_play(at0);
+            id_play(at0, u);
         else if (late)
             card_until = at0 + late - (uint32_t)(0.5f * SR);
         cur_ch = ch;
@@ -2144,16 +2178,26 @@ static void chunk(float *l, float *r, uint32_t n)
     }
     g_wx += ((frz && frz_rate < 1.0f ? 0.45f : 0.0f) - g_wx) * fm_minf(1.0f, (float)n / (1.5f * SR));
     nc_busy = (uint8_t)(pr_mode != PR_PLAY || lingering || rec_ending || (int32_t)(busy_until - now) > 0);
+    jb_g0 = jb_g;                                /* (followed through the chunk, sample by sample) */
     if (cm_end && !cm_on && (int32_t)(now + n - cm_from) >= 0) {   /* the commercial begins (this chunk) */
         cm_on = 1;
         svf_set(&jb_bp, 1400.0f, 0.55f);
         jb_g = cm_g;
+        jb_down = 0.0f;
     }
-    if (cm_end && (int32_t)(now - cm_end) >= 0) {   /* the commercial over */
+    if (cm_end && (int32_t)(now - cm_end) >= 0) {   /* the commercial over: its last notes fading, the set's level
+                                                  * back down over 0.8 s, then its speaker as it was */
         cm_end = 0;
         cm_on = 0;
-        svf_set(&jb_bp, 1800.0f, 1.4f);
-        jb_g = 0.9f;
+        jb_down = (jb_g - 0.9f) / (0.8f * SR);
+    }
+    if (jb_down > 0.0f) {
+        jb_g -= jb_down * (float)n;
+        if (jb_g <= 0.9f) {
+            jb_g = 0.9f;
+            jb_down = 0.0f;
+            svf_set(&jb_bp, 1800.0f, 1.4f);
+        }
     }
     nc_cm = cm_on && !cm_id;
     nc_id = cm_on && cm_id;
@@ -2161,10 +2205,11 @@ static void chunk(float *l, float *r, uint32_t n)
                                                   * commercial first, now and then; the night: the station's name */
         cm_had = 1;
         if (frand() < (hour == 2 ? 0.5f : 0.4f)) {
+            uint32_t sd = rnd();                 /* (the record's chance: the next record draws its own again) */
             if (hour == 2)
-                cm_play(now + (uint32_t)(0.3f * SR), 120 + irand(16));
+                cm_play(now + (uint32_t)(0.3f * SR), 120 + irand(16), sd);
             else
-                id_play(now + (uint32_t)(0.3f * SR));
+                id_play(now + (uint32_t)(0.3f * SR), sd);
             rec_next = cm_end + (uint32_t)(0.8f * SR);
         }
     }
@@ -2379,7 +2424,7 @@ static void chunk(float *l, float *r, uint32_t n)
                 st = svf_bp(&st_bp, noise()) * 0.12f * wk;
                 gw = 1.0f - 0.45f * wk;
             }
-            st += svf_bp(&jb_bp, jb[j]) * jb_g;
+            st += svf_bp(&jb_bp, jb[j]) * (jb_g0 == jb_g ? jb_g : jb_g0 + (jb_g - jb_g0) * (float)j / (float)n);
             out_l = (nw_l2 * gw + st) * g_out * 0.7f;
             out_r = (nw_r2 * gw + st) * g_out * 0.7f;
         }
@@ -2394,7 +2439,8 @@ static void chunk(float *l, float *r, uint32_t n)
     }
     if (card_until && (int32_t)(now - card_until) >= 0)
         card_until = 0;
-    nc_between = rec_next != 0;
+    nc_between = rec_next != 0 && !lingering;    /* (a dissolve's smear, a stopped tape's last moment: still the
+                                                  * record) */
     nc_card = card_until != 0;
     nc_speed = rate_now() / song.r * (frz && frz_dec ? frz_vs : 1.0f);
     nc_fade = g_rec * g_end * (frz && frz_dec ? stop_g : 1.0f);

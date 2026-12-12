@@ -49,7 +49,7 @@ extern volatile float nc_drag;           /* the tape held back now, 0..1 */
 extern volatile float nc_muf;            /* the muffle, 0 open .. 1 shut */
 extern volatile float nc_weak;           /* the broadcast's end: the signal weak a moment, 0..1 */
 extern volatile uint32_t nc_weaks;       /* such moments, since boot */
-extern volatile uint32_t nc_records;
+extern volatile uint32_t nc_records;     /* records begun after another ended (a programme's next), since boot */
 extern volatile uint8_t nc_between;      /* a record has ended, the next not begun */
 extern volatile uint8_t nc_card;         /* the broadcast's end, just tuned in: the test card before the record */
 extern volatile uint8_t nc_cm;           /* the morning: a commercial on now */
@@ -59,4 +59,4 @@ extern volatile uint32_t nc_ids;         /* such, since boot */
 extern volatile uint32_t nc_bells;       /* the records' bells struck (chimes, floors, transitions), since boot */
 extern volatile uint32_t nc_keys;        /* their electric piano's notes */
 extern volatile uint32_t nc_crashes;     /* their cymbals */
-extern volatile uint32_t nc_bars;        /* bars begun (a little before each is heard) */     /* records begun after another ended (a programme's next), since boot */
+extern volatile uint32_t nc_bars;        /* bars begun (a little before each is heard) */
