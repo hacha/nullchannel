@@ -382,6 +382,9 @@ static struct {
     uint32_t bars;                               /* the bars begun, seen */
     int32_t in_bar;                              /* the sounds heard since this bar began */
     uint32_t cm_at;                              /* the morning: a commercial began (0: none on) */
+    uint32_t cm_seq;                             /* the commercials seen: each the next of three (from a chance one) */
+    int cm_kind;
+    uint32_t cms;                                /* the commercials begun, seen */
 } pc;
 static void picture_time(uint32_t now)
 {
@@ -443,8 +446,13 @@ static void picture_time(uint32_t now)
             pc.bell_last = now;
         }
     }
-    if (nc_cm && !pc.cm_at)
+    if (nc_cm && (!pc.cm_at || pc.cms != nc_cms)) {   /* (one begun: one cut off for another, too) */
+        pc.cms = nc_cms;
         pc.cm_at = now ? now : 1u;
+        if (!pc.cm_seq)
+            pc.cm_seq = 1u + glrnd() % 3u;
+        pc.cm_kind = (int)(pc.cm_seq++ % 3u);
+    }
     else if (!nc_cm)
         pc.cm_at = 0;
     if (pc.again_n != nc_pass_again) {
@@ -597,7 +605,7 @@ static void draw(uint32_t now)
             static void (*const PIC[NC_NCH * 3])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide};
             if (pc.cm_at)                        /* the morning's commercial: a cut to it, and back */
-                pic_cm(now - pc.cm_at);
+                pic_cm(now - pc.cm_at, pc.cm_kind);
             else
                 PIC[ui.ch * 3 + ui.prog % 3](&p);
             if (p.hour == 1)                     /* the hour's own */

@@ -312,8 +312,8 @@ static void glint(float x, float y, int32_t r, uint32_t ms, uint32_t c)   /* a b
     }
 }
 
-/* the morning's commercial: a pedestal in a light, nothing on it; what is new, and that it was what you wanted */
-static void pic_cm(uint32_t ms)
+/* the morning's commercials. A pedestal in a light, nothing on it: what is new, and that it was what you wanted */
+static void cm_pedestal(uint32_t ms)
 {
     static const int8_t SP[5][3] = {{-30, -14, 0}, {26, -22, 5}, {4, -34, 9}, {-12, -4, 3}, {38, -6, 7}};
     int32_t y, x, i, a;
@@ -358,6 +358,100 @@ static void pic_cm(uint32_t ms)
         a = ms < 4700u ? (int32_t)(ms - 4300u) * 256 / 400 : 256;
         jp_mid(JP_CM_LINE, 120, 232, 0x5a3a8au, a);
     }
+}
+
+static int32_t cm_in(uint32_t ms, uint32_t at, uint32_t len)   /* 0 .. 256 from at, over len (ms) */
+{
+    return ms <= at ? 0 : ms >= at + len ? 256 : (int32_t)(ms - at) * 256 / (int32_t)len;
+}
+
+/* a sphere, floating: smoother still, and that it never changes */
+static void cm_sphere(uint32_t ms)
+{
+    const int32_t R = 38;
+    int32_t y, r, i, a;
+    float cy = 112.0f + 5.0f * fm_sinf((float)ms * 0.0021f);
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0xe6eeffu, 0xfdf8ffu, 0xd6c6f6u), 256);
+    for (y = 186; y < H; y += 6)                 /* the floor's sheen */
+        hspan(0, W, y, 0xffffffu, 60);
+    for (i = 0; i < 2; i++) {                    /* rings spreading from under it */
+        float q = (float)((ms + (uint32_t)i * 1100u) % 2200u) * (1.0f / 2200.0f);
+        ellipse(120.0f, 196.0f, 20.0f + q * 70.0f, 4.0f + q * 12.0f, 0xffffffu, (int32_t)((1.0f - q) * 180.0f));
+    }
+    ellipse_fill(120, 196, 30 - (int32_t)(cy - 112.0f), 5, 0x8a7ab8u, 80);
+    for (r = R; r >= 2; r -= 2) {                /* lit from the upper left */
+        int32_t off = (R - r) * 9 / 20;
+        ellipse_fill(120 - off, (int32_t)cy - off, r, r, lerpc(0x9283e6u, 0xffffffu, (R - r) * 256 / R), 256);
+    }
+    ellipse(120.0f, cy, (float)R, (float)R, 0xffffffu, 110);
+    glint(104.0f, cy - 18.0f, 8, ms % 1800u, 0xffffffu);
+    a = cm_in(ms, 400u, 250u);
+    if (a) {
+        jp_mid(JP_CM_SMOOTH, 122, 52, 0xb8a8e8u, a / 2);
+        jp_mid(JP_CM_SMOOTH, 120, 50, 0x5a3ab8u, a);
+    }
+    if (ms > 1600u) {                            /* the badge */
+        rect(166, 64, 60, 20, 0xe0285au, 256);
+        jp_mid(JP_CM_LIMIT, 196, 79, 0xffe14au, 256);
+    }
+    a = cm_in(ms, 4300u, 400u);
+    if (a)
+        jp_mid(JP_CM_SAME, 120, 232, 0x4a3a8au, a);
+}
+
+/* a window onto a morning: every day new, and nothing to do */
+static void cm_window(uint32_t ms)
+{
+    int32_t y, x, i, a;
+    float t = (float)ms * 0.001f;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0xfff3e6u, 0xfbe4d2u, 0xeccbb8u), 256);
+    for (y = 52; y < 168; y++)                   /* the sky */
+        hspan(44, 196, y, lerpc(0x86c2ffu, 0xeaf5ffu, (y - 52) * 256 / 116), 256);
+    for (i = 0; i < 2; i++) {                    /* its clouds, drifting */
+        int32_t cx = 40 + (int32_t)((float)(i * 90) + t * 9.0f) % 190, cyy = 78 + i * 34, k;
+        for (k = 0; k < 3; k++)
+            ellipse_fill(cx + k * 11, cyy - (k % 2) * 5, 14, 8, 0xffffffu, 220);
+    }
+    rect(40, 48, 160, 4, 0xffffffu, 256);        /* the frame */
+    rect(40, 168, 160, 4, 0xffffffu, 256);
+    rect(40, 48, 4, 124, 0xffffffu, 256);
+    rect(196, 48, 4, 124, 0xffffffu, 256);
+    rect(118, 52, 4, 116, 0xffffffu, 256);
+    rect(44, 108, 152, 3, 0xffffffu, 256);
+    for (x = 0; x < 34; x++) {                   /* the curtains, a breath of air in them */
+        int32_t sw = (int32_t)(3.0f * fm_sinf(t * 1.3f + (float)x * 0.15f) * (float)x / 34.0f);
+        uint32_t c = x % 6 < 3 ? 0xffc6d6u : 0xffd8e4u;
+        rect(x + sw, 40, 1, 150, c, 230);
+        rect(239 - x - sw, 40, 1, 150, c, 230);
+    }
+    for (y = 176; y < H; y++) {                  /* the light on the floor */
+        int32_t x0 = 70 + (y - 176) * 3 / 4;
+        hspan(x0, x0 + 110, y, 0xfff8e0u, 70);
+    }
+    a = cm_in(ms, 400u, 250u);
+    if (a) {
+        jp_mid(JP_CM_DAYS, 122, 33, 0xf0b0c0u, a / 2);
+        jp_mid(JP_CM_DAYS, 120, 31, 0xd8507au, a);
+    }
+    if (ms > 1600u) {                            /* the badge */
+        rect(160, 182, 68, 20, 0xffd23au, 256);
+        jp_mid(JP_CM_SALE, 194, 197, 0xe0285au, 256);
+    }
+    a = cm_in(ms, 4300u, 400u);
+    if (a)
+        jp_mid(JP_CM_NOTHING, 120, 232, 0x7a4a5au, a);
+}
+
+static void pic_cm(uint32_t ms, int kind)
+{
+    if (kind == 1)
+        cm_sphere(ms);
+    else if (kind == 2)
+        cm_window(ms);
+    else
+        cm_pedestal(ms);
 }
 
 /* CH 03: a song that stays. A dusk, a sun in bands, a floor that runs (to and fro, while a fragment holds), a statue */

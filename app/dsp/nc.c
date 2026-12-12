@@ -1999,11 +1999,13 @@ static void chunk(float *l, float *r, uint32_t n)
     if (seen_n != req_n) {                       /* the UI asked for a channel or a programme */
         int ch = req_ch, pr = req_prog, hr = (pr % 12 + 12) % 12 / 3, tempo = 0, zapped = ch != cur_ch && cur_ch >= 0;
         uint32_t late = 0, at0 = zapped ? now + (uint32_t)(0.7f * SR) : now + 64u;   /* (the gate's opening: zap's) */
+        uint32_t u = (now ^ now >> 13) * 2654435761u;   /* (the moment's chance: not the record's, which is the
+                                                  * same each time it is tuned in) */
         seen_n = req_n;
-        if (hr == 2 && frand() < 0.5f) {         /* tuned in at the morning: now and then a commercial first */
-            tempo = 120 + irand(16);
+        if (hr == 2 && u >> 31) {                /* tuned in at the morning: half the time a commercial first */
+            tempo = 120 + (int)(u >> 8 & 15u);
             late = (uint32_t)(13.5f * 60.0f / (float)tempo * SR + 0.5f * SR);
-        } else if (hr == 3 && frand() < 0.35f)   /* at the broadcast's end: now and then the test card first */
+        } else if (hr == 3 && (u >> 8 & 255u) < 90u)   /* at the broadcast's end: a third, the test card first */
             late = (uint32_t)(5.5f * SR);
         if (zapped)
             zap(ch, pr, late);
