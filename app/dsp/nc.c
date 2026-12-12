@@ -1101,6 +1101,18 @@ static void note(float b, int patch, int m, float len, float vel)   /* at beat b
 }
 static void drum(float b, int kind, int p, float vel, float late)   /* late: seconds after the beat, unslowed */
 {
+    if (hour == 1) {                             /* night: half time (the backbeat on the third beat only, the kick
+                                                  * at the bar's start and after it, the hats on the beats) */
+        int back = kind == K_SNARE || (kind == K_HIT && (p == H_CLAP || p == H_CLAP2));
+        if (back && b >= 0.75f && b < 1.75f)
+            return;
+        if (back && b >= 2.75f && b < 3.75f)
+            b -= 1.0f;
+        if (kind == K_KICK && b > 0.1f && b < 2.4f)
+            return;
+        if (kind == K_HIT && (p == H_HAT || p == H_SHAKER || p == H_BRUSH) && b - (float)(int)b > 0.01f)
+            return;
+    }
     if (hour) {                                  /* the hour's drums */
         const hour_t *h = &HOUR[hour];
         vel *= kind == K_KICK ? h->kick : kind == K_SNARE ? h->snare : kind != K_HIT ? 1.0f :
