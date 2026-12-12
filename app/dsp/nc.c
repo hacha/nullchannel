@@ -965,7 +965,7 @@ static const hour_t HOUR[4] = {
 };
 static int hour;                                 /* the programme's (0: as written) */
 static uint32_t weak_at, weak_len;               /* the broadcast's end: the signal weak from, for (0: none) */
-static float weak;                               /* how weak now, 0..1 */
+static float weak, weak0;                        /* how weak now, 0..1; at the chunk's start */
 volatile float nc_weak;
 volatile uint32_t nc_weaks;
 /* the hours' records may take a progression of these instead of their kind's own (the kinds that walk through four
@@ -1704,7 +1704,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     pd_cur = &PROD[st_kind];
     hour = (prog % 12 + 12) % 12 / 3;
     weak_len = 0;                                /* (a weak moment planned is the last programme's) */
-    weak = 0.0f;
+    weak = weak0 = 0.0f;
     if (hour) {                                  /* the kind at its hour */
         const hour_t *h = &HOUR[hour];
         st_x = STYLE[st_kind];
@@ -2067,6 +2067,7 @@ static void chunk(float *l, float *r, uint32_t n)
             end_fall = 0.0f;
         }
     }
+    weak0 = weak;                                /* (followed through the chunk, sample by sample) */
     if (weak_len) {                              /* a weak signal: in at once, out over ~0.15 s */
         int in = (int32_t)(now - weak_at) >= 0 && (int32_t)(now - weak_at - weak_len) < 0;
         weak += ((in ? 1.0f : 0.0f) - weak) * (in ? 0.5f : fm_minf(1.0f, (float)n / (0.15f * SR)));
@@ -2234,9 +2235,10 @@ static void chunk(float *l, float *r, uint32_t n)
             float st = 0.0f, gw = 1.0f;
             if (nc_static)
                 st = svf_bp(&st_bp, noise()) * 0.22f;
-            else if (weak > 0.001f) {
-                st = svf_bp(&st_bp, noise()) * 0.12f * weak;
-                gw = 1.0f - 0.45f * weak;
+            else if (weak > 0.001f || weak0 > 0.001f) {
+                float wk = weak0 + (weak - weak0) * (float)j / (float)n;
+                st = svf_bp(&st_bp, noise()) * 0.12f * wk;
+                gw = 1.0f - 0.45f * wk;
             }
             st += svf_bp(&jb_bp, jb[j]) * 0.9f;
             out_l = (nw_l2 * gw + st) * g_out * 0.7f;
