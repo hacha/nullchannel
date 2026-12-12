@@ -534,6 +534,8 @@ static void look_make(look_t *lk, uint32_t now)
     lk->fog_c = 0x4a4262u;
     lk->con += (int32_t)(down(NC_P_FAR) * 40.0f);
     lk->sat = lk->sat * (int32_t)(256.0f - down(NC_P_WIDE) * 256.0f) >> 8;
+    lk->sat = lk->sat * (int32_t)(256.0f - fm_clampf(nc_weak, 0.0f, 1.0f) * 190.0f) >> 8;   /* (a weak signal: its
+                                                  * colour goes too, for a moment) */
     lk->split = (int32_t)(up(NC_P_WIDE) * 4.0f + 0.5f);
     lk->lift = (int32_t)(up(NC_P_HAZE) * 120.0f);
     lk->lift_c = 0xd8c8ffu;
