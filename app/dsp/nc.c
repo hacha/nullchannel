@@ -1809,7 +1809,9 @@ static void chunk(float *l, float *r, uint32_t n)
         gr_iq = 1.0f / gr_q;
         hzm = pmul(Q[NC_P_HAZE], 2.5f);
         wd = pmul(Q[NC_P_WIDE], 2.0f);
-        f = 18.0f * fm_expf(Q[NC_P_NARROW] * 2.83f);   /* 18 .. 300 Hz */
+        g = Q[NC_P_NARROW];
+        f = 18.0f * fm_expf(2.83f * (g > 0.0f ? fm_powf(g, 1.8f) : 0.0f));   /* 18 .. 300 Hz (late: the lows
+                                                  * the last to go; below 18 Hz, the rumble's, always) */
         nw_ah = 1.0f - fm_expf(-FM_TWO_PI * f / SR);
         f = 22000.0f * fm_expf(-Q[NC_P_NARROW] * 2.04f);   /* 22 .. 2.9 kHz */
         nw_al = 1.0f - fm_expf(-FM_TWO_PI * fm_minf(f, 0.45f * SR) / SR);
