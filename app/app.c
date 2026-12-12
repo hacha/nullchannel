@@ -348,12 +348,36 @@ static void pic_bars(void)                       /* the colour bars, a moment af
     rect(0, 173, 240, 67, 0x101010u, 256);
 }
 
-static void testcard(int32_t a)                  /* the broadcast's end, between records: the bars, the night's
-                                                  * last words */
+static void testcard(int32_t a, int kind)        /* the broadcast's end, between records: the bars (or a pattern),
+                                                  * the night's last words */
 {
     static const uint32_t BAR[7] = {0xc0c0c0u, 0xc0c000u, 0x00c0c0u, 0x00c000u, 0xc000c0u, 0xc00000u, 0x0000c0u},
                           LOW[7] = {0x0000c0u, 0x101010u, 0xc000c0u, 0x101010u, 0x00c0c0u, 0x101010u, 0xc0c0c0u};
-    int32_t i;
+    int32_t i, x;
+    if (kind) {                                  /* the other: a pattern, a circle, its greys and its fine lines */
+        rect(0, 0, 240, 186, 0x5a5a5au, a);
+        for (i = 0; i <= 12; i++) {
+            rect(i * 20, 0, 1, 186, 0xd0d0d0u, a * 3 / 5);
+            if (i * 16 < 186)
+                rect(0, i * 16 + 6, 240, 1, 0xd0d0d0u, a * 3 / 5);
+        }
+        ellipse_fill(120, 94, 76, 76, 0x262626u, a);
+        for (i = 0; i < 6; i++)                  /* the greys */
+            rect(66 + i * 18, 52, 18, 22, 0x101010u + 0x2a2a2au * (uint32_t)i, a);
+        for (x = 50; x < 190; x++)               /* the lines, finer to the right */
+            if ((x - 50) % (x < 96 ? 6 : x < 142 ? 4 : 2) == 0)
+                rect(x, 82, 1, 22, 0xe0e0e0u, a);
+        rect(56, 112, 128, 22, 0x808080u, a);
+        rect(120, 18, 1, 152, 0xe0e0e0u, a / 2);
+        rect(44, 94, 152, 1, 0xe0e0e0u, a / 2);
+        ellipse(120.0f, 94.0f, 76.0f, 76.0f, 0xf0f0f0u, a);
+        ellipse(120.0f, 94.0f, 75.0f, 75.0f, 0xf0f0f0u, a);
+        for (i = 0; i < 4; i++)                  /* its corners */
+            ellipse((float)(i & 1 ? 216 : 24), (float)(i & 2 ? 162 : 24), 13.0f, 13.0f, 0xf0f0f0u, a * 3 / 4);
+        rect(0, 186, 240, 54, 0x101010u, a);
+        jp_mid(JP_END, 120, 216, 0xd8d8d8u, a);
+        return;
+    }
     for (i = 0; i < 7; i++) {
         rect(i * 240 / 7, 0, 240 / 7 + 1, 150, BAR[i], a);
         rect(i * 240 / 7, 150, 240 / 7 + 1, 18, LOW[i], a);
@@ -378,6 +402,7 @@ static struct {
     int32_t tear_y, tear_h, tear_s;
     uint8_t dragging;
     float card;                                  /* the broadcast's end: the test card between records, 0..1 */
+    uint32_t card_seq;                           /* (the cards shown: the bars and the pattern in turn) */
     int src;                                     /* the picture whose sounds are counted */
     uint32_t bars;                               /* the bars begun, seen */
     int32_t in_bar;                              /* the sounds heard since this bar began */
@@ -426,6 +451,8 @@ static void picture_time(uint32_t now)
     {                                            /* (the card: in over 1.2 s once the record has gone quiet, out
                                                   * over 0.4 s as the next begins) */
         int on = ((nc_between && nc_fade < 0.1f) || nc_card) && ui.prog / 3 == 3;
+        if (on && pc.card <= 0.0f)
+            pc.card_seq++;
         pc.card = fm_clampf(pc.card + (on ? rdt / 1200.0f : -rdt / 400.0f), 0.0f, 1.0f);
     }
     {
@@ -629,7 +656,7 @@ static void draw(uint32_t now)
             static void (*const PIC[NC_NCH * 3])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide};
             if (pc.card >= 1.0f)                 /* the test card, whole: nothing under it drawn */
-                testcard(256);
+                testcard(256, (int)((pc.card_seq + 1u) & 1u));
             else {
                 if (pc.cm_at)                    /* the morning's commercial: a cut to it, and back */
                     pic_cm(now - pc.cm_at, pc.cm_kind, pc.cm_seed);
@@ -642,7 +669,7 @@ static void draw(uint32_t now)
                 else if (p.hour == 2)
                     rays(p.t);
                 if (pc.card > 0.0f)
-                    testcard((int32_t)(pc.card * pc.card * 256.0f));
+                    testcard((int32_t)(pc.card * pc.card * 256.0f), (int)((pc.card_seq + 1u) & 1u));
             }
             cv_oy = -y0;
         }
