@@ -964,6 +964,10 @@ static const hour_t HOUR[4] = {
     {.95f, .05f, .5f, .1f, 0, 2, 1.3f, 1.5f, 1.2f, 1, 0, .85f, .7f, .6f, {0, 1, 2, 3, 4, 5, 6}, -1},
 };
 static int hour;                                 /* the programme's (0: as written) */
+static uint32_t weak_at, weak_len;               /* the broadcast's end: the signal weak from, for (0: none) */
+static float weak;                               /* how weak now, 0..1 */
+volatile float nc_weak;
+volatile uint32_t nc_weaks;
 /* the hours' records may take a progression of these instead of their kind's own (the kinds that walk through four
  * chords; not the vamp, the dialogs' or the climbing graph's): falling, the turnaround, the fifties', from the sixth,
  * from the fourth, rising */
@@ -1613,6 +1617,12 @@ static uint32_t bar_next(uint32_t t0)
             break;
         }
     }
+    if (hour == 3 && !weak_len && frand() < 4.0f * c.beat / SR * (1.0f / 70.0f)) {   /* the broadcast's end: now
+                                                  * and then the signal weakens a moment (about once a minute) */
+        weak_at = at((float)irand(4));
+        weak_len = (uint32_t)((0.2f + 0.4f * frand()) * SR);
+        nc_weaks++;
+    }
     if (frand() < S[3] * 0.4f)                   /* the wear: now and then the sound drops out */
         ev_add(at((float)irand(4)), K_DROP, 0, 0, (uint32_t)((0.06f + 0.15f * frand()) * SR), 1, c.r, 0);
     bar++;
@@ -1693,6 +1703,8 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     st_cur = &STYLE[st_kind];
     pd_cur = &PROD[st_kind];
     hour = (prog % 12 + 12) % 12 / 3;
+    weak_len = 0;                                /* (a weak moment planned is the last programme's) */
+    weak = 0.0f;
     if (hour) {                                  /* the kind at its hour */
         const hour_t *h = &HOUR[hour];
         st_x = STYLE[st_kind];
@@ -2055,6 +2067,15 @@ static void chunk(float *l, float *r, uint32_t n)
             end_fall = 0.0f;
         }
     }
+    if (weak_len) {                              /* a weak signal: in at once, out over ~0.15 s */
+        int in = (int32_t)(now - weak_at) >= 0 && (int32_t)(now - weak_at - weak_len) < 0;
+        weak += ((in ? 1.0f : 0.0f) - weak) * (in ? 0.5f : fm_minf(1.0f, (float)n / (0.15f * SR)));
+        if (!in && (int32_t)(now - weak_at) >= 0 && weak < 0.002f) {
+            weak = 0.0f;
+            weak_len = 0;
+        }
+    }
+    nc_weak = weak;
     if (drop_end && (int32_t)(now - drop_end) >= 0) {
         drop_end = 0;
         t_drop = 1.0f;
@@ -2208,13 +2229,18 @@ static void chunk(float *l, float *r, uint32_t n)
         nw_l2 += nw_al * (nw_l1 - nw_l2);
         nw_r1 += nw_al * (out_r - nw_r1);
         nw_r2 += nw_al * (nw_r1 - nw_r2);
-        {   /* the static between channels; the jingle through a narrow band (the set's, not the record's) */
-            float st = 0.0f;
+        {   /* the static between channels; the jingle through a narrow band (the set's, not the record's); a
+             * weak signal: the record sinks a little under some static */
+            float st = 0.0f, gw = 1.0f;
             if (nc_static)
                 st = svf_bp(&st_bp, noise()) * 0.22f;
+            else if (weak > 0.001f) {
+                st = svf_bp(&st_bp, noise()) * 0.12f * weak;
+                gw = 1.0f - 0.45f * weak;
+            }
             st += svf_bp(&jb_bp, jb[j]) * 0.9f;
-            out_l = (nw_l2 + st) * g_out * 0.7f;
-            out_r = (nw_r2 + st) * g_out * 0.7f;
+            out_l = (nw_l2 * gw + st) * g_out * 0.7f;
+            out_r = (nw_r2 * gw + st) * g_out * 0.7f;
         }
         l[j] = fm_tanhf(out_l * 1.5f) * 0.95f;   /* the soft limit */
         r[j] = fm_tanhf(out_r * 1.5f) * 0.95f;

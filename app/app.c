@@ -396,8 +396,8 @@ static void look_make(look_t *lk, uint32_t now)
     if (v) {                                     /* the programme's hour */
         grade_make(v);
         lk->gk = 176;
-        if (v == 3)
-            lk->snow = 22;
+        if (v == 3)                              /* (more while the signal is weak) */
+            lk->snow = 22 + (int32_t)(fm_clampf(nc_weak, 0.0f, 1.0f) * 110.0f);
     }
     u = up(NC_P_GRIT);                           /* FX */
     if (u > 0.0f) {
@@ -412,7 +412,7 @@ static void look_make(look_t *lk, uint32_t now)
     lk->dust = (int32_t)(u * u * 40.0f);
     lk->wob = up(NC_P_WOW) * 7.0f;               /* LFO */
     lk->wob_ph = (float)(now % 2000u) * (1.0f / 2000.0f);
-    lk->jit = up(NC_P_FLUTTER) * 2.5f;
+    lk->jit = fm_maxf(up(NC_P_FLUTTER) * 2.5f, fm_clampf(nc_weak, 0.0f, 1.0f) * 2.0f);   /* (a weak signal shakes) */
     lk->jit_ph = (float)(now % 164u) * (1.0f / 164.0f);
     u = up(NC_P_DRIFT);
     if (u > 0.0f)
@@ -771,6 +771,8 @@ int app_expect(const char *what, int *got)
         *got = set.autozap;
     else if (!strcmp(what, "glo"))
         *got = ui.page == PG_GLO;
+    else if (!strcmp(what, "weaks"))             /* the broadcast's end's weak moments, since boot */
+        *got = (int)nc_weaks;
     else if (!strcmp(what, "passes"))            /* passes played again (loops', chops'), since boot */
         *got = (int)nc_pass_again;
     else if (!strcmp(what, "pic_backs"))         /* the picture gone back with a loop, since boot */
