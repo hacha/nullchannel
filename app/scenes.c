@@ -470,7 +470,7 @@ static void ident_tower(uint32_t ms)
     int32_t y, i, a;
     const float tx = 120.0f, ty = 122.0f;         /* the mast's top */
     for (y = 0; y < H; y++)
-        hspan(0, W, y, grad3(y, 0, H, 0x05040fu, 0x120a2au, 0x24123eu), 256);
+        hspan(0, W, y, grad3(y, 0, H, 0x06040fu, 0x120a2au, 0x24123eu), 256);
     for (i = 0; i < 3; i++) {                    /* its waves, going out */
         float q = (float)((ms + (uint32_t)i * 900u) % 2700u) * (1.0f / 2700.0f);
         ellipse(tx, ty, 8.0f + q * 120.0f, 8.0f + q * 120.0f, 0x7ef0ffu, (int32_t)((1.0f - q) * (1.0f - q) * 170.0f));
@@ -506,7 +506,7 @@ static void ident_orbit(uint32_t ms)
     int32_t y, a;
     float t = (float)ms * 0.001f, an = t * 0.45f, q;
     for (y = 0; y < H; y++)
-        hspan(0, W, y, grad3(y, 0, H, 0x05040fu, 0x150c30u, 0x2c1652u), 256);
+        hspan(0, W, y, grad3(y, 0, H, 0x06040fu, 0x150c30u, 0x2c1652u), 256);
     a = cm_in(ms, 0u, 900u);
     ellipse(120.0f, 100.0f, 74.0f, 74.0f * fm_fabsf(fm_cosf(an)), 0x7ef0ffu, a * 100 / 256);
     ellipse(120.0f, 100.0f, 74.0f * fm_fabsf(fm_sinf(an * 0.7f + 0.8f)), 74.0f, 0xb9a4ffu, a * 80 / 256);
@@ -688,7 +688,7 @@ static void pic_haze(const pic_t *p)
     float t = (float)p->t * 0.001f;
     int32_t y, i;
     for (y = 0; y < H; y++)
-        hspan(0, W, y, p->hour == 1 ? grad3(y, 0, H, 0x05061au, 0x2b2350u, 0x4a3f8au) :
+        hspan(0, W, y, p->hour == 1 ? grad3(y, 0, H, 0x06061au, 0x2b2350u, 0x4a3f8au) :
                                       grad3(y, 0, H, 0x2b2350u, 0x8d7bd6u, 0x9fe8f2u), 256);
     for (i = 0; i < 4; i++) {
         int32_t ox = (int32_t)(fm_sinf(t * 0.11f + (float)i * 2.0f) * 14.0f) + (p->prog * 7 % 20);
@@ -968,7 +968,7 @@ static void pic_desktop(const pic_t *p)
     float t = (float)p->t * 0.001f, cx, cy;
     int32_t y, i, k;
     for (y = 0; y < 240; y++)
-        hspan(0, 240, y, p->hour == 1 ? grad3(y, 0, 240, 0x050818u, 0x1c2458u, 0x3a3478u) :
+        hspan(0, 240, y, p->hour == 1 ? grad3(y, 0, 240, 0x060818u, 0x1c2458u, 0x3a3478u) :
                                         grad3(y, 0, 240, 0x7fb8ffu, 0xb9d8ffu, 0xf3e6ffu), 256);
     if (p->hour == 1)
         moon(196, 34, 12, 6, 0xf4ecffu);
