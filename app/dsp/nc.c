@@ -947,8 +947,8 @@ static const prod_t PROD[ST_N] = {
     {.05f, {2, 4}, .1f, .4f, .1f, .1f, .15f},  {.05f, {4, 8}, .1f, .3f, .1f, .3f, .25f},
 };
 /* the programmes' hours: 4-12 are the same three kinds at another hour (1-3 as written). Night: slower, a bigger and
- * darker room, the haze's heads, half time, the chords moved (each to another a third or so below: the tonic to
- * the sixth), the brass and marimba softer; morning: a little less slowed, a smaller and brighter room, the tonic
+ * darker room, the haze's heads, half time, the chords moved (the tonic to the sixth, most others a third below;
+ * the second up to the fourth, so none lands on the seventh's), the brass and marimba softer; morning: a little less slowed, a smaller and brighter room, the tonic
  * and the fourth exchanged, the line on the vibraphone; the broadcast's end: far and dull, the kick gone, caught and
  * chopped more. r: the slowing (times); wet, heads, swing: added; dist, lp (a fragment's chance), loop, chop, muf,
  * lvl: times; the drums' levels (0: gone); deg: the chords' degrees mapped */
@@ -1121,6 +1121,12 @@ static void drum(float b, int kind, int p, float vel, float late)   /* late: sec
             return;
         if (kind == K_HIT && (p == H_HAT || p == H_SHAKER || p == H_BRUSH) && b - (float)(int)b > 0.01f)
             return;
+        if (kind == K_HIT && p == H_BRUSH && b >= 0.75f) {   /* brushes on the beats: the second and third gone,
+                                                  * the fourth's to the third (its backbeat) */
+            if (b < 2.75f)
+                return;
+            b -= 1.0f;
+        }
     }
     if (hour) {                                  /* the hour's drums */
         const hour_t *h = &HOUR[hour];

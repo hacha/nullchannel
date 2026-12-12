@@ -401,7 +401,7 @@ static void look_make(look_t *lk, uint32_t now)
     }
     u = up(NC_P_GRIT);                           /* FX */
     if (u > 0.0f) {
-        lk->pmask = 0xff << (3 + (int)(u * 2.99f)) & 0xff;   /* 5 .. 3 bits */
+        lk->pmask = 0xff << (4 + (int)(u * 1.99f)) & 0xff;   /* 4, then 3 bits (5 is as drawn) */
         lk->blk = u < 0.45f ? 1 : u < 0.8f ? 2 : 3;
     }
     u = up(NC_P_DRIVE);
@@ -420,9 +420,10 @@ static void look_make(look_t *lk, uint32_t now)
     if (nc_drag > 0.02f) {                       /* a drag, as the record's */
         if (!pc.dragging) {
             pc.dragging = 1;
-            pc.tear_y = 20 + (int32_t)(urnd() % 180u);
-            pc.tear_h = 16 + (int32_t)(urnd() % 40u);
-            pc.tear_s = urnd() & 1u ? 1 : -1;
+            pc.tear_y = 20 + (int32_t)(glrnd() % 180u);   /* (the picture's own chance: not the set's, which
+                                                  * picks the channels) */
+            pc.tear_h = 16 + (int32_t)(glrnd() % 40u);
+            pc.tear_s = glrnd() & 1u ? 1 : -1;
         }
         lk->tear_y = pc.tear_y;
         lk->tear_h = pc.tear_h;
