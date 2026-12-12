@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #endif
 
-#define NPROG 12                                 /* programmes a channel (three kinds, each again in other colours) */
+#define NPROG 12                                 /* programmes a channel (three kinds, each again at three hours) */
 static const uint8_t CH_NUM[NC_NCH] = {3, 6, 9, 12};
 
 /* -------------------------------------------------------------- settings --- */
@@ -374,7 +374,8 @@ static void picture_time(uint32_t now)
         pc.again_n = nc_pass_again;
         pc.backs += pc.t != pc.t0;
         pc.t = pc.t0;
-        pc.again_at = now;
+        if (!nc_chop)                            /* (a chop's passes go back without the line: too often) */
+            pc.again_at = now;
     }
 }
 static float up(int id)                          /* a page's setting past where it starts, 0..1 */
@@ -769,6 +770,8 @@ int app_expect(const char *what, int *got)
         *got = set.autozap;
     else if (!strcmp(what, "glo"))
         *got = ui.page == PG_GLO;
+    else if (!strcmp(what, "passes"))            /* passes played again (loops', chops'), since boot */
+        *got = (int)nc_pass_again;
     else if (!strcmp(what, "pic_backs"))         /* the picture gone back with a loop, since boot */
         *got = (int)pc.backs;
     else if (!strcmp(what, "pic_slow"))          /* the picture's time against the clock's, per cent */

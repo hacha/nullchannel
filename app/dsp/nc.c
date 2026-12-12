@@ -947,9 +947,10 @@ static const prod_t PROD[ST_N] = {
     {.05f, {2, 4}, .1f, .4f, .1f, .1f, .15f},  {.05f, {4, 8}, .1f, .3f, .1f, .3f, .25f},
 };
 /* the programmes' hours: 4-12 are the same three kinds at another hour (1-3 as written). Night: slower, a bigger and
- * darker room, the haze's heads, the drums thinned, the chords from the relative minor; morning: less slowed, a
- * smaller and brighter room, the chords from the fourth; the broadcast's end: far and dull, the kick gone, caught
- * and chopped more. r: the slowing (times); wet, heads, swing: added; dist, lp (a fragment's chance), loop, chop, muf,
+ * darker room, the haze's heads, half time, the chords moved (each to another a third or so below: the tonic to
+ * the sixth), the brass and marimba softer; morning: a little less slowed, a smaller and brighter room, the tonic
+ * and the fourth exchanged, the line on the vibraphone; the broadcast's end: far and dull, the kick gone, caught and
+ * chopped more. r: the slowing (times); wet, heads, swing: added; dist, lp (a fragment's chance), loop, chop, muf,
  * lvl: times; the drums' levels (0: gone); deg: the chords' degrees mapped */
 typedef struct {
     float r, wet, dist, heads, swing, lp, loop, chop, muf, lvl;
@@ -1626,7 +1627,7 @@ static uint32_t linger_end;
 static int muted;
 static float g_out = 0.0f;
 
-volatile uint8_t nc_stuck, nc_static, nc_busy;
+volatile uint8_t nc_stuck, nc_static, nc_busy, nc_chop;
 volatile uint32_t nc_lingers, nc_notes;
 volatile float nc_level, nc_speed = 1.0f, nc_fade = 1.0f, nc_drag, nc_muf;
 volatile uint32_t nc_pass_rec, nc_pass_again, nc_records;
@@ -1677,8 +1678,13 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     if (hour) {                                  /* the kind at its hour */
         const hour_t *h = &HOUR[hour];
         st_x = STYLE[st_kind];
-        st_x.r0 = fm_minf(0.95f, st_x.r0 * h->r);
-        st_x.r1 = fm_minf(0.97f, st_x.r1 * h->r);
+        if (h->r > 1.0f)                         /* less slowed: from the slowest end only (never less than the
+                                                  * kind at its least: the slowing is the thing) */
+            st_x.r0 = fm_minf(st_x.r1, st_x.r0 * h->r);
+        else {
+            st_x.r0 *= h->r;
+            st_x.r1 *= h->r;
+        }
         st_x.wet = fm_clampf(st_x.wet + h->wet, 0.1f, 0.75f);
         st_x.dist = fm_maxf(fm_minf(1800.0f, st_x.dist), st_x.dist * h->dist);
         st_x.heads = fm_clampf(st_x.heads + h->heads, 0.0f, 0.8f);
@@ -1936,6 +1942,7 @@ static void chunk(float *l, float *r, uint32_t n)
                 pr_clk0 = src_clk + (uint32_t)d;
                 plate_lfo_fit(pr_chop ? pr_len / 2u : pr_len);   /* (the room's wobble too) */
             } else if (ev[i].aux == 2) {
+                nc_chop = (uint8_t)(pr_chop != 0);
                 nc_pass_again++;
                 plate_lfo_back();
                 src_clk = pr_clk0 - (uint32_t)d;   /* (the wow again from the loop's start: the heads jump; */

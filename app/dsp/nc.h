@@ -42,6 +42,7 @@ extern volatile float nc_level;          /* the output's level lately, for the l
 /* (UI) for the picture, which follows the sound */
 extern volatile uint32_t nc_pass_rec;    /* loops begun (their first pass kept), since boot */
 extern volatile uint32_t nc_pass_again;  /* passes played again (a loop's, a chop's), since boot */
+extern volatile uint8_t nc_chop;         /* the loop now is a chop (two bars, over and over) */
 extern volatile float nc_speed;          /* the record's speed, of its own (slower: below 1; a tape stopping: to 0) */
 extern volatile float nc_fade;           /* the record's level (ending: to 0) */
 extern volatile float nc_drag;           /* the tape held back now, 0..1 */
