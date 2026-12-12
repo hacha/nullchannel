@@ -196,19 +196,22 @@ static uint32_t page_buttons(void)
     return m;
 }
 
-static void page_close(void)
+static void page_close(uint32_t now)
 {
+    if (ui.page < 0)
+        return;
     if (ui.page == PG_GLO && ui.set_dirty) {     /* GLO's settings kept as it closes */
         ui.set_dirty = 0;
         plat_store_save(OBJ_SETTINGS, &set, sizeof set);
     }
     ui.page = -1;
+    zap_next(now);                               /* (a change by itself not at once after: a hand was just here) */
 }
 
 static void page_open(int p, uint32_t now)
 {
     if (ui.page != p)
-        page_close();
+        page_close(now);
     if (p == PG_GLO && ui.page != PG_GLO) {
         st_peak = 0;                             /* (the load: from here) */
         st_sum = st_n = 0;
@@ -285,7 +288,7 @@ static void input(uint32_t now)
         if (down & (1u << PAGE_BTN[i])) {
             ui.touched = now;
             if (ui.page == i)
-                page_close();
+                page_close(now);
             else
                 page_open(i, now);
         }
@@ -571,7 +574,7 @@ void app_frame(void)
         ui.osd_until = now + 3000u;
     }
     if (ui.page >= 0 && (int32_t)(now - ui.page_until) >= 0)
-        page_close();
+        page_close(now);
     if (!set.autozap)
         ui.next_zap = now + 60000u;
     if (ui.page >= 0 && (int32_t)(ui.next_zap - now) < 5000)   /* (not while a page is open) */

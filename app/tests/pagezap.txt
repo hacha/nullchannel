@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# no change by itself while a page is open, nor at once after it closes (a hand was just there): set to change often,
+# a page kept open past when it was due, closed, and ten seconds on, the same channel and programme
+wait 500
+tap GLO
+turn K1 1
+wait 50
+expect autozap 3
+tap GLO
+tap FX
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+turn K4 1
+wait 7000
+expect page 0
+expect ch 0
+expect prog 0
+wait 8500
+expect page -1
+wait 10000
+expect ch 0
+expect prog 0
