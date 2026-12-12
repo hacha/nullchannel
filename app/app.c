@@ -383,7 +383,8 @@ static struct {
     int32_t in_bar;                              /* the sounds heard since this bar began */
     uint32_t cm_at;                              /* the morning: a commercial began (0: none on) */
     uint32_t cm_seq;                             /* the commercials seen: each the next of three (from a chance one) */
-    int cm_kind;
+    int cm_kind;                                 /* (0-2 the commercials; 3 the weather) */
+    uint32_t cm_seed;
     uint32_t cms;                                /* the commercials begun, seen */
     uint32_t id_at, ids, id_seq;                 /* the night: its station's name began (0: none on); those seen */
     int id_kind;
@@ -455,9 +456,14 @@ static void picture_time(uint32_t now)
     if (nc_cm && (!pc.cm_at || pc.cms != nc_cms)) {   /* (one begun: one cut off for another, too) */
         pc.cms = nc_cms;
         pc.cm_at = now ? now : 1u;
-        if (!pc.cm_seq)
-            pc.cm_seq = 1u + glrnd() % 3u;
-        pc.cm_kind = (int)(pc.cm_seq++ % 3u);
+        pc.cm_seed = glrnd();
+        if (nc_fc)                               /* the day's weather */
+            pc.cm_kind = 3;
+        else {
+            if (!pc.cm_seq)
+                pc.cm_seq = 1u + glrnd() % 3u;
+            pc.cm_kind = (int)(pc.cm_seq++ % 3u);
+        }
     }
     else if (!nc_cm)
         pc.cm_at = 0;
@@ -558,9 +564,9 @@ static void look_make(look_t *lk, uint32_t now)
 static uint32_t draw_ms;
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
 #include <time.h>
-static double dr_ns[NC_NCH * NPROG + 6];         /* (after the programmes: the commercials' three, the station's
-                                                  * name, the test card, the weak signal) */
-static uint32_t dr_n[NC_NCH * NPROG + 6];
+static double dr_ns[NC_NCH * NPROG + 7];         /* (after the programmes: the commercials' three, the station's
+                                                  * name, the test card, the weak signal, the weather) */
+static uint32_t dr_n[NC_NCH * NPROG + 7];
 #endif
 static void draw(uint32_t now)
 {
@@ -626,7 +632,7 @@ static void draw(uint32_t now)
                 testcard(256);
             else {
                 if (pc.cm_at)                    /* the morning's commercial: a cut to it, and back */
-                    pic_cm(now - pc.cm_at, pc.cm_kind);
+                    pic_cm(now - pc.cm_at, pc.cm_kind, pc.cm_seed);
                 else if (pc.id_at)               /* the night's station name */
                     pic_ident(now - pc.id_at, pc.id_kind);
                 else
@@ -850,7 +856,7 @@ void app_frame(void)
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
         clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t1);   /* (the drawing's time on the host, by programme: drawstats) */
         if (ui.on && !ui.boot_until && !nc_static) {
-            int k = pc.cm_at ? NC_NCH * NPROG + pc.cm_kind : pc.id_at ? NC_NCH * NPROG + 3 :
+            int k = pc.cm_at ? NC_NCH * NPROG + (pc.cm_kind == 3 ? 6 : pc.cm_kind) : pc.id_at ? NC_NCH * NPROG + 3 :
                     pc.card > 0.0f ? NC_NCH * NPROG + 4 : nc_weak > 0.01f ? NC_NCH * NPROG + 5 : ui.ch * NPROG + ui.prog;
             dr_ns[k] += (double)(t1.tv_sec - t0.tv_sec) * 1e9 + (double)(t1.tv_nsec - t0.tv_nsec);
             dr_n[k]++;
@@ -902,6 +908,8 @@ int app_expect(const char *what, int *got)
         *got = (int)nc_cms;
     else if (!strcmp(what, "cm"))                /* (one on now) */
         *got = nc_cm;
+    else if (!strcmp(what, "fc"))                /* (the day's weather on now) */
+        *got = nc_fc;
     else if (!strcmp(what, "ids"))               /* (the night's station names, since boot) */
         *got = (int)nc_ids;
     else if (!strcmp(what, "id"))                /* (one on now) */
@@ -986,9 +994,9 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     if (!strcmp(cmd, "drawstats")) {             /* the drawing's mean time on the host, by programme (us) */
 #if !defined __EMSCRIPTEN__
         int k;
-        static const char *const X[6] = {"cm pedestal", "cm sphere", "cm window", "station name", "test card",
-                                         "weak signal"};
-        for (k = 0; k < NC_NCH * NPROG + 6; k++)
+        static const char *const X[7] = {"cm pedestal", "cm sphere", "cm window", "station name", "test card",
+                                         "weak signal", "weather"};
+        for (k = 0; k < NC_NCH * NPROG + 7; k++)
             if (dr_n[k] && k < NC_NCH * NPROG)
                 printf("draw ch %d prog %2d: %6.0f us over %u\n", k / NPROG, k % NPROG, dr_ns[k] / dr_n[k] / 1000.0,
                        dr_n[k]);

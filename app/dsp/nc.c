@@ -1806,13 +1806,74 @@ static float cm_frand(void)
     return (float)(cm_r >> 8) * (1.0f / 16777216.0f);
 }
 
+static uint8_t cm_fc;                            /* the one on is the day's weather */
+volatile uint8_t nc_fc;
+static int cm_is_fc(uint32_t seed)               /* a third of the morning's: the weather, not a commercial */
+{
+    return (seed * 2246822519u >> 16) % 3u == 0u;
+}
+static float cm_secs(uint32_t seed, int tempo)   /* how long it plays */
+{
+    return cm_is_fc(seed) ? 15.0f * 60.0f / ((float)tempo * 0.75f) : 13.5f * 60.0f / (float)tempo;
+}
+
+static void fc_play(uint32_t t0, int tempo, uint32_t seed)   /* the morning: the day's weather, through the set (a
+                                                  * smooth bed, slower: six chords, the last held; 15 beats) */
+{
+    static const int8_t FP[3][6] = {{0, 5, 1, 4, 2, 5}, {3, 2, 1, 4, 0, 5}, {0, 3, 2, 5, 1, 4}};
+    static const int8_t STEP[5] = {-2, -1, 1, 1, 2};
+    int i, k, b, q, key, d;
+    uint32_t sd = ev_sd, te;
+    float bt = 60.0f / ((float)tempo * 0.75f) * SR;
+    cm_r = seed ^ 0x9e3779b9u;
+    q = cm_irand(3);
+    key = 53 + cm_irand(7);
+    d = 4 + cm_irand(3);
+    for (b = 0; b < 6; b++) {                    /* a chord each two beats (its third, fifth and seventh: the bass
+                                                  * has the root), pushed; the vibraphone's slow line over */
+        int deg = FP[q][b];
+        uint32_t tb = t0 + (uint32_t)(bt * 2.0f * (float)b);
+        for (k = 1; k < 4; k++) {
+            int m = fold(key + tone(deg, 2 * k), 57, 76);
+            ev_add(tb, K_SET, P_EP, m, (uint32_t)(bt * 1.0f), 0.5f, 1, 0);
+            ev_add(tb + (uint32_t)(bt * 1.5f), K_SET, P_EP, m, (uint32_t)(bt * 0.35f), 0.35f, 1, 0);
+        }
+        ev_add(tb, K_SET, P_BASS2, fold(key - 12 + tone(deg, 0), 36, 48), (uint32_t)(bt * 1.3f), 0.85f, 1, 0);
+        ev_add(tb + (uint32_t)(bt * 1.5f), K_SET, P_BASS2, fold(key - 12 + tone(deg, 4), 36, 50), (uint32_t)(bt * 0.4f),
+               0.6f, 1, 0);
+        for (i = 0; i < 2; i++)
+            if (cm_frand() < 0.75f) {
+                d += STEP[cm_irand(5)];
+                d = d < 2 ? 2 : d > 8 ? 8 : d;
+                ev_add(tb + (uint32_t)(bt * (float)i), K_SET, P_VIB, key + 12 + PENT[d % 5] + 12 * (d / 5),
+                       (uint32_t)(bt * 0.9f), 0.6f, 1, 0);
+            }
+    }
+    te = t0 + (uint32_t)(bt * 12.0f);            /* the end: home, with its ninth, held */
+    for (k = 1; k < 5; k++)
+        ev_add(te, K_SET, P_PAD, fold(key + tone(0, 2 * k), 57, 79), (uint32_t)(bt * 2.5f), 1.0f, 1, 0);
+    ev_add(te, K_SET, P_BASS2, fold(key - 12, 36, 48), (uint32_t)(bt * 2.5f), 0.85f, 1, 0);
+    ev_add(te, K_SET, P_VIB, key + 24 + tone(0, 4), (uint32_t)(bt * 2.0f), 0.5f, 1, 0);
+    cm_end = t0 + (uint32_t)(bt * 15.0f);
+    cm_from = t0;
+    cm_g = 7.2f;
+    cm_id = 0;
+    cm_fc = 1;
+    ev_sd = sd;
+    nc_cms++;
+}
+
 static void cm_play(uint32_t t0, int tempo, uint32_t seed)   /* the morning: a commercial from t0, through the set
-                                                  * (13.5 beats: two bars, a tag, the chord held) */
+                                                  * (13.5 beats: two bars, a tag, the chord held), or the weather */
 {
     static const int8_t PR[4][4] = {{0, 3, 4, 0}, {0, 5, 3, 4}, {3, 4, 2, 5}, {0, 2, 3, 4}};
     static const int8_t TAG[4][4] = {{0, 4, 7, 12}, {7, 4, 7, 12}, {0, 7, 12, 16}, {4, 7, 9, 12}};
     int i, k, b, q, tg, key, d;
     uint32_t sd = ev_sd;                         /* (the record's events after: their chances as without) */
+    if (cm_is_fc(seed)) {
+        fc_play(t0, tempo, seed);
+        return;
+    }
     cm_r = seed;
     q = cm_irand(4);
     tg = cm_irand(4);
@@ -1862,6 +1923,7 @@ static void cm_play(uint32_t t0, int tempo, uint32_t seed)   /* the morning: a c
     cm_from = t0;                                /* (the set's speaker then: wider than a jingle's fragment) */
     cm_g = 6.3f;
     cm_id = 0;
+    cm_fc = 0;
     ev_sd = sd;
     nc_cms++;
 }
@@ -2087,7 +2149,7 @@ static void chunk(float *l, float *r, uint32_t n)
         seen_n = req_n;
         if (hr == 2 && u >> 31) {                /* tuned in at the morning: half the time a commercial first */
             tempo = 120 + (int)(u >> 8 & 15u);
-            late = (uint32_t)(13.5f * 60.0f / (float)tempo * SR + 0.5f * SR);
+            late = (uint32_t)((cm_secs(u, tempo) + 0.5f) * SR);
         } else if (hr == 1 && (u >> 8 & 255u) < 77u) {   /* at night: three in ten, the station's name first */
             tempo = -1;
             late = (uint32_t)(4.9f * SR);
@@ -2224,6 +2286,7 @@ static void chunk(float *l, float *r, uint32_t n)
         }
     }
     nc_cm = cm_on && !cm_id;
+    nc_fc = nc_cm && cm_fc;
     nc_id = cm_on && cm_id;
     if (rec_next && (int32_t)(now - rec_next) >= 0 && (hour == 2 || hour == 1) && !cm_had) {   /* the morning: a
                                                   * commercial first, now and then; the night: the station's name */

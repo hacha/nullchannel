@@ -513,9 +513,91 @@ static void pic_ident(uint32_t ms, int kind)
         ident_orbit(ms);
 }
 
-static void pic_cm(uint32_t ms, int kind)
+/* the morning: the day's weather. Morning, noon and night; the last a weather of its own */
+static void fc_icon(int w, int32_t cx, int32_t cy, uint32_t ms, uint32_t bg)
 {
-    if (kind == 1)
+    int32_t i, y;
+    float t = (float)ms * 0.001f;
+    if (w == 0) {                                /* fine: a sun, its rays turning */
+        ellipse_fill(cx, cy, 10, 10, 0xffd84au, 256);
+        for (i = 0; i < 8; i++) {
+            float a = t * 0.6f + (float)i * 0.785f, c = fm_cosf(a), sn = fm_sinf(a);
+            line_a((float)cx + c * 13.0f, (float)cy + sn * 13.0f, (float)cx + c * 18.0f, (float)cy + sn * 18.0f,
+                   0xffd84au, 220);
+        }
+    } else if (w == 1 || w == 2) {               /* cloud; rain under it */
+        int32_t dx = (int32_t)(2.0f * fm_sinf(t * 0.9f));
+        uint32_t c = w == 1 ? 0xf2f5ffu : 0xc6cde6u;
+        ellipse_fill(cx - 7 + dx, cy + 2, 9, 7, c, 256);
+        ellipse_fill(cx + 1 + dx, cy - 3, 10, 9, c, 256);
+        ellipse_fill(cx + 9 + dx, cy + 3, 8, 6, c, 256);
+        if (w == 2)
+            for (i = 0; i < 5; i++) {
+                float q = (float)((ms + (uint32_t)i * 230u) % 700u) * (1.0f / 700.0f);
+                float x = (float)(cx - 10 + i * 5), y0 = (float)cy + 10.0f + q * 12.0f;
+                line_a(x, y0, x - 1.5f, y0 + 4.0f, 0x9ad8ffu, (int32_t)((1.0f - q) * 230.0f));
+            }
+    } else if (w == 3) {                         /* still: a moon */
+        ellipse_fill(cx, cy, 11, 11, 0xfff1b0u, 256);
+        ellipse_fill(cx + 6, cy - 4, 10, 10, bg, 256);
+    } else if (w == 4) {                         /* fond: a sun of bands, setting */
+        for (y = -11; y <= 3; y++) {
+            int32_t hw = 0;
+            while ((hw + 1) * (hw + 1) + y * y <= 121)
+                hw++;
+            if (y > -3 && (y + 12) % 3 == 0)
+                continue;
+            hspan(cx - hw, cx + hw + 1, cy + y, lerpc(0xffd06au, 0xff4fa0u, (y + 11) * 256 / 15), 256);
+        }
+    } else {                                     /* far: a star, now and then */
+        dot((float)cx, (float)cy, 1, 0xe8f0ffu, 200);
+        glint((float)cx, (float)cy, 9, ms % 1900u, 0xffffffu);
+    }
+}
+static void cm_forecast(uint32_t ms, uint32_t seed)
+{
+    static const int FW[6] = {JP_FC_W0, JP_FC_W1, JP_FC_W2, JP_FC_W3, JP_FC_W4, JP_FC_W5};
+    static const int FT[3] = {JP_FC_AM, JP_FC_NOON, JP_FC_EVE};
+    const uint32_t BG = 0x16348fu;
+    int32_t y, i, a, tw, x0;
+    uint32_t h = seed * 2654435761u;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0x0a2a8au, 0x3466d4u, 0x7a5ad0u), 256);
+    a = cm_in(ms, 150u, 300u);
+    if (a) {
+        jp_mid(JP_FC_TITLE, 121, 71, 0x061a5au, a);
+        jp_mid(JP_FC_TITLE, 120, 70, 0xffffffu, a);
+        rect(40, 77, 160, 1, 0xffe58fu, a * 3 / 4);
+    }
+    for (i = 0; i < 3; i++) {
+        int32_t px = 12 + i * 76, cx = px + 32;
+        int w = i < 2 ? (int)(h >> (8 + 4 * i) & 3u) % 3 : 3 + (int)((h >> 20) % 3u);
+        uint32_t tmp = 17u + (h >> (12 + 3 * i) & 7u) + (i == 1 ? 4u : 0u) - (i == 2 ? 5u : 0u);
+        a = cm_in(ms, 500u + (uint32_t)i * 260u, 260u);
+        if (!a)
+            continue;
+        rect(px, 86, 64, 112, BG, a * 7 / 8);
+        rect(px, 86, 64, 1, 0x8fb0ffu, a);
+        rect(px, 197, 64, 1, 0x8fb0ffu, a);
+        jp_mid(FT[i], cx, 101, 0xffe58fu, a);
+        if (a == 256)
+            fc_icon(w, cx, 130, ms, BG);
+        jp_mid(FW[w], cx, 166, 0xffffffu, a);
+        x0 = jp_num(JP_N15_0, tmp, 2, cx - 20, 189, 0xffffffu, a);
+        jp(JP_FC_DEG, x0, 189, 0xdfe8ffu, a);
+    }
+    rect(0, 208, W, 18, 0x08164au, 256);
+    tw = JP[JP_FC_TICK].w;
+    x0 = W - (int32_t)((ms * 30u / 1000u) % (uint32_t)tw);
+    jp(JP_FC_TICK, x0, 221, 0xffe58fu, 256);
+    jp(JP_FC_TICK, x0 + tw, 221, 0xffe58fu, 256);
+}
+
+static void pic_cm(uint32_t ms, int kind, uint32_t seed)
+{
+    if (kind == 3)
+        cm_forecast(ms, seed);
+    else if (kind == 1)
         cm_sphere(ms);
     else if (kind == 2)
         cm_window(ms);
