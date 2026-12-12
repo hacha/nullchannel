@@ -417,7 +417,7 @@ static void picture_time(uint32_t now)
     }
     {                                            /* (the card: in over 1.2 s once the record has gone quiet, out
                                                   * over 0.4 s as the next begins) */
-        int on = nc_between && nc_fade < 0.1f && ui.prog / 3 == 3;
+        int on = ((nc_between && nc_fade < 0.1f) || nc_card) && ui.prog / 3 == 3;
         pc.card = fm_clampf(pc.card + (on ? rdt / 1200.0f : -rdt / 400.0f), 0.0f, 1.0f);
     }
     {

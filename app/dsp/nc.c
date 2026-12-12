@@ -966,6 +966,7 @@ static const hour_t HOUR[4] = {
 static int hour;                                 /* the programme's (0: as written) */
 static uint32_t cm_end;                          /* the morning: a commercial plays until (0: none) */
 static uint8_t cm_had;                           /* (this gap has had one) */
+static uint32_t card_until;                      /* the broadcast's end, tuned in: the test card until (0: none) */
 static float jb_g = 0.9f;                        /* the set's sounds' level (a commercial's: as a record's) */
 static uint32_t weak_at, weak_len;               /* the broadcast's end: the signal weak from, for (0: none) */
 static float weak, weak0;                        /* how weak now, 0..1; at the chunk's start */
@@ -1662,7 +1663,7 @@ volatile uint8_t nc_stuck, nc_static, nc_busy, nc_chop;
 volatile uint32_t nc_lingers, nc_notes;
 volatile float nc_level, nc_speed = 1.0f, nc_fade = 1.0f, nc_drag, nc_muf;
 volatile uint32_t nc_pass_rec, nc_pass_again, nc_records, nc_bells, nc_keys, nc_crashes;
-volatile uint8_t nc_between;
+volatile uint8_t nc_between, nc_card;
 
 static int playable(int ch, int prog) { (void)ch; (void)prog; return 1; }
 
@@ -1713,6 +1714,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
         jb_g = 0.9f;
     }
     cm_had = 0;
+    card_until = 0;
     weak_len = 0;                                /* (a weak moment planned is the last programme's) */
     weak = weak0 = 0.0f;
     if (hour) {                                  /* the kind at its hour */
@@ -1760,14 +1762,13 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
 volatile uint8_t nc_cm;
 volatile uint32_t nc_cms;
 
-static void cm_play(void)                        /* the morning: between records, now and then a commercial, through
-                                                  * the set (a few seconds: two bars, a tag, the chord held) */
+static void cm_play(uint32_t t0, int tempo)      /* the morning: a commercial from t0, through the set (13.5 beats:
+                                                  * two bars, a tag, the chord held) */
 {
     static const int8_t PR[4][4] = {{0, 3, 4, 0}, {0, 5, 3, 4}, {3, 4, 2, 5}, {0, 2, 3, 4}};
     static const int8_t TAG[4][4] = {{0, 4, 7, 12}, {7, 4, 7, 12}, {0, 7, 12, 16}, {4, 7, 9, 12}};
     int i, k, b, q = irand(4), tg = irand(4), key = 53 + irand(7), d = 2 + irand(3);
-    float bt = 60.0f / (float)(120 + irand(16)) * SR;   /* a beat (samples) */
-    uint32_t t0 = now + (uint32_t)(0.3f * SR);
+    float bt = 60.0f / (float)tempo * SR;        /* a beat (samples) */
     for (b = 0; b < 4; b++) {                    /* the two bars: a chord each two beats, the bass under, a bell
                                                   * figure over */
         int deg = PR[q][b], root = fold(key - 12 + tone(deg, 0), 36, 48);
@@ -1804,7 +1805,8 @@ static void cm_play(void)                        /* the morning: between records
     nc_cms++;
 }
 
-static void zap(int ch, int prog)                /* the static, a jingle's fragment, then the next channel */
+static void zap(int ch, int prog, uint32_t late) /* the static, a jingle's fragment, then the next channel (its
+                                                  * record late samples later) */
 {
     static const int8_t SH[5][4] = {{0, 7, 12, -1}, {0, 4, 9, -1}, {12, 7, 4, -1}, {0, 5, 9, 12}, {7, 12, 16, -1}};
     int s = irand(5), base = 72 + irand(8), cut = 1 + irand(4), i;
@@ -1813,7 +1815,7 @@ static void zap(int ch, int prog)                /* the static, a jingle's fragm
     gate_open_at = now + (uint32_t)(0.7f * SR);
     t_src = 0.0f;
     g_src = 0.0f;
-    tune_in(ch, prog, gate_open_at);
+    tune_in(ch, prog, gate_open_at + late);
     for (i = 0; i < cut && SH[s][i] >= 0; i++)
         ev_add(j0 + (uint32_t)(0.09f * SR * (float)i), K_JINGLE, P_BELL, base + SH[s][i], (uint32_t)(0.08f * SR), 1.4f, 1,
                0);
@@ -1991,14 +1993,24 @@ static void chunk(float *l, float *r, uint32_t n)
         nw_al = 1.0f - fm_expf(-FM_TWO_PI * fm_minf(f, 0.45f * SR) / SR);
     }
     if (seen_n != req_n) {                       /* the UI asked for a channel or a programme */
-        int ch = req_ch, pr = req_prog;
+        int ch = req_ch, pr = req_prog, hr = (pr % 12 + 12) % 12 / 3, tempo = 0, zapped = ch != cur_ch && cur_ch >= 0;
+        uint32_t late = 0, at0 = zapped ? now + (uint32_t)(0.7f * SR) : now + 64u;   /* (the gate's opening: zap's) */
         seen_n = req_n;
-        if (ch != cur_ch && cur_ch >= 0)
-            zap(ch, pr);
+        if (hr == 2 && frand() < 0.5f) {         /* tuned in at the morning: now and then a commercial first */
+            tempo = 120 + irand(16);
+            late = (uint32_t)(13.5f * 60.0f / (float)tempo * SR + 0.5f * SR);
+        } else if (hr == 3 && frand() < 0.35f)   /* at the broadcast's end: now and then the test card first */
+            late = (uint32_t)(5.5f * SR);
+        if (zapped)
+            zap(ch, pr, late);
         else {
-            tune_in(ch, pr, now + 64u);
+            tune_in(ch, pr, now + 64u + late);
             t_src = playable(ch, pr) ? 1.0f : 0.0f;
         }
+        if (tempo)
+            cm_play(at0, tempo);
+        else if (late)
+            card_until = at0 + late - (uint32_t)(0.5f * SR);
         cur_ch = ch;
         cur_prog = pr;
     }
@@ -2106,7 +2118,7 @@ static void chunk(float *l, float *r, uint32_t n)
                                                   * now and then */
         cm_had = 1;
         if (frand() < 0.5f) {
-            cm_play();
+            cm_play(now + (uint32_t)(0.3f * SR), 120 + irand(16));
             rec_next = cm_end + (uint32_t)(0.8f * SR);
         }
     }
@@ -2334,7 +2346,10 @@ static void chunk(float *l, float *r, uint32_t n)
             pk = fm_maxf(pk, fm_fabsf(l[j]));
         nc_level += (pk - nc_level) * 0.05f;
     }
+    if (card_until && (int32_t)(now - card_until) >= 0)
+        card_until = 0;
     nc_between = rec_next != 0;
+    nc_card = card_until != 0;
     nc_speed = rate_now() / song.r * (frz && frz_dec ? frz_vs : 1.0f);
     nc_fade = g_rec * g_end * (frz && frz_dec ? stop_g : 1.0f);
     nc_drag = drag_ph < 1.0f ? fm_minf(1.0f, drag_dep * 100.0f * (0.5f - 0.5f * sine(drag_ph + 0.25f))) : 0.0f;
