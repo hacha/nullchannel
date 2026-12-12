@@ -964,6 +964,12 @@ static const hour_t HOUR[4] = {
     {.95f, .05f, .5f, .1f, 0, 2, 1.3f, 1.5f, 1.2f, 1, 0, .85f, .7f, .6f, {0, 1, 2, 3, 4, 5, 6}, -1},
 };
 static int hour;                                 /* the programme's (0: as written) */
+/* the hours' records may take a progression of these instead of their kind's own (the kinds that walk through four
+ * chords; not the vamp, the dialogs' or the climbing graph's): falling, the turnaround, the fifties', from the sixth,
+ * from the fourth, rising */
+static const int8_t PX[6][4] = {{3, 2, 1, 0}, {1, 4, 2, 5}, {0, 5, 3, 4}, {5, 3, 0, 4}, {3, 0, 4, 5}, {1, 2, 3, 4}};
+#define PX_KINDS (1u << 0 | 1u << 1 | 1u << 3 | 1u << 6 | 1u << 7 | 1u << 8 | 1u << 9)   /* song, water, haze, mall,
+                                                  * escalator, elevator, the company */
 static style_t st_x;                             /* a style at its hour */
 static prod_t pd_x;
 static const prod_t *pd_cur = &PROD[0];
@@ -997,6 +1003,12 @@ static void song_make(uint32_t seed, const style_t *st)
     for (i = 0; i < 8; i++)
         song.prog[i] = st->progs[p][i];
     if (hour) {                                  /* (the same draws: 1-3 exactly as they were) */
+        if (PX_KINDS >> st_kind & 1u && frand() < 0.5f) {   /* (st_kind: set before, by tune_in) */
+            int q = irand(6);
+            song.nprog = 4;
+            for (i = 0; i < 8; i++)
+                song.prog[i] = PX[q][i & 3];
+        }
         for (i = 0; i < 8; i++)
             song.prog[i] = HOUR[hour].deg[song.prog[i] % 7];
         song.key += HOUR[hour].key;
