@@ -51,4 +51,6 @@ extern volatile float nc_weak;           /* the broadcast's end: the signal weak
 extern volatile uint32_t nc_weaks;       /* such moments, since boot */
 extern volatile uint32_t nc_records;
 extern volatile uint8_t nc_between;      /* a record has ended, the next not begun */
-extern volatile uint32_t nc_bells;       /* the records' bells struck (chimes, floors, transitions), since boot */     /* records begun after another ended (a programme's next), since boot */
+extern volatile uint32_t nc_bells;       /* the records' bells struck (chimes, floors, transitions), since boot */
+extern volatile uint32_t nc_keys;        /* their electric piano's notes */
+extern volatile uint32_t nc_crashes;     /* their cymbals */     /* records begun after another ended (a programme's next), since boot */

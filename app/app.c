@@ -372,11 +372,13 @@ static struct {
     float lv, lv_mid, lv_sc;                     /* the sound's level, eased; the chart's middle and scale */
     uint8_t lv_hist[10];                         /* the chart's points, 0.8 s apart */
     uint32_t lv_at;                              /* when the last point was taken */
-    uint32_t bells, rings, ring_at, bell_last;   /* the bells heard; their rings (bells within 1.5 s of each other,
-                                                  * one); when the last ring began; the last bell */
+    uint32_t bells, rings, ring_at, bell_last;   /* the sounds the picture answers (the bells; the water's cymbal,
+                                                  * the desktop's keys) heard; their rings (within a moment of
+                                                  * each other, one); when the last ring began; the last heard */
     int32_t tear_y, tear_h, tear_s;
     uint8_t dragging;
     float card;                                  /* the broadcast's end: the test card between records, 0..1 */
+    int src;                                     /* the picture whose sounds are counted */
 } pc;
 static void picture_time(uint32_t now)
 {
@@ -417,13 +419,21 @@ static void picture_time(uint32_t now)
         int on = nc_between && nc_fade < 0.1f && ui.prog / 3 == 3;
         pc.card = fm_clampf(pc.card + (on ? rdt / 1200.0f : -rdt / 400.0f), 0.0f, 1.0f);
     }
-    if (pc.bells != nc_bells) {
-        pc.bells = nc_bells;
-        if (now - pc.bell_last > 1500u) {
-            pc.rings++;
-            pc.ring_at = now;
+    {
+        int pic = ui.ch * 3 + ui.prog % 3;        /* (the water: its cymbal; the desktop: its keys; the rest, bells) */
+        uint32_t heard = pic == 1 ? nc_crashes : pic == 5 ? nc_keys : nc_bells, apart = pic == 5 ? 200u : 1500u;
+        if (pic != pc.src) {                     /* (another picture: its own sounds from now) */
+            pc.src = pic;
+            pc.bells = heard;
         }
-        pc.bell_last = now;
+        if (pc.bells != heard) {
+            pc.bells = heard;
+            if (now - pc.bell_last > apart) {
+                pc.rings++;
+                pc.ring_at = now;
+            }
+            pc.bell_last = now;
+        }
     }
     if (pc.again_n != nc_pass_again) {
         pc.again_n = nc_pass_again;
@@ -839,6 +849,8 @@ int app_expect(const char *what, int *got)
         *got = ui.page == PG_GLO;
     else if (!strcmp(what, "level_pm"))          /* (the output's level lately, per mille) */
         *got = (int)(nc_level * 1000.0f);
+    else if (!strcmp(what, "rings"))             /* (the bells' rings the picture has heard) */
+        *got = (int)pc.rings;
     else if (!strcmp(what, "card"))              /* (the test card shown now, 0..100) */
         *got = (int)(pc.card * 100.0f);
     else if (!strcmp(what, "weaks"))             /* the broadcast's end's weak moments, since boot */

@@ -1658,7 +1658,7 @@ static float g_out = 0.0f;
 volatile uint8_t nc_stuck, nc_static, nc_busy, nc_chop;
 volatile uint32_t nc_lingers, nc_notes;
 volatile float nc_level, nc_speed = 1.0f, nc_fade = 1.0f, nc_drag, nc_muf;
-volatile uint32_t nc_pass_rec, nc_pass_again, nc_records, nc_bells;
+volatile uint32_t nc_pass_rec, nc_pass_again, nc_records, nc_bells, nc_keys, nc_crashes;
 volatile uint8_t nc_between;
 
 static int playable(int ch, int prog) { (void)ch; (void)prog; return 1; }
@@ -1793,11 +1793,17 @@ static void fire(const ev_t *e, int32_t wait)
         nc_notes++;
         if (e->p == P_BELL)
             nc_bells++;
+        else if (e->p == P_EP)
+            nc_keys++;
         break;
     case K_JINGLE: voice_start(&BELL, e->note, e->vel, 1, e->dur, wait, 1, 0); break;
     case K_KICK: kick_start(e->r, e->vel, wait); break;
     case K_SNARE: snare_start(e->r, wait, e->sd); break;
-    case K_HIT: hit_start(e->p, e->r, e->vel, wait, e->sd); break;
+    case K_HIT:
+        hit_start(e->p, e->r, e->vel, wait, e->sd);
+        if (e->p == H_CRASH)
+            nc_crashes++;
+        break;
     case K_SEAM: seam(); break;
     case K_MUF:
         muf_t = e->aux ? (float)e->aux : 0.0f;
