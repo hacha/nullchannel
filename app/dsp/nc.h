@@ -56,4 +56,5 @@ extern volatile uint8_t nc_cm;           /* the morning: a commercial on now */
 extern volatile uint32_t nc_cms;         /* such commercials, since boot */
 extern volatile uint32_t nc_bells;       /* the records' bells struck (chimes, floors, transitions), since boot */
 extern volatile uint32_t nc_keys;        /* their electric piano's notes */
-extern volatile uint32_t nc_crashes;     /* their cymbals */     /* records begun after another ended (a programme's next), since boot */
+extern volatile uint32_t nc_crashes;     /* their cymbals */
+extern volatile uint32_t nc_bars;        /* bars begun (a little before each is heard) */     /* records begun after another ended (a programme's next), since boot */

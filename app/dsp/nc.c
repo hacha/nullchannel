@@ -1489,10 +1489,13 @@ static void seam_at(uint32_t t, uint32_t clk)     /* clk 1: the loop's start (it
     e.sd = 0;
     ev_push(&e);
 }
+extern volatile uint32_t nc_bars;              /* (bars begun, for the picture: each bar queued, made or
+                                                  * played again) */
 static uint32_t loop_queue(void)                 /* the next kept bar, played again; returns when the next is due */
 {
     uint32_t base = pr_base, plen = pr_len;
     int i, half = lg_nb / 2, nb = lg_nb;
+    nc_bars++;
     if (pr_chop && half > 0 && !((pr_pat >> (pr_pass & 7)) & 1)) {   /* a chop: this pass the first half */
         nb = half;
         plen = pr_chop & 2 ? pr_len : lg_bt[half] & ~(BLK - 1u);
@@ -1533,6 +1536,7 @@ static uint32_t loop_queue(void)                 /* the next kept bar, played ag
 /* one bar of the channel's song; returns its length in samples */
 static uint32_t bar_next(uint32_t t0)
 {
+    nc_bars++;
     const style_t *st = st_cur;
     uint32_t len;
     int b;
@@ -1662,7 +1666,7 @@ static float g_out = 0.0f;
 volatile uint8_t nc_stuck, nc_static, nc_busy, nc_chop;
 volatile uint32_t nc_lingers, nc_notes;
 volatile float nc_level, nc_speed = 1.0f, nc_fade = 1.0f, nc_drag, nc_muf;
-volatile uint32_t nc_pass_rec, nc_pass_again, nc_records, nc_bells, nc_keys, nc_crashes;
+volatile uint32_t nc_pass_rec, nc_pass_again, nc_records, nc_bells, nc_keys, nc_crashes, nc_bars;
 volatile uint8_t nc_between, nc_card;
 
 static int playable(int ch, int prog) { (void)ch; (void)prog; return 1; }

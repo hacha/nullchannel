@@ -235,7 +235,8 @@ typedef struct {
                                                   * has slid to its next point, 0..1; the chart's middle and
                                                   * scale (px a step; eased, so it doesn't jump) */
     const uint8_t *lv_hist;                      /* the level, a point every 0.8 s: [0] oldest .. [9] now */
-    uint32_t bells, rings, ring_ms;              /* the records' bells so far; their rings (a bell or a few close
+    uint32_t bells, rings, ring_ms;
+    int32_t in_bar;                              /* the sounds answered since this bar began */              /* the records' bells so far; their rings (a bell or a few close
                                                   * together, a chime); since the last ring began (ms) */
     uint32_t stuck_ms;                           /* how long the fragment has held */
     const float *s;
@@ -678,7 +679,8 @@ static void win(int32_t X, int32_t Y, int32_t w, int32_t h, int title)
 static void pic_dialogs(const pic_t *p)
 {
     static const float WARN[3][2] = {{12, 38}, {20, 22}, {28, 38}};
-    int32_t k, ph = (int32_t)(p->t * 6u / 1000u % 12u), n = 1 + (int32_t)(p->bells % 12u);   /* one more a chime */
+    int32_t k, ph = (int32_t)(p->t * 6u / 1000u % 12u), n = p->in_bar < 1 ? 1 : p->in_bar > 12 ? 12 : p->in_bar;
+                                                  /* one a chime: a bar's chimes, its dialogs */
     rect(0, 0, 240, 240, p->hour == 1 ? 0x10262eu : 0x6fb3b8u, 256);
     for (k = 12 - n; k < 12; k++) {
         int32_t X = -30 + (k * 12 + ph) % 280, Y = -10 + (k * 12 + ph) % 260;

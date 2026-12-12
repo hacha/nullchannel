@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
 # between records: in the morning a commercial (CH06 programme 7: its first gap has one), at the broadcast's end
-# the test card (CH03 programme 10); both come and go, nothing not finite, nothing clipped
+# the test card (CH03 programme 10); both come and go, nothing not finite, nothing clipped. (The waits are where
+# the first gaps fell when this was written, measured: 285-292 s and 206-210 s. If the records' chances change,
+# measure again: sample "expect cm <0" or "expect card <0" each second.)
 wait 500
 tap GLO
 turn K1 -3

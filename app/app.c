@@ -379,6 +379,8 @@ static struct {
     uint8_t dragging;
     float card;                                  /* the broadcast's end: the test card between records, 0..1 */
     int src;                                     /* the picture whose sounds are counted */
+    uint32_t bars;                               /* the bars begun, seen */
+    int32_t in_bar;                              /* the sounds heard since this bar began */
     uint32_t cm_at;                              /* the morning: a commercial began (0: none on) */
 } pc;
 static void picture_time(uint32_t now)
@@ -427,6 +429,11 @@ static void picture_time(uint32_t now)
             pc.src = pic;
             pc.bells = heard;
         }
+        if (pc.bars != nc_bars) {
+            pc.bars = nc_bars;
+            pc.in_bar = 0;
+        }
+        pc.in_bar += (int32_t)(heard - pc.bells);
         if (pc.bells != heard) {
             pc.bells = heard;
             if (now - pc.bell_last > apart) {
@@ -556,6 +563,7 @@ static void draw(uint32_t now)
     p.bells = pc.bells;
     p.rings = pc.rings;
     p.ring_ms = pc.ring_at ? now - pc.ring_at : 100000u;
+    p.in_bar = pc.in_bar;
     p.s = ui.s;
     for (band = 0; band < 2; band++) {
         int32_t y0 = band * 120;
