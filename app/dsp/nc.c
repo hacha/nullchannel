@@ -969,6 +969,10 @@ static uint8_t cm_had;                           /* (this gap has had one) */
 static uint32_t card_until;                      /* the broadcast's end, tuned in: the test card until (0: none) */
 static uint8_t cm_id;                            /* (what plays is the night's station name, not a commercial) */
 static float jb_g = 0.9f;                        /* the set's sounds' level (a commercial's: as a record's) */
+static float cm_g;                               /* (the level it takes when the commercial begins) */
+static uint32_t cm_from;                         /* when it begins: the set's speaker widens then, not before (a
+                                                  * jingle's fragment before it stays as it was) */
+static uint8_t cm_on;
 static uint32_t weak_at, weak_len;               /* the broadcast's end: the signal weak from, for (0: none) */
 static float weak, weak0;                        /* how weak now, 0..1; at the chunk's start */
 volatile float nc_weak;
@@ -1715,6 +1719,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     hour = (prog % 12 + 12) % 12 / 3;
     if (cm_end) {                                /* (a commercial cut off) */
         cm_end = 0;
+        cm_on = 0;
         svf_set(&jb_bp, 1800.0f, 1.4f);
         jb_g = 0.9f;
     }
@@ -1806,8 +1811,8 @@ static void cm_play(uint32_t t0, int tempo)      /* the morning: a commercial fr
         ev_add(tt + (uint32_t)(bt * 2.0f), K_SET, P_BASS, fold(key - 12, 36, 48), (uint32_t)(bt * 2.0f), 0.9f, 1, 0);
         cm_end = tt + (uint32_t)(bt * 5.5f);
     }
-    svf_set(&jb_bp, 1400.0f, 0.55f);             /* (the set's speaker: wider than a jingle's fragment) */
-    jb_g = 6.3f;
+    cm_from = t0;                                /* (the set's speaker then: wider than a jingle's fragment) */
+    cm_g = 6.3f;
     cm_id = 0;
     nc_cms++;
 }
@@ -1824,8 +1829,8 @@ static void id_play(uint32_t t0)                 /* the night: the station's nam
         ev_add(t0, K_SET, P_PAD, fold(key + 12 + ID[q][i], 58, 74), (uint32_t)(3.2f * SR), 0.7f, 1, 0);
     cm_end = t0 + (uint32_t)(4.4f * SR);
     cm_id = 1;
-    svf_set(&jb_bp, 1400.0f, 0.55f);
-    jb_g = 14.0f;
+    cm_from = t0;
+    cm_g = 14.0f;
     nc_ids++;
 }
 
@@ -2139,13 +2144,19 @@ static void chunk(float *l, float *r, uint32_t n)
     }
     g_wx += ((frz && frz_rate < 1.0f ? 0.45f : 0.0f) - g_wx) * fm_minf(1.0f, (float)n / (1.5f * SR));
     nc_busy = (uint8_t)(pr_mode != PR_PLAY || lingering || rec_ending || (int32_t)(busy_until - now) > 0);
+    if (cm_end && !cm_on && (int32_t)(now + n - cm_from) >= 0) {   /* the commercial begins (this chunk) */
+        cm_on = 1;
+        svf_set(&jb_bp, 1400.0f, 0.55f);
+        jb_g = cm_g;
+    }
     if (cm_end && (int32_t)(now - cm_end) >= 0) {   /* the commercial over */
         cm_end = 0;
+        cm_on = 0;
         svf_set(&jb_bp, 1800.0f, 1.4f);
         jb_g = 0.9f;
     }
-    nc_cm = cm_end != 0 && !cm_id;
-    nc_id = cm_end != 0 && cm_id;
+    nc_cm = cm_on && !cm_id;
+    nc_id = cm_on && cm_id;
     if (rec_next && (int32_t)(now - rec_next) >= 0 && (hour == 2 || hour == 1) && !cm_had) {   /* the morning: a
                                                   * commercial first, now and then; the night: the station's name */
         cm_had = 1;
