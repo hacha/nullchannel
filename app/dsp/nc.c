@@ -1976,6 +1976,7 @@ static const uint16_t RM_LEN[7] = {165, 91, 139, 600, 708, 834, 929};   /* (ms *
                                                   * the lines + 8 more, their sway) */
 static const uint32_t RM_PER[4] = {57771, 76293, 93051, 113337};   /* the sways' periods (1.3-2.6 s; on the source's
                                                   * clock: a loop's passes sway the same) */
+static const uint16_t RM_OFF[7] = {0, 165, 256, 395, 995, 1703, 2537};   /* (where each starts) */
 #define RM_TOT 3466
 static int16_t rm_buf[RM_TOT] EN_POOL;
 static uint16_t rm_w[7];
@@ -1985,10 +1986,8 @@ static uint8_t rm_on, rm_run, rm_cut;
 static uint32_t rm_left;
 static float rm_rd(int k, float d)               /* line k, d samples back (between two, linear) */
 {
-    int o = 0, i, a, b, n = RM_LEN[k];
+    int o = RM_OFF[k], a, b, n = RM_LEN[k];
     float f;
-    for (i = 0; i < k; i++)
-        o += RM_LEN[i];
     a = (int)rm_w[k] - (int)d;
     f = d - (float)(int)d;
     b = a - 1;
@@ -2000,9 +1999,7 @@ static float rm_rd(int k, float d)               /* line k, d samples back (betw
 }
 static void rm_wr(int k, float x)
 {
-    int o = 0, i;
-    for (i = 0; i < k; i++)
-        o += RM_LEN[i];
+    int o = RM_OFF[k];
     x *= RM_SC;
     x = x > 32767.0f ? 32767.0f : x < -32767.0f ? -32767.0f : x;
     rm_buf[o + rm_w[k]] = (int16_t)x;
