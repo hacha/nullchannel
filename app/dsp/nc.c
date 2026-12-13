@@ -1967,8 +1967,8 @@ static void linger_stop(void)
 /* (a song that stays) the hall that was on the record before it was slowed: its lengths, its fall and its colour the
  * slowing's (longer, lower, darker with it), inside the record (it wobbles, loops and fades with it). A pre-delay, two
  * diffusers, four lines mixed (Hadamard), at a quarter of the rate (a slowed tail is dark), kept as 16 bits in the
- * pool. At a loop's seam it is cut with the rest (the record jumps: what rang is gone, its last 3 ms let go). Off, it
- * rings out (4 s) and then rests */
+ * pool. At a loop's seam it is cut with the rest (the record jumps: what rang is gone, its last 3 ms let go); tuned
+ * away, too (a tuning is a seam): it runs on 4 s, silent, then rests */
 #define RM_DIV 4
 #define RM_SR (SR / (float)RM_DIV)
 #define RM_RMIN 0.55f                            /* (slower than this, it stretches no further) */
