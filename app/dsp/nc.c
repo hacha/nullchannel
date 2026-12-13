@@ -1896,7 +1896,8 @@ static void linger_stop(void)
 /* (a song that stays) the hall that was on the record before it was slowed: its lengths, its fall and its colour the
  * slowing's (longer, lower, darker with it), inside the record (it wobbles, loops and fades with it). A pre-delay, two
  * diffusers, four lines mixed (Hadamard), at a quarter of the rate (a slowed tail is dark), kept as 16 bits in the
- * pool. Off, it rings out (4 s) and then rests */
+ * pool. At a loop's seam it is cut with the rest (the record jumps: what rang is gone, its last 3 ms let go). Off, it
+ * rings out (4 s) and then rests */
 #define RM_DIV 4
 #define RM_SR (SR / (float)RM_DIV)
 #define RM_RMIN 0.55f                            /* (slower than this, it stretches no further) */
@@ -1912,9 +1913,9 @@ static const uint32_t RM_PER[4] = {57771, 76293, 93051, 113337};   /* the sways'
 #define RM_TOT 3466
 static int16_t rm_buf[RM_TOT] EN_POOL;
 static uint16_t rm_w[7];
-static float rm_c[7], rm_d[7], rm_g[4], rm_lp[4], rm_hp, rm_a, rm_hk, rm_acc, rm_y0, rm_y1;
+static float rm_c[7], rm_d[7], rm_g[4], rm_lp[4], rm_hp, rm_a, rm_hk, rm_acc, rm_y0, rm_y1, rm_out, rm_hold;
 static int rm_ph;
-static uint8_t rm_on, rm_run;
+static uint8_t rm_on, rm_run, rm_cut;
 static uint32_t rm_left;
 static float rm_rd(int k, float d)               /* line k, d samples back (between two, linear) */
 {
@@ -1970,22 +1971,39 @@ static float rm_tick(float u)
     y = s0 - s1 + s2 - s3 + 0.6f * v;            /* the lines, and the diffused first of it */
     return y;
 }
+static void rm_clear(void)
+{
+    int k;
+    for (k = 0; k < RM_TOT; k++)
+        rm_buf[k] = 0;
+    for (k = 0; k < 7; k++)
+        rm_w[k] = 0;
+    for (k = 0; k < 4; k++)
+        rm_lp[k] = 0.0f;
+    rm_ph = 0;
+    rm_acc = rm_y0 = rm_y1 = rm_hp = 0.0f;
+}
 static void room_render(float *src, uint32_t n)
 {
     uint32_t j;
     float r, re, rt;
     int k;
-    if (!rm_on && !rm_run)
+    if (!rm_on && !rm_run) {
+        rm_cut = 0;
         return;
+    }
     if (!rm_run) {                               /* (from rest: its lengths at once) */
         rm_run = 1;
         rm_left = 0;
-        rm_ph = 0;
-        rm_acc = rm_y0 = rm_y1 = rm_hp = 0.0f;
-        for (k = 0; k < 4; k++)
-            rm_lp[k] = 0.0f;
+        rm_clear();
+        rm_out = rm_hold = 0.0f;
         for (k = 0; k < 7; k++)
             rm_c[k] = -1.0f;
+    }
+    if (rm_cut) {                                /* a seam: what rang is gone (its last let go, 3 ms) */
+        rm_cut = 0;
+        rm_clear();
+        rm_hold = rm_out;
     }
     r = rate_now();
     re = fm_maxf(r, RM_RMIN);
@@ -2007,10 +2025,7 @@ static void room_render(float *src, uint32_t n)
     if (!rm_on) {                                /* off: ringing out */
         if (rm_left <= n) {
             rm_run = 0;
-            for (j = 0; j < RM_TOT; j++)
-                rm_buf[j] = 0;
-            for (k = 0; k < 7; k++)
-                rm_w[k] = 0;
+            rm_clear();
             return;
         }
         rm_left -= n;
@@ -2024,7 +2039,9 @@ static void room_render(float *src, uint32_t n)
             rm_acc = 0.0f;
             rm_ph = 0;
         }
-        src[j] += RM_G * (rm_y0 + (rm_y1 - rm_y0) * (float)rm_ph * (1.0f / (float)RM_DIV));
+        rm_out = rm_y0 + (rm_y1 - rm_y0) * (float)rm_ph * (1.0f / (float)RM_DIV) + rm_hold;
+        rm_hold *= 0.9925f;
+        src[j] += RM_G * rm_out;
     }
 }
 
@@ -2324,6 +2341,7 @@ static void seam(void)                           /* a loop's seam: everything st
         vh.r_k = tc(0.003f);
     }
     vh.cut = 1;
+    rm_cut = 1;
 }
 
 static void fire(const ev_t *e, int32_t wait)
