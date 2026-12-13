@@ -1415,6 +1415,7 @@ static void arr_song(void)                       /* a song that stays: AOR, a qu
     static const float BQ[8][4] = {{0, 0, .4f, 1}, {.75f, 0, .2f, .7f}, {1.5f, 12, .2f, .8f}, {1.75f, 0, .15f, .45f},
                                    {2.5f, 0, .4f, .9f}, {3, 7, .2f, .8f}, {3.25f, 7, .15f, .45f}, {3.5f, 12, .3f, .7f}};
     int ep[3], i, b, root, deg = c.deg, key = c.key, bq = song.groove >> 2 & 1, nb = bq ? 8 : 6;
+    uint32_t sd;
     ep[0] = fold(key + 12 + tone(deg, 2), 57, 74);
     ep[1] = fold(key + 12 + tone(deg, 6), 57, 74);
     ep[2] = fold(key + 12 + tone(deg, 8), 57, 74);
@@ -1457,6 +1458,9 @@ static void arr_song(void)                       /* a song that stays: AOR, a qu
     }
     if (bar % 8 == 0)                            /* a cymbal at a section's start */
         drum(0, K_HIT, H_CRASH, 1, 0);
+    sd = ev_sd;                                  /* (the guitar's and the backing voices' chances their own: the rest
+                                                  * of the bar's, as before they came) */
+    ev_sd = (uint32_t)bar * 2654435761u + 0x5BD1E995u;
     guitar(deg, key);
     if (chorus()) {                              /* the backing voices: the chord held, each to its nearest tone (they
                                                   * glide to it), in again at the chorus's start; a breath before the
@@ -1471,6 +1475,7 @@ static void arr_song(void)                       /* a song that stays: AOR, a qu
             ev_add(at(0), K_VOX, 2 + i, bkm[i], (uint32_t)((bar % 8 == 7 ? 3.4f : 4.1f) * c.beat),
                    i ? 0.24f : 0.28f, c.r, (uint32_t)song.bvow | 4u << 8);   /* (4: no consonant) */
     }
+    ev_sd = sd;
     if (chorus())                                /* (sung where a woman sings, as written: slowed, lower) */
         vox(0, key, 1);
     else if (bar % 4 < 2)
