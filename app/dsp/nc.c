@@ -314,12 +314,14 @@ static float vox_loud(float f0, float f1, float f2, float f3, float lpf)
     return fm_sqrtf(s);
 }
 static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uint32_t dur, int32_t wait, int vow,
-                         uint32_t sd)   /* a voice (x), its tail (t) */
+                         uint32_t sd, uint32_t sdc)   /* a voice (x), its tail (t); sdc: whose consonants (the
+                                                  * syllable's: a second voice sings the first's) */
 {
     float inc = mtof(midi) * r * (1.0f / SR);
     int legato = x->on && !x->cut && (x->stage < 2 || x->env > 0.3f * x->peak);
-    uint32_t h = (sd + 11u) * 2246822519u;       /* the syllable's own chance */
-    int on = (int)(h >> 29);                     /* 0..7: an onset for some (0-2), none for the rest */
+    uint32_t h = (sd + 11u) * 2246822519u, hc = (sdc + 11u) * 2246822519u;   /* the note's own chance; the
+                                                  * syllable's */
+    int on = (int)(hc >> 29);                    /* 0..7: an onset for some (0-2), none for the rest */
     x->cut = 0;
     if (vow < 0 || vow > 4)
         vow = 0;
@@ -351,7 +353,7 @@ static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uin
     } else if (vow != x->vow)
         x->dip_up = 1;                           /* a new syllable: a consonant's dip */
     if (!legato || vow != x->vow) {              /* a consonant's hiss for some syllables: an s, a sh */
-        int fr = (int)((h >> 3) & 7u);
+        int fr = (int)((hc >> 3) & 7u);
         if (fr < 3) {
             svf_set(&x->bf, (fr < 2 ? 5200.0f : 2700.0f) * r, fr < 2 ? 1.6f : 1.3f);
             x->bf.ic1 = x->bf.ic2 = 0.0f;
@@ -391,7 +393,7 @@ static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uin
 }
 static void vox_start(float midi, float vel, float r, uint32_t dur, int32_t wait, int vow, uint32_t sd)
 {
-    vox_start_on(&vx, &vt, midi, vel, r, dur, wait, vow, sd);
+    vox_start_on(&vx, &vt, midi, vel, r, dur, wait, vow, sd, sd);
 }
 static vox_t vc, vct;                            /* the morning's commercials' singer, through the set; her tail */
 static inline float blep(float t, float dt)      /* the saw's corner smoothed (polyBLEP) */
@@ -409,7 +411,7 @@ static inline float blep(float t, float dt)      /* the saw's corner smoothed (p
 static void vox_render(vox_t *v, float *src, uint32_t n)
 {
     uint32_t j = 0;
-    float inc, w;
+    float inc, w, cg, dcg;
     if (!v->on)
         return;
     if (v->wait >= (int32_t)n) {
@@ -434,7 +436,10 @@ static void vox_render(vox_t *v, float *src, uint32_t n)
     if (v->vph >= 1.0f)
         v->vph -= 1.0f;
     inc = v->inc * (1.0f + v->vdep * v->vg * sine(v->vph));
-    v->cg += (v->cg_t - v->cg) * fm_minf(1.0f, 0.0007f * (float)n);   /* (~30 ms) */
+    cg = v->cg;                                  /* her level: to the note's (~30 ms), sample by sample */
+    v->cg += (v->cg_t - v->cg) * fm_minf(1.0f, 0.0007f * (float)n);
+    dcg = (v->cg - cg) / (float)n;
+    cg += dcg * (float)j;
     for (; j < n; j++) {
         float x, nz;
         v->ph += inc;
@@ -446,7 +451,8 @@ static void vox_render(vox_t *v, float *src, uint32_t n)
         v->lp += v->lpk * (x - v->lp);
         x = v->lp;
         w = svf_bp(&v->b1, x) + 0.7f * svf_bp(&v->b2, x) + 0.3f * svf_bp(&v->b3, x);
-        src[j] += w * v->env * v->cg * (1.0f - 0.6f * v->dip);
+        src[j] += w * v->env * cg * (1.0f - 0.6f * v->dip);
+        cg += dcg;
         if (v->fr_t > 1e-4f) {                   /* the hiss: in at once (8 ms), out slowly */
             v->fr += (v->fr_t - v->fr) * 0.003f;
             v->fr_t -= v->fr_t * v->fr_k;
@@ -838,7 +844,13 @@ static int xf_n;                                 /* a pass's seam: the old heads
 static float xf_l, xf_r;                         /* their wow */
 static inline float wow_tap(float d)             /* the wow's line, d samples back (between two, linear) */
 {
-    int k = (int)d, a = wow_w - k, b = a - 1;
+    int k, a, b;
+    if (d > (float)(WOW_N - 2))                  /* (every swing at its most and a drag on its crest: no further
+                                                  * back than the line holds) */
+        d = (float)(WOW_N - 2);
+    k = (int)d;
+    a = wow_w - k;
+    b = a - 1;
     float f = d - (float)k;
     if (a < 0)
         a += WOW_N;
@@ -853,7 +865,12 @@ static float ensb[WOW_N];
 static float g_ens, ens_dl, ens_dr, xf_el, xf_er; /* its level; its taps (samples back, from the wow's); a seam's */
 static inline float ens_tap(float d)
 {
-    int k = (int)d, a = wow_w - k, b = a - 1;
+    int k, a, b;
+    if (d > (float)(WOW_N - 2))
+        d = (float)(WOW_N - 2);
+    k = (int)d;
+    a = wow_w - k;
+    b = a - 1;
     float f = d - (float)k;
     if (a < 0)
         a += WOW_N;
@@ -1165,8 +1182,8 @@ static float rate_now(void)                      /* the record's speed (the hidd
     return r;
 }
 static uint32_t now, next_bar, linger_plan;      /* samples; the last planned fragment's end */
-static uint32_t intro_end;                       /* no loop nor fragment of the hand's own before (the record's start
-                                                  * heard as it is) */
+static int intro_bar;                            /* no loop nor fragment of the hand's own before this bar (the
+                                                  * record's start heard as it is) */
 static int bar, playing_ok = 1, key_req;
 static volatile int key_hits;                    /* (UI) keys pressed: the audio thread draws their chance */
 static int key_seen;
@@ -1247,14 +1264,16 @@ static void vox(int k, int base, float vel)      /* this bar of a sung line (0 t
         int d = y[2];
         if (y[0] < half || y[0] >= half + 8)
             continue;
+        int n0 = ev_n;
         ev_add(at(sw(0.5f * (float)(y[0] - half))), K_VOX, 0, base + PENT[d % 5] + 12 * (d / 5),
                (uint32_t)(0.5f * (float)y[1] * 0.97f * c.beat), vel, c.r, (uint32_t)y[3]);
-        if (!k && vox_even) {                    /* the chorus in thirds: a second voice a third under (in the
-                                                  * scale), softer */
+        if (!k && vox_even && ev_n > n0) {       /* the chorus in thirds: a second voice a third under (in the
+                                                  * scale), softer, singing the first's consonants */
             static const int8_t ST5[5] = {0, 1, 2, 4, 5};
             int st = ST5[d % 5] + 7 * (d / 5) - 2, h = SCALE[(st + 7) % 7] + 12 * ((st + 7) / 7 - 1);
             ev_add(at(sw(0.5f * (float)(y[0] - half))), K_VOX, 1, base + h,
-                   (uint32_t)(0.5f * (float)y[1] * 0.97f * c.beat), vel * 0.5f, c.r, (uint32_t)y[3]);
+                   (uint32_t)(0.5f * (float)y[1] * 0.97f * c.beat), vel * 0.5f, c.r,
+                   (uint32_t)y[3] | (uint32_t)ev[ev_n - 1].sd << 8);
         }
     }
 }
@@ -1293,7 +1312,7 @@ static void arr_song(void)                       /* a song that stays: AOR */
         static const float FB[3] = {3.25f, 3.5f, 3.75f}, FV[3] = {.5f, .65f, .85f};
         for (i = 0; i < 3; i++)
             drum(FB[i], K_HIT, H_SNARE, FV[i], 0);
-        drum(3.5f, K_KICK, 0, 0.6f, 0);
+        drum(3.0f, K_KICK, 0, 0.6f, 0);       /* (on the beat: at 3.5 the next bar's cut it still sounding) */
     }
     if (bar % 8 == 0)                            /* a cymbal at a section's start */
         drum(0, K_HIT, H_CRASH, 1, 0);
@@ -1646,7 +1665,7 @@ static uint32_t bar_next(uint32_t t0)
     if (!lingering)
         tape_len_t = echo_t * TAPE_SR;
     if (pr_mode == PR_PLAY && bar > 1 && bar % 4 == 0 && !lingering && !rec_ending &&
-        (int32_t)(t0 - rec_end) < 0 && (int32_t)(t0 - linger_plan) > 0 && (int32_t)(t0 - intro_end) >= 0 &&
+        (int32_t)(t0 - rec_end) < 0 && (int32_t)(t0 - linger_plan) > 0 && bar >= intro_bar &&
         frand() < pd_cur->loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1]) * (bar % 8 == 0 ? 5.0f : 3.0f) *
                       pmul(P[NC_P_LOOP], 3.0f)) {
         /* at a phrase's start (most at a section's), by the bar's length (slow programmes as readily, a second, as
@@ -1690,7 +1709,7 @@ static uint32_t bar_next(uint32_t t0)
                                                   * are the main thing) */
         for (b = 0; b < 4; b++) {
             uint32_t ts = at((float)b);
-            int ok = (int32_t)(ts - linger_plan) > (int32_t)(2.0f * SR) && (key_req || (int32_t)(ts - intro_end) >= 0),
+            int ok = (int32_t)(ts - linger_plan) > (int32_t)(2.0f * SR) && (key_req || bar >= intro_bar),
                 want = key_req || frand() < p;
             int nl = 0, k, loops;
             float L, D;
@@ -1856,10 +1875,8 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     g_air = AIR[st_kind];
     rec_slot = (ch & 3) * 12 + (prog % 12 + 12) % 12;
     song_make((uint32_t)(ch * 100 + prog + 1) + 7919u * trk[rec_slot], st_cur);
-    intro_end = when;
-    if (st_kind == ST_SONG)                      /* a song that stays: its first verse heard as it is, the hand in
+    intro_bar = st_kind == ST_SONG ? 8 : 0;      /* a song that stays: its first verse heard as it is, the hand in
                                                   * from the chorus (a loop may start on it; a key still catches) */
-        intro_end += (uint32_t)(31.0f * 60.0f / (float)song.tempo / rate_now() * SR);
     rec_end = when + (uint32_t)((180.0f + 180.0f * frand()) * SR);
     rec_next = 0;
     rec_ending = 0;
@@ -2094,7 +2111,7 @@ static void fire(const ev_t *e, int32_t wait)
     case K_SET: voice_start(PATCH[e->p], e->note, e->vel, 1, e->dur, wait, 1, e->sd); break;
     case K_SETVOX:                               /* (each syllable afresh: la la la, not one aaa) */
         vc.cut = 1;
-        vox_start_on(&vc, &vct, e->note, e->vel, 1.0f, e->dur, wait, (int)e->aux, e->sd);
+        vox_start_on(&vc, &vct, e->note, e->vel, 1.0f, e->dur, wait, (int)e->aux, e->sd, e->sd);
         break;
     case K_KICK: kick_start(e->r, e->vel, wait); break;
     case K_SNARE: snare_start(e->r, wait, e->sd); break;
@@ -2112,7 +2129,7 @@ static void fire(const ev_t *e, int32_t wait)
         break;
     case K_VOX:
         if (e->p)                                /* (the second voice) */
-            vox_start_on(&vh, &vht, e->note, e->vel, e->r, e->dur, wait, (int)e->aux, e->sd);
+            vox_start_on(&vh, &vht, e->note, e->vel, e->r, e->dur, wait, (int)(e->aux & 255u), e->sd, e->aux >> 8);
         else
             vox_start(e->note, e->vel, e->r, e->dur, wait, (int)e->aux, e->sd);
         break;
