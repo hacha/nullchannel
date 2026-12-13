@@ -299,8 +299,13 @@ static vox_t vx, vt;                             /* the voice; its last note's t
                                                   * starts while it still sounds */
 static vox_t vh, vht;                            /* a song that stays: the chorus sung in thirds, a second voice
                                                   * under the first; her tail */
+static vox_t vc, vct;                            /* the morning's commercials' singer, through the set; her tail */
 static uint8_t vox_even;                         /* (the programme's singer is held even: a song that stays) */
-#define VOX_HG 2.4f                              /* (hum) her level, held even */
+static uint8_t vox_hum;                          /* (the programme's singer a human voice: a song that stays, a record
+                                                  * that skips; the morning's commercials' always) */
+#define VOX_HG 2.4f                              /* (hum) her level, held even: a song that stays; */
+#define VOX_HG_DISC 3.2f                         /* a record that skips, the commercials' (as loud, on average, as the */
+#define VOX_HG_CM 3.8f                           /* bands' voice before: its notes' power averaged) */
 /* how loud the formants make a note: a saw's harmonics (softened) through the three bands, summed. The bands are
  * narrow, so a harmonic on a formant's peak comes out up to 18 dB above one between them: a held note could stand
  * far over the band, the next sink into it. The singer is held even as a record's would be */
@@ -364,11 +369,12 @@ static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uin
                                                   * syllable's */
     int on = (int)(hc >> 29);                    /* 0..7: an onset for some (0-2), none for the rest */
     x->cut = 0;
-    x->hum = vox_even && (x == &vx || x == &vh);
+    x->hum = (vox_hum && (x == &vx || x == &vh)) || x == &vc;
     if (vow < 0 || vow > 4)
         vow = 0;
     x->inc_t = inc;
-    x->f1_t = VOW[vow][0] * r;
+    x->f1_t = (x == &vc ? fm_maxf(VOW[vow][0], 1.2f * mtof(midi)) : VOW[vow][0]) * r;   /* (the commercials' singer
+                                                  * high: her first formant over her pitch, as a soprano's) */
     x->f2_t = VOW[vow][1] * r;
     x->r = r;
     if (!legato) {                               /* a breath, then the note */
@@ -416,11 +422,12 @@ static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uin
     x->fk = tc(0.05f / r);
     x->peak = 0.16f * vel;
     x->cg_t = 1.0f;
-    if (vox_even && (x == &vx || x == &vh)) {    /* her level held even: as loud as a note at the bands' middle */
-        float f0 = mtof(midi) * r;
-        x->cg_t = x->hum ? fm_clampf(VOX_HG / vox_loud_h(f0, x->f1_t, x->f2_t, 2900.0f * r, 3600.0f * r), 0.05f, 2.0f)
-                         : fm_clampf(2.4f / vox_loud(f0, x->f1_t, x->f2_t, 2900.0f * r, 3600.0f * r), 0.3f, 2.0f);
-    }
+    if (x->hum) {                                /* her level held even: as loud as a note at the bands' middle (the
+                                                  * formants one after another swing more than the bands did) */
+        float f0 = mtof(midi) * r, g = x == &vc ? VOX_HG_CM : vox_even ? VOX_HG : VOX_HG_DISC;
+        x->cg_t = fm_clampf(g / vox_loud_h(f0, x->f1_t, x->f2_t, 2900.0f * r, 3600.0f * r), 0.05f, 2.0f);
+    } else if (vox_even && (x == &vx || x == &vh))
+        x->cg_t = fm_clampf(2.4f / vox_loud(mtof(midi) * r, x->f1_t, x->f2_t, 2900.0f * r, 3600.0f * r), 0.3f, 2.0f);
     if (!legato)
         x->cg = x->cg_t;
     x->a_inc = x->peak / (0.06f / r * SR);
@@ -440,7 +447,6 @@ static void vox_start(float midi, float vel, float r, uint32_t dur, int32_t wait
 {
     vox_start_on(&vx, &vt, midi, vel, r, dur, wait, vow, sd, sd);
 }
-static vox_t vc, vct;                            /* the morning's commercials' singer, through the set; her tail */
 static inline float blep(float t, float dt)      /* the saw's corner smoothed (polyBLEP) */
 {
     if (t < dt) {
@@ -1522,8 +1528,8 @@ static void arr_disc(void)                       /* a record that skips: a vamp 
         drum(sw(0.25f * (float)i), K_HIT, H_HAT, i % 4 == 2 ? 0.8f : 0.45f, 0);
     if (bar % 8 == 0)
         drum(0, K_HIT, H_CRASH, 1, 0);
-    if (chorus() || bar % 2 == 0)
-        vox(0, key + 12, 1);
+    if (chorus() || bar % 2 == 0)                /* (sung where a woman sings, as written: slowed, lower) */
+        vox(0, key, 1);
 }
 
 static void arr_dialogs(void)                    /* dialogs piling up: a chime more each bar, over a held pad */
@@ -1905,6 +1911,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     key_req = 0;
     st_kind = (ch & 3) * 3 + prog % 3;
     vox_even = st_kind == ST_SONG;
+    vox_hum = st_kind == ST_SONG || st_kind == ST_DISC;
     ens_on = st_kind == ST_SONG;
     st_cur = &STYLE[st_kind];
     pd_cur = &PROD[st_kind];
@@ -2094,6 +2101,7 @@ static void cm_play(uint32_t t0, int tempo, uint32_t seed)   /* the morning: a c
         while (sk + TAG[tg][3] > 84)             /* the line whole an octave down if it goes too
                                                   * high (one note at a time, it fell apart) */
             sk -= 12;
+        sk -= 12;                                /* (and an octave under the bells: a voice, not a whistle) */
         for (i = 0; i < 4; i++) {
             ev_add(tt + (uint32_t)(bt * 0.5f * (float)i), K_SET, P_BELL, key + 24 + TAG[tg][i], (uint32_t)(bt * 0.45f),
                    0.7f, 1, 0);
