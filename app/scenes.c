@@ -639,21 +639,39 @@ static void pic_cm(uint32_t ms, int kind, uint32_t seed)
 }
 
 /* CH 03: a song that stays. A dusk, a sun in bands, a floor that runs (to and fro, while a fragment holds), a statue */
-static const int16_t BUST[22][2] = {{30, 200}, {30, 172}, {27, 150}, {25, 128}, {29, 101}, {39, 83}, {55, 74},
-                                    {71, 76}, {81, 87}, {84, 99}, {89, 109}, {96, 121}, {88, 124}, {89, 130},
-                                    {86, 134}, {88, 138}, {83, 144}, {80, 151}, {70, 155}, {68, 168}, {90, 184},
-                                    {106, 200}};
-#define BUST_DX 18
-#define BUST_DY 8
-static uint32_t bust_shade(int32_t x, int32_t y, int32_t *a)
+#include "bust.h"
+/* the statue (bust.h): its light coloured marble, cool in its shade, then the dusk over it (pink on its top, its foot
+ * sunk in the dark) */
+static void bust_draw(int32_t ox, int32_t oy)
 {
-    int32_t gx = (x - 25 - BUST_DX) * 256 / 75;  /* lit from the right */
-    uint32_t c = gx < 128 ? lerpc(0x6e5f8fu, 0xd8cdefu, gx * 2) : lerpc(0xd8cdefu, 0xfff3fbu, (gx - 128) * 2);
-    int32_t v = (y - 60 - BUST_DY) * 256 / 140;  /* the sunset on its top, its foot sunk */
-    uint32_t sh = lerpc(0xffbedcu, 0x280a46u, v);
-    int32_t sa = (90 + (115 - 90) * (v < 0 ? 0 : v > 256 ? 256 : v) / 256);
-    *a = 256;
-    return lerpc(c, sh, sa);
+    static const uint32_t RAMP[4][2] = {{0, 0x3c2c5cu}, {5, 0x6e5f8fu}, {11, 0xd8cdefu}, {15, 0xfff3fbu}};
+    uint32_t col[16];
+    int32_t y, i, k;
+    for (i = 0, k = 0; i < 16; i++) {
+        while (k < 2 && (int32_t)RAMP[k + 1][0] < i)
+            k++;
+        col[i] = lerpc(RAMP[k][1], RAMP[k + 1][1],
+                       (i - (int32_t)RAMP[k][0]) * 256 / (int32_t)(RAMP[k + 1][0] - RAMP[k][0]));
+    }
+    for (y = -3; y <= 3; y++) {                  /* its shadow on the floor, soft at the ends */
+        int32_t w = (int32_t)(44.0f * fm_sqrtf(1.0f - (float)(y * y) / 16.0f));
+        for (i = -w; i <= w; i++)
+            pblend(ox + 50 + i, oy + BUST_H - 1 + y, 0x07020fu, 150 - 150 * i * i / (w * w + 1) - 12 * (y < 0 ? -y : y));
+    }
+    for (y = 0; y < BUST_H; y++) {
+        int32_t sy = oy + y, x, v = (sy - 68) * 256 / 140, sa;
+        const uint8_t *px = BUST_PX + BUST_ROW[y].at;
+        uint32_t sh;
+        if (sy + cv_oy < cv_y0 || sy + cv_oy >= cv_y1)
+            continue;
+        sh = lerpc(0xffbedcu, 0x280a46u, v);
+        sa = 90 + 25 * (v < 0 ? 0 : v > 256 ? 256 : v) / 256;
+        for (x = 0; x < BUST_ROW[y].n; x++) {
+            uint32_t b = px[x], a = b >> 4;
+            if (a)
+                pblend(ox + BUST_ROW[y].x0 + x, sy, lerpc(col[b & 15u], sh, sa), a >= 3 ? 256 : (int32_t)a * 85);
+        }
+    }
 }
 static void pic_song(const pic_t *p)
 {
@@ -689,8 +707,7 @@ static void pic_song(const pic_t *p)
     }
     for (i = -10; i <= 10; i++)
         line_a((float)(120 + i * 4), (float)hz, (float)(120 + i * 40), (float)H, 0xff9ad5u, 140);
-    poly_fill(BUST, 22, BUST_DX, BUST_DY, bust_shade);
-    quad(74 + BUST_DX, 102 + BUST_DY, 79 + BUST_DX, 99 + BUST_DY, 83 + BUST_DX, 103 + BUST_DY, 0, 0x462864u, 115);
+    bust_draw(114 - BUST_NOSE_X, 122 - BUST_NOSE_Y);
     glint(p->hour == 1 ? 158.0f : p->hour == 3 ? 132.0f : 166.0f, p->hour == 1 ? 40.0f : p->hour == 3 ? 123.0f : 104.0f,
           11, p->ring_ms, 0xfffaf0u);           /* (a bell: on the sun, the moon) */
 }
