@@ -325,28 +325,32 @@ static float vox_loud(float f0, float f1, float f2, float f3, float lpf)
     }
     return fm_sqrtf(s);
 }
-/* (hum) the formants one after another, as a throat's: each a resonance over the lows as they are, so the
- * harmonics between and under them stay (side by side, the bands kept two or three and the voice was a whistle) */
+/* (hum) the first two formants one after another, as a throat's: each a resonance over the lows as they are, so the
+ * harmonics between and under them stay (side by side, the bands kept two or three and the voice was a whistle);
+ * the third beside them, its band (after two, the highs fell too fast: the voice went dull over 1.5 kHz) */
 #define HQ1 5.0f
 #define HQ2 6.0f
-#define HQ3 5.0f
+#define HQ3 4.0f
+#define HA3 0.85f
 static float vox_loud_h(float f0, float f1, float f2, float f3, float lpf)
 {
-    static const float K[3] = {1.0f / HQ1, 1.0f / HQ2, 1.0f / HQ3};
-    float fc[3], s = 0.0f;
-    int h, i;
-    fc[0] = f1;
-    fc[1] = f2;
-    fc[2] = f3;
+    float s = 0.0f;
+    int h;
     for (h = 1; h <= 48; h++) {
-        float f = f0 * (float)h, g = 1.0f;
+        float f = f0 * (float)h, x, u, k, d, re, im, pr, pi, t;
         if (f > 9000.0f)
             break;
-        for (i = 0; i < 3; i++) {                /* a resonance's lows: 1 / ((1 - x^2)^2 + k^2 x^2), squared */
-            float x = f / fc[i], u = 1.0f - x * x;
-            g /= u * u + K[i] * K[i] * x * x;
-        }
-        s += g / ((float)(h * h) * (1.0f + f * f / (lpf * lpf)));
+        x = f / f1, u = 1.0f - x * x, k = x / HQ1, d = u * u + k * k;   /* the lows' resonances: 1 / (u + j k) */
+        pr = u / d, pi = -k / d;
+        x = f / f2, u = 1.0f - x * x, k = x / HQ2, d = u * u + k * k;
+        re = u / d, im = -k / d;
+        t = pr * re - pi * im;
+        pi = pr * im + pi * re;
+        pr = t;
+        x = f / f3, u = 1.0f - x * x, k = x / HQ3, d = u * u + k * k;   /* the band: j x / (u + j k) */
+        pr += HA3 * x * k / d;
+        pi += HA3 * x * u / d;
+        s += (pr * pr + pi * pi) / ((float)(h * h) * (1.0f + f * f / (lpf * lpf)));
     }
     return fm_sqrtf(s);
 }
@@ -499,7 +503,7 @@ static void vox_render(vox_t *v, float *src, uint32_t n)
         if (v->hum) {                            /* the breath: with the cycle, most while the throat is open */
             x = (2.0f * v->ph - 1.0f - blep(v->ph, inc)) + (v->ph < 0.45f ? 0.3f : 0.1f) * nz;
             v->lp += v->lpk * (x - v->lp);
-            w = svf_lp(&v->b3, svf_lp(&v->b2, svf_lp(&v->b1, v->lp)));
+            w = svf_lp(&v->b2, svf_lp(&v->b1, v->lp)) + HA3 * svf_bp(&v->b3, v->lp);
         } else {
             x = (2.0f * v->ph - 1.0f - blep(v->ph, inc)) + 0.25f * nz;
             v->lp += v->lpk * (x - v->lp);
