@@ -85,6 +85,13 @@ static inline float svf_run(svf_t *s, float x, int hp)   /* hp 0: the band, 1: t
     return hp ? x - s->k * v1 - v2 : v1;
 }
 static inline float svf_bp(svf_t *s, float x) { return svf_run(s, x, 0); }
+static inline float svf_lp(svf_t *s, float x)    /* the lows (a resonance at fc, Q high; the lows as they are) */
+{
+    float v3 = x - s->ic2, v1 = s->a1 * s->ic1 + s->a2 * v3, v2 = s->ic2 + s->a2 * s->ic1 + s->a3 * v3;
+    s->ic1 = 2.0f * v1 - s->ic1;
+    s->ic2 = 2.0f * v2 - s->ic2;
+    return v2;
+}
 
 /* ------------------------------------------------------------ FM voices --- */
 /* a carrier, its modulator (an index that moves from i0 toward i1) and a second, decaying one (a piano's tine);
@@ -283,12 +290,17 @@ typedef struct {
     uint8_t on, stage, vow, cut;                 /* cut: a seam since (the next note starts afresh) */
     uint8_t dip_up;                              /* the dip going down (6 ms: at once, it clicked) */
     float cg, cg_t;                              /* her level held even (the note's own, gliding to it) */
+    uint8_t hum;                                 /* a song that stays: a human voice, slowed (the formants one after
+                                                  * another, not side by side; a breath with each cycle; her pitch
+                                                  * and level never quite still) */
+    float jt, sh, jk;                            /* (hum) the pitch's and the level's wander; its pace */
 } vox_t;
 static vox_t vx, vt;                             /* the voice; its last note's tail, let go in 3 ms when a fresh note
                                                   * starts while it still sounds */
 static vox_t vh, vht;                            /* a song that stays: the chorus sung in thirds, a second voice
                                                   * under the first; her tail */
 static uint8_t vox_even;                         /* (the programme's singer is held even: a song that stays) */
+#define VOX_HG 2.4f                              /* (hum) her level, held even */
 /* how loud the formants make a note: a saw's harmonics (softened) through the three bands, summed. The bands are
  * narrow, so a harmonic on a formant's peak comes out up to 18 dB above one between them: a held note could stand
  * far over the band, the next sink into it. The singer is held even as a record's would be */
@@ -313,6 +325,31 @@ static float vox_loud(float f0, float f1, float f2, float f3, float lpf)
     }
     return fm_sqrtf(s);
 }
+/* (hum) the formants one after another, as a throat's: each a resonance over the lows as they are, so the
+ * harmonics between and under them stay (side by side, the bands kept two or three and the voice was a whistle) */
+#define HQ1 5.0f
+#define HQ2 6.0f
+#define HQ3 5.0f
+static float vox_loud_h(float f0, float f1, float f2, float f3, float lpf)
+{
+    static const float K[3] = {1.0f / HQ1, 1.0f / HQ2, 1.0f / HQ3};
+    float fc[3], s = 0.0f;
+    int h, i;
+    fc[0] = f1;
+    fc[1] = f2;
+    fc[2] = f3;
+    for (h = 1; h <= 48; h++) {
+        float f = f0 * (float)h, g = 1.0f;
+        if (f > 9000.0f)
+            break;
+        for (i = 0; i < 3; i++) {                /* a resonance's lows: 1 / ((1 - x^2)^2 + k^2 x^2), squared */
+            float x = f / fc[i], u = 1.0f - x * x;
+            g /= u * u + K[i] * K[i] * x * x;
+        }
+        s += g / ((float)(h * h) * (1.0f + f * f / (lpf * lpf)));
+    }
+    return fm_sqrtf(s);
+}
 static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uint32_t dur, int32_t wait, int vow,
                          uint32_t sd, uint32_t sdc)   /* a voice (x), its tail (t); sdc: whose consonants (the
                                                   * syllable's: a second voice sings the first's) */
@@ -323,6 +360,7 @@ static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uin
                                                   * syllable's */
     int on = (int)(hc >> 29);                    /* 0..7: an onset for some (0-2), none for the rest */
     x->cut = 0;
+    x->hum = vox_even && (x == &vx || x == &vh);
     if (vow < 0 || vow > 4)
         vow = 0;
     x->inc_t = inc;
@@ -344,9 +382,10 @@ static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uin
         x->vg = 0.0f;
         x->ph = 0.0f;
         x->b1.ic1 = x->b1.ic2 = x->b2.ic1 = x->b2.ic2 = x->b3.ic1 = x->b3.ic2 = 0.0f;
-        svf_set(&x->b1, x->f1, 6.0f);
-        svf_set(&x->b2, x->f2, 9.0f);
-        svf_set(&x->b3, 2900.0f * r, 7.0f);
+        svf_set(&x->b1, x->f1, x->hum ? HQ1 : 6.0f);
+        svf_set(&x->b2, x->f2, x->hum ? HQ2 : 9.0f);
+        svf_set(&x->b3, 2900.0f * r, x->hum ? HQ3 : 7.0f);
+        x->jt = x->sh = 0.0f;
         x->nz = (sd + 3u) * 2891336453u + 1u;
         x->lp = 0.0f;
         x->lpk = 1.0f - fm_expf(-FM_TWO_PI * 3600.0f * r / SR);
@@ -365,8 +404,8 @@ static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uin
     if ((!legato || vow != x->vow) && on < 3) {  /* the onset: the formants start there and glide to the vowel */
         x->f1 = ONSET[on][0] * r;
         x->f2 = ONSET[on][1] * r;
-        svf_set(&x->b1, x->f1, 6.0f);
-        svf_set(&x->b2, x->f2, 9.0f);
+        svf_set(&x->b1, x->f1, x->hum ? HQ1 : 6.0f);
+        svf_set(&x->b2, x->f2, x->hum ? HQ2 : 9.0f);
     }
     x->vow = (uint8_t)vow;
     x->gk = tc(0.07f / r);
@@ -375,7 +414,8 @@ static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uin
     x->cg_t = 1.0f;
     if (vox_even && (x == &vx || x == &vh)) {    /* her level held even: as loud as a note at the bands' middle */
         float f0 = mtof(midi) * r;
-        x->cg_t = fm_clampf(2.4f / vox_loud(f0, x->f1_t, x->f2_t, 2900.0f * r, 3600.0f * r), 0.3f, 2.0f);
+        x->cg_t = x->hum ? fm_clampf(VOX_HG / vox_loud_h(f0, x->f1_t, x->f2_t, 2900.0f * r, 3600.0f * r), 0.05f, 2.0f)
+                         : fm_clampf(2.4f / vox_loud(f0, x->f1_t, x->f2_t, 2900.0f * r, 3600.0f * r), 0.3f, 2.0f);
     }
     if (!legato)
         x->cg = x->cg_t;
@@ -384,6 +424,7 @@ static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uin
     x->vinc = (4.8f + (float)((h >> 8) & 255u) * (1.2f / 255.0f)) * r * (1.0f / SR);   /* each note its own vibrato */
     x->vdep = 0.009f + (float)((h >> 16) & 255u) * (0.008f / 255.0f);
     x->vg_inc = 1.0f / (0.35f / r * SR);
+    x->jk = 0.05f * r;                           /* (the wander's pace: ~15 ms, slowed) */
     if (!legato)
         x->vph = 0.0f;
     x->gate = dur;
@@ -428,17 +469,25 @@ static void vox_render(vox_t *v, float *src, uint32_t n)
         float k = fm_minf(1.0f, v->fk * (float)n);
         v->f1 += (v->f1_t - v->f1) * k;
         v->f2 += (v->f2_t - v->f2) * k;
-        svf_set(&v->b1, v->f1, 6.0f);
-        svf_set(&v->b2, v->f2, 9.0f);
+        svf_set(&v->b1, v->f1, v->hum ? HQ1 : 6.0f);
+        svf_set(&v->b2, v->f2, v->hum ? HQ2 : 9.0f);
     }
     v->vg = fm_minf(1.0f, v->vg + v->vg_inc * (float)n);
     v->vph += v->vinc * (float)n;
     if (v->vph >= 1.0f)
         v->vph -= 1.0f;
     inc = v->inc * (1.0f + v->vdep * v->vg * sine(v->vph));
-    cg = v->cg;                                  /* her level: to the note's (~30 ms), sample by sample */
+    cg = v->cg * (1.0f + v->sh);                 /* her level: to the note's (~30 ms), sample by sample */
     v->cg += (v->cg_t - v->cg) * fm_minf(1.0f, 0.0007f * (float)n);
-    dcg = (v->cg - cg) / (float)n;
+    if (v->hum) {                                /* her pitch and level wander a little (a third of a percent, three):
+                                                  * no throat holds a note still */
+        uint32_t a = v->nz * 2654435761u + 0x9E3779B9u, b = a * 2654435761u + 0x9E3779B9u;
+        v->jt += (0.0325f * ((float)(int32_t)a * (1.0f / 2147483648.0f)) - v->jt) * v->jk;
+        v->sh += (0.32f * ((float)(int32_t)b * (1.0f / 2147483648.0f)) - v->sh) * v->jk;
+        v->nz = b;
+        inc *= 1.0f + v->jt;
+    }
+    dcg = (v->cg * (1.0f + v->sh) - cg) / (float)n;
     cg += dcg * (float)j;
     for (; j < n; j++) {
         float x, nz;
@@ -447,10 +496,16 @@ static void vox_render(vox_t *v, float *src, uint32_t n)
             v->ph -= 1.0f;
         v->nz = v->nz * 1664525u + 1013904223u;
         nz = (float)(int32_t)v->nz * (1.0f / 2147483648.0f);
-        x = (2.0f * v->ph - 1.0f - blep(v->ph, inc)) + 0.25f * nz;
-        v->lp += v->lpk * (x - v->lp);
-        x = v->lp;
-        w = svf_bp(&v->b1, x) + 0.7f * svf_bp(&v->b2, x) + 0.3f * svf_bp(&v->b3, x);
+        if (v->hum) {                            /* the breath: with the cycle, most while the throat is open */
+            x = (2.0f * v->ph - 1.0f - blep(v->ph, inc)) + (v->ph < 0.45f ? 0.3f : 0.1f) * nz;
+            v->lp += v->lpk * (x - v->lp);
+            w = svf_lp(&v->b3, svf_lp(&v->b2, svf_lp(&v->b1, v->lp)));
+        } else {
+            x = (2.0f * v->ph - 1.0f - blep(v->ph, inc)) + 0.25f * nz;
+            v->lp += v->lpk * (x - v->lp);
+            x = v->lp;
+            w = svf_bp(&v->b1, x) + 0.7f * svf_bp(&v->b2, x) + 0.3f * svf_bp(&v->b3, x);
+        }
         src[j] += w * v->env * cg * (1.0f - 0.6f * v->dip);
         cg += dcg;
         if (v->fr_t > 1e-4f) {                   /* the hiss: in at once (8 ms), out slowly */
@@ -1316,10 +1371,10 @@ static void arr_song(void)                       /* a song that stays: AOR */
     }
     if (bar % 8 == 0)                            /* a cymbal at a section's start */
         drum(0, K_HIT, H_CRASH, 1, 0);
-    if (chorus())
-        vox(0, key + 12, 1);
+    if (chorus())                                /* (sung where a woman sings, as written: slowed, lower) */
+        vox(0, key, 1);
     else if (bar % 4 < 2)
-        vox(1, key + 12, 0.9f);
+        vox(1, key, 0.9f);
     else
         lead(P_LEAD, key + 12, 1);
     if (bar % 8 == 7 && frand() < 0.6f)
