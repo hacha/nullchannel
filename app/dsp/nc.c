@@ -951,7 +951,8 @@ static inline float ens_tap(float d)
 static uint32_t src_clk, pr_clk0;
 
 /* ----------------------------------------------------------- the songs --- */
-enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM, K_MUF, K_SET, K_SETVOX };
+#define GT_N 4                                   /* (a song that stays) the rhythm guitar's strings */
+enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_GTR, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM, K_MUF, K_SET, K_SETVOX };
 typedef struct {
     uint32_t t, dur, aux;
     float r, vel;
@@ -1149,6 +1150,7 @@ typedef struct {
                                                   * a shaker's (else the hats'), bit 2 the bass's (from the seed: no
                                                   * draw) */
     uint8_t bvow;                                /* (a song that stays) its backing voices' vowel (from the seed) */
+    uint8_t gpat;                                /* (a song that stays) its guitar's (from the seed) */
 } song_t;
 static song_t song;
 static void song_make(uint32_t seed, const style_t *st)
@@ -1161,6 +1163,7 @@ static void song_make(uint32_t seed, const style_t *st)
     {
         static const uint8_t BV[4] = {2, 2, 1, 0};   /* oo (most), oh, ah */
         song.bvow = BV[(seed * 668265263u + 0x27D4EB2Fu) >> 30];
+        song.gpat = (uint8_t)((seed * 374761393u + 0x7F4A7C15u) >> 31);
     }
     for (i = 0; i < 4; i++)
         rnd();
@@ -1378,6 +1381,32 @@ static int bk_near(int deg, int key, int want, int lo, int hi)   /* the chord's 
         }
     return best;
 }
+static void guitar(int deg, int key)            /* (a song that stays) the rhythm guitar's bar: its chops (the verse
+                                                  * only those), the scratches between (the chorus) */
+{
+    static const uint8_t GP[2][16] = {
+        {0, 0, 0, 1, 2, 0, 1, 0, 0, 0, 0, 1, 2, 0, 1, 0},   /* the backbeat chopped, a scratch before it and after */
+        {0, 0, 2, 1, 0, 1, 2, 0, 0, 0, 2, 1, 0, 1, 2, 1},   /* the off eighths chopped, the scratches between */
+    };
+    int m[GT_N], i, k;
+    uint32_t pk = 0;
+    for (i = 0; i < GT_N; i++) {                 /* the chord, its root, third, fifth and seventh, low to high */
+        int t = fold(key + tone(deg, 2 * i), 55, 70);
+        for (k = i; k > 0 && m[k - 1] > t; k--)
+            m[k] = m[k - 1];
+        m[k] = t;
+    }
+    for (i = 0; i < GT_N; i++)
+        pk |= (uint32_t)m[i] << (8 * i);
+    for (i = 0; i < 16; i++) {
+        int g = GP[song.gpat][i];
+        if (hour == 1)                           /* (night: half time; a chop on the third beat only) */
+            g = i == 8 ? 2 : 0;
+        if (!g || (g == 1 && !chorus()) || (bar % 8 == 7 && i >= 12))   /* (the last beat: the snare's fill) */
+            continue;
+        ev_add(at(sw16(0.25f * (float)i)), K_GTR, g == 2, m[0], 0, g == 2 ? 0.9f : 0.5f, c.r, pk);
+    }
+}
 static void arr_song(void)                       /* a song that stays: AOR, a quick one, slowed deep */
 {
     static int bkm[2];
@@ -1428,6 +1457,7 @@ static void arr_song(void)                       /* a song that stays: AOR, a qu
     }
     if (bar % 8 == 0)                            /* a cymbal at a section's start */
         drum(0, K_HIT, H_CRASH, 1, 0);
+    guitar(deg, key);
     if (chorus()) {                              /* the backing voices: the chord held, each to its nearest tone (they
                                                   * glide to it), in again at the chorus's start; a breath before the
                                                   * verse */
@@ -2081,6 +2111,121 @@ static void room_render(float *src, uint32_t n)
     }
 }
 
+/* ---------------------------------------------------- the rhythm guitar --- */
+/* (a song that stays) a clean guitar's chops, and between them its muted scratches: four strings plucked (a burst of
+ * soft noise round a loop, a little darker each time round), a downstroke's few ms between them, all slowed (its
+ * pitch, its fall). A chop rings (0.35 s to nothing, slowed), a scratch is muted (60 ms) and mostly the pick. Through
+ * the chords' chorus as well. 16 bits, in the pool; cut at a loop's seam with the rest */
+#define GT_LEN 512
+#define GT_SC 8192.0f
+#define GT_G 0.45f                               /* its share (its chops ~3 dB under the instruments' peaks) */
+static int16_t gt_buf[GT_N][GT_LEN] EN_POOL;
+static struct {
+    float d, g, a, lp, ba, nl, nl2, nk, pk, y;
+    uint32_t bn, bn0, left, nz;
+    int32_t wait;
+    uint16_t w;
+} gs[GT_N];
+static float gt_hold;
+static void gtr_mute(int i)                      /* a string stilled: what rang is gone, its last let go (3 ms) */
+{
+    int k;
+    if (gs[i].left)
+        gt_hold += GT_G * gs[i].y;
+    for (k = 0; k < GT_LEN; k++)
+        gt_buf[i][k] = 0;
+    gs[i].left = gs[i].bn = 0;
+    gs[i].lp = gs[i].nl = gs[i].nl2 = gs[i].y = 0.0f;
+}
+static void gtr_start(uint32_t notes, int chop, float vel, float r, int32_t wait, uint32_t sd)
+{
+    int i;
+    for (i = 0; i < GT_N; i++) {
+        float f = mtof((float)((notes >> (8 * i)) & 255u)) * r, t = (chop ? 0.35f : 0.06f) / r,
+              a = 1.0f - fm_expf(-FM_TWO_PI * 3000.0f * r / SR);   /* (each time round a little darker; the same
+                                                  * for a scratch: its loop the same length, the string not stopped) */
+        while (SR / f > (float)(GT_LEN - 4))   /* (too low for its loop: an octave up) */
+            f *= 2.0f;
+        if (gs[i].left && fm_fabsf(SR / f - (1.0f - a) / a - gs[i].d) > 0.25f)
+            gtr_mute(i);                         /* (another note on it: the hand lifts first; its loop changed
+                                                  * while ringing, it clicked) */
+        gs[i].a = a;
+        gs[i].d = SR / f - (1.0f - a) / a;       /* (the softening delays it: its share off) */
+        gs[i].g = fm_expf(-6.9078f * gs[i].d / (SR * t));
+        gs[i].bn0 = gs[i].bn = (uint32_t)(gs[i].d * (chop ? 1.0f : 0.5f));
+        gs[i].nl = gs[i].nl2 = 0.0f;
+        gs[i].ba = vel * (chop ? 1.0f : 0.7f);
+        gs[i].pk = chop ? 0.1f : 0.35f;          /* the pick heard (a scratch: mostly) */
+        gs[i].nk = 1.0f - fm_expf(-FM_TWO_PI * 2200.0f * r / SR);   /* (the pick's noise: soft, two poles (one
+                                                  * left it crisp, a click), slowed; the stroke's own, so a loop's
+                                                  * passes pluck the same) */
+        gs[i].nz = (sd * 4u + (uint32_t)i + 5u) * 2891336453u + 1u;
+        gs[i].wait = wait + (int32_t)((float)i * (chop ? 0.007f : 0.004f) / r * SR);   /* (till then it rings on:
+                                                  * only the pick waits) */
+        gs[i].left = (uint32_t)gs[i].wait + gs[i].bn + (uint32_t)(t * SR);
+    }
+}
+static void gtr_seam(void)                       /* a loop's seam: all four stilled */
+{
+    int i;
+    for (i = 0; i < GT_N; i++)
+        gtr_mute(i);
+}
+static void gtr_render(float *src, float *en, uint32_t n)
+{
+    uint32_t j;
+    int i;
+    if (gt_hold != 0.0f) {
+        for (j = 0; j < n; j++) {
+            src[j] += gt_hold;
+            en[j] += gt_hold;                    /* (its chorus too: it clicked there) */
+            gt_hold *= 0.9925f;
+        }
+        if (fm_fabsf(gt_hold) < 1e-6f)
+            gt_hold = 0.0f;
+    }
+    for (i = 0; i < GT_N; i++) {
+        int16_t *b = gt_buf[i];
+        if (!gs[i].left)
+            continue;
+        for (j = 0; j < n; j++) {
+            float rp = (float)gs[i].w - gs[i].d, f, y, x, o;
+            int ia, ib;
+            if (rp < 0.0f)
+                rp += (float)GT_LEN;
+            ia = (int)rp;
+            f = rp - (float)ia;
+            ib = ia + 1 < GT_LEN ? ia + 1 : 0;
+            y = ((float)b[ia] + ((float)b[ib] - (float)b[ia]) * f) * (1.0f / GT_SC);
+            gs[i].lp += gs[i].a * (y - gs[i].lp);
+            x = gs[i].lp * gs[i].g;
+            o = y;
+            if (gs[i].wait > 0)
+                gs[i].wait--;
+            else if (gs[i].bn) {                 /* the pluck: soft noise into the loop, and the pick's own; in and
+                                                  * out over its length (a half sine: cut, it clicked, and the click
+                                                  * went round) */
+                float v = 2.3f * gs[i].ba * sine(0.5f * (float)(gs[i].bn0 - gs[i].bn) / (float)gs[i].bn0);
+                gs[i].nz = gs[i].nz * 1664525u + 1013904223u;
+                gs[i].nl += gs[i].nk * ((float)(int32_t)gs[i].nz * (1.0f / 2147483648.0f) - gs[i].nl);
+                gs[i].nl2 += gs[i].nk * (gs[i].nl - gs[i].nl2);
+                x += v * gs[i].nl2;
+                o += gs[i].pk * v * gs[i].nl2;
+                gs[i].bn--;
+            }
+            x *= GT_SC;
+            b[gs[i].w] = (int16_t)(x > 32767.0f ? 32767.0f : x < -32767.0f ? -32767.0f : x);
+            if (++gs[i].w >= GT_LEN)
+                gs[i].w = 0;
+            gs[i].y = o;
+            src[j] += GT_G * o;
+            en[j] += GT_G * o;
+            if (!--gs[i].left)
+                break;
+        }
+    }
+}
+
 static void seam(void);
 static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when on */
 {
@@ -2385,6 +2530,7 @@ static void seam(void)                           /* a loop's seam: everything st
         vb[i].cut = 1;
     }
     rm_cut = 1;
+    gtr_seam();
 }
 
 static void fire(const ev_t *e, int32_t wait)
@@ -2417,6 +2563,9 @@ static void fire(const ev_t *e, int32_t wait)
 #if defined NC_DEBUG
         fprintf(stderr, "muffle %u at %.2f s\n", (unsigned)e->aux, (double)e->t / SR);
 #endif
+        break;
+    case K_GTR:
+        gtr_start(e->aux, e->p, e->vel, e->r, wait, e->sd);
         break;
     case K_VOX:
         if (e->p)                                /* (the second voice; the backing voices) */
@@ -2773,6 +2922,7 @@ static void chunk(float *l, float *r, uint32_t n)
         vox_render(&vb[i], src, n);
         vox_render(&vbt[i], src, n);
     }
+    gtr_render(src, en, n);
     room_render(src, n);
     plate_tick(0.82f);
     wow_ph = (float)(src_clk % 88200u) * (1.0f / 88200.0f);   /* 0.5 Hz */
