@@ -1070,7 +1070,7 @@ static const style_t STYLE[ST_N] = {
 /* the source's level a programme (those without drums a little up, to sit near the others) */
 /* the record's air: a second lift above ~3.5 kHz (the hats, the breath: an old record's top, slowed) */
 static const float AIR[ST_N] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-static const float LVL[ST_N] = {.59f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f};
+static const float LVL[ST_N] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f};
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
  * chance), how many bars (two choices), how often such a loop is cut off the beat; and of the fragments the tape
  * catches, how many are bursts (the window and its first half by turns), how many leave gaps, how many are stretched */
@@ -1892,6 +1892,142 @@ static void linger_stop(void)
         g_end = g_end_t = 0.0f;
 }
 
+/* ------------------------------------------------ the record's own room --- */
+/* (a song that stays) the hall that was on the record before it was slowed: its lengths, its fall and its colour the
+ * slowing's (longer, lower, darker with it), inside the record (it wobbles, loops and fades with it). A pre-delay, two
+ * diffusers, four lines mixed (Hadamard), at a quarter of the rate (a slowed tail is dark), kept as 16 bits in the
+ * pool. Off, it rings out (4 s) and then rests */
+#define RM_DIV 4
+#define RM_SR (SR / (float)RM_DIV)
+#define RM_RMIN 0.55f                            /* (slower than this, it stretches no further) */
+#define RM_SC 4096.0f
+#define RM_G 0.18f                               /* its share (its tail ~11 dB under the record) */
+#define RM_MOD 6.0f                              /* the lines' sway (samples): its modes smeared, not a ringing */
+static const float RM_MS[7] = {8.0f, 4.3f, 6.7f, 29.3f, 34.7f, 41.0f, 45.7f};   /* the pre-delay, the diffusers,
+                                                  * the lines (ms, unslowed) */
+static const uint16_t RM_LEN[7] = {165, 91, 139, 600, 708, 834, 929};   /* (ms * RM_SR / 1000 / RM_RMIN, + 4;
+                                                  * the lines + 8 more, their sway) */
+static const uint32_t RM_PER[4] = {57771, 76293, 93051, 113337};   /* the sways' periods (1.3-2.6 s; on the source's
+                                                  * clock: a loop's passes sway the same) */
+#define RM_TOT 3466
+static int16_t rm_buf[RM_TOT] EN_POOL;
+static uint16_t rm_w[7];
+static float rm_c[7], rm_d[7], rm_g[4], rm_lp[4], rm_hp, rm_a, rm_hk, rm_acc, rm_y0, rm_y1;
+static int rm_ph;
+static uint8_t rm_on, rm_run;
+static uint32_t rm_left;
+static float rm_rd(int k, float d)               /* line k, d samples back (between two, linear) */
+{
+    int o = 0, i, a, b, n = RM_LEN[k];
+    float f;
+    for (i = 0; i < k; i++)
+        o += RM_LEN[i];
+    a = (int)rm_w[k] - (int)d;
+    f = d - (float)(int)d;
+    b = a - 1;
+    if (a < 0)
+        a += n;
+    if (b < 0)
+        b += n;
+    return ((float)rm_buf[o + a] * (1.0f - f) + (float)rm_buf[o + b] * f) * (1.0f / RM_SC);
+}
+static void rm_wr(int k, float x)
+{
+    int o = 0, i;
+    for (i = 0; i < k; i++)
+        o += RM_LEN[i];
+    x *= RM_SC;
+    x = x > 32767.0f ? 32767.0f : x < -32767.0f ? -32767.0f : x;
+    rm_buf[o + rm_w[k]] = (int16_t)x;
+    if (++rm_w[k] >= RM_LEN[k])
+        rm_w[k] = 0;
+}
+static float rm_tick(float u)
+{
+    float s0, s1, s2, s3, h[4], v, y;
+    int k;
+    rm_hp += rm_hk * (u - rm_hp);                /* (no lows into it) */
+    u -= rm_hp;
+    v = rm_rd(0, rm_d[0]);
+    rm_wr(0, u);
+    for (k = 1; k < 3; k++) {                    /* the diffusers */
+        float dd = rm_rd(k, rm_d[k]), w = v + 0.6f * dd;
+        rm_wr(k, w);
+        v = dd - 0.6f * w;
+    }
+    s0 = rm_rd(3, rm_d[3]);
+    s1 = rm_rd(4, rm_d[4]);
+    s2 = rm_rd(5, rm_d[5]);
+    s3 = rm_rd(6, rm_d[6]);
+    h[0] = 0.5f * (s0 + s1 + s2 + s3);
+    h[1] = 0.5f * (s0 - s1 + s2 - s3);
+    h[2] = 0.5f * (s0 + s1 - s2 - s3);
+    h[3] = 0.5f * (s0 - s1 - s2 + s3);
+    for (k = 0; k < 4; k++) {
+        rm_lp[k] += rm_a * (h[k] - rm_lp[k]);    /* the walls take the highs */
+        rm_wr(3 + k, (k & 1 ? -0.5f : 0.5f) * v + rm_g[k] * rm_lp[k]);
+    }
+    y = s0 - s1 + s2 - s3 + 0.6f * v;            /* the lines, and the diffused first of it */
+    return y;
+}
+static void room_render(float *src, uint32_t n)
+{
+    uint32_t j;
+    float r, re, rt;
+    int k;
+    if (!rm_on && !rm_run)
+        return;
+    if (!rm_run) {                               /* (from rest: its lengths at once) */
+        rm_run = 1;
+        rm_left = 0;
+        rm_ph = 0;
+        rm_acc = rm_y0 = rm_y1 = rm_hp = 0.0f;
+        for (k = 0; k < 4; k++)
+            rm_lp[k] = 0.0f;
+        for (k = 0; k < 7; k++)
+            rm_c[k] = -1.0f;
+    }
+    r = rate_now();
+    re = fm_maxf(r, RM_RMIN);
+    rt = 1.6f / r;                               /* its fall: 1.6 s on the record, slowed */
+    for (k = 0; k < 7; k++) {
+        float d = RM_MS[k] * (RM_SR / 1000.0f) / re;
+        rm_c[k] = rm_c[k] < 0.0f ? d : rm_c[k] + (d - rm_c[k]) * 0.05f;   /* (a speed changed: it glides, as a
+                                                  * record's would) */
+        rm_d[k] = rm_c[k];
+        if (k >= 3)                              /* the lines sway */
+            rm_d[k] += RM_MOD * sine((float)(src_clk % RM_PER[k - 3]) / (float)RM_PER[k - 3] + 0.25f * (float)k);
+        if (rm_d[k] > (float)(RM_LEN[k] - 2))
+            rm_d[k] = (float)(RM_LEN[k] - 2);
+    }
+    for (k = 0; k < 4; k++)
+        rm_g[k] = fm_expf(-6.9078f * rm_c[3 + k] / (RM_SR * rt));
+    rm_a = 1.0f - fm_expf(-FM_TWO_PI * 4500.0f * r / RM_SR);
+    rm_hk = 1.0f - fm_expf(-FM_TWO_PI * 250.0f * r / RM_SR);
+    if (!rm_on) {                                /* off: ringing out */
+        if (rm_left <= n) {
+            rm_run = 0;
+            for (j = 0; j < RM_TOT; j++)
+                rm_buf[j] = 0;
+            for (k = 0; k < 7; k++)
+                rm_w[k] = 0;
+            return;
+        }
+        rm_left -= n;
+    }
+    for (j = 0; j < n; j++) {
+        if (rm_on)
+            rm_acc += src[j];
+        if (++rm_ph == RM_DIV) {                 /* a quarter's sample: in, and the next out */
+            rm_y0 = rm_y1;
+            rm_y1 = rm_tick(rm_acc * (1.0f / (float)RM_DIV));
+            rm_acc = 0.0f;
+            rm_ph = 0;
+        }
+        src[j] += RM_G * (rm_y0 + (rm_y1 - rm_y0) * (float)rm_ph * (1.0f / (float)RM_DIV));
+    }
+}
+
 static void seam(void);
 static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when on */
 {
@@ -1912,6 +2048,9 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     st_kind = (ch & 3) * 3 + prog % 3;
     vox_even = st_kind == ST_SONG;
     vox_hum = st_kind == ST_SONG || st_kind == ST_DISC;
+    if (rm_on && st_kind != ST_SONG)             /* (the record's own room: rings out) */
+        rm_left = (uint32_t)(4.0f * SR);
+    rm_on = st_kind == ST_SONG;
     ens_on = st_kind == ST_SONG;
     st_cur = &STYLE[st_kind];
     pd_cur = &PROD[st_kind];
@@ -2568,6 +2707,7 @@ static void chunk(float *l, float *r, uint32_t n)
     vox_render(&vc, jb, n);                      /* (the commercial's singer: the set's) */
     vox_render(&vct, jb, n);
     drums_render(src, n);
+    room_render(src, n);
     plate_tick(0.82f);
     wow_ph = (float)(src_clk % 88200u) * (1.0f / 88200.0f);   /* 0.5 Hz */
     {   /* the chorus: 0.6 Hz, 5.4-8.6 ms, the right's against the left's; in or out over ~50 ms */
