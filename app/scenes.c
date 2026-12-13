@@ -655,8 +655,11 @@ static void bust_draw(int32_t ox, int32_t oy)
     }
     for (y = -3; y <= 3; y++) {                  /* its shadow on the floor, soft at the ends */
         int32_t w = (int32_t)(44.0f * fm_sqrtf(1.0f - (float)(y * y) / 16.0f));
-        for (i = -w; i <= w; i++)
-            pblend(ox + 50 + i, oy + BUST_H - 1 + y, 0x07020fu, 150 - 150 * i * i / (w * w + 1) - 12 * (y < 0 ? -y : y));
+        for (i = -w; i <= w; i++) {
+            int32_t a = 150 - 150 * i * i / (w * w + 1) - 12 * (y < 0 ? -y : y);
+            if (a > 0)                           /* (its ends: nothing, not lighter) */
+                pblend(ox + 50 + i, oy + BUST_H - 1 + y, 0x07020fu, a);
+        }
     }
     for (y = 0; y < BUST_H; y++) {
         int32_t sy = oy + y, x, v = (sy - 68) * 256 / 140, sa;
