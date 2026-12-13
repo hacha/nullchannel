@@ -1132,6 +1132,9 @@ typedef struct {
     int8_t vs[2][10][4];                         /* the sung lines (0 the hook, 1 the verse): a syllable's start and
                                                   * length (eighths of two bars), its pentatonic degree, its vowel */
     uint8_t vn[2];
+    uint8_t groove;                              /* (a song that stays) its sixteenths: bit 0 the verse's too, bit 1
+                                                  * a shaker's (else the hats'), bit 2 the bass's (from the seed: no
+                                                  * draw) */
 } song_t;
 static song_t song;
 static void song_make(uint32_t seed, const style_t *st)
@@ -1140,6 +1143,7 @@ static void song_make(uint32_t seed, const style_t *st)
     rng = seed * 2654435761u + 0x9E3779B9u;
     if (!rng)
         rng = 1;
+    song.groove = (uint8_t)((seed * 2246822519u + 0x165667B1u) >> 29);
     for (i = 0; i < 4; i++)
         rnd();
     song.key = 48 + irand(6);
@@ -1334,11 +1338,21 @@ static void vox(int k, int base, float vel)      /* this bar of a sung line (0 t
 }
 static int chorus(void) { return (bar / 8) & 1; }   /* eight bars a verse, eight a chorus */
 
-static void arr_song(void)                       /* a song that stays: AOR */
+static float sw16(float b)                       /* (a song that stays) the off eighths late, the sixteenths between
+                                                  * them half as late */
+{
+    float x = b * 4.0f;
+    if (x - (float)(int)x != 0.0f)
+        return b;
+    return (int)x % 4 == 2 ? b + st_cur->swing : (int)x & 1 ? b + 0.5f * st_cur->swing : b;
+}
+static void arr_song(void)                       /* a song that stays: AOR, a quick one, slowed deep */
 {
     static const float EPH[3][2] = {{0, 1.4f}, {1.5f, 0.9f}, {3, 0.9f}};
     static const float BP[6][3] = {{0, 0, .5f}, {.75f, 0, .2f}, {1.5f, 12, .4f}, {2.5f, 0, .4f}, {3, 7, .4f}, {3.5f, 12, .3f}};
-    int ep[3], i, b, root, deg = c.deg, key = c.key;
+    static const float BQ[8][4] = {{0, 0, .4f, 1}, {.75f, 0, .2f, .7f}, {1.5f, 12, .2f, .8f}, {1.75f, 0, .15f, .45f},
+                                   {2.5f, 0, .4f, .9f}, {3, 7, .2f, .8f}, {3.25f, 7, .15f, .45f}, {3.5f, 12, .3f, .7f}};
+    int ep[3], i, b, root, deg = c.deg, key = c.key, bq = song.groove >> 2 & 1, nb = bq ? 8 : 6;
     ep[0] = fold(key + 12 + tone(deg, 2), 57, 74);
     ep[1] = fold(key + 12 + tone(deg, 6), 57, 74);
     ep[2] = fold(key + 12 + tone(deg, 8), 57, 74);
@@ -1348,13 +1362,16 @@ static void arr_song(void)                       /* a song that stays: AOR */
     note(0, P_PAD, fold(key + 12 + tone(deg, 4), 64, 82), 3.6f, 1);
     note(0, P_PAD, fold(key + 24 + tone(deg, 2), 64, 82), 3.6f, 1);
     root = fold(key - 12 + tone(deg, 0), 33, 45);
-    for (i = 0; i < 6; i++) {
-        int m = root + (int)BP[i][1], nd = song.prog[(bar + 1) % song.nprog];
-        if (i == 5 && nd != deg) {               /* the last eighth walks into the next chord: a step under its root */
+    for (i = 0; i < nb; i++) {                   /* (some songs' bass in sixteenths: pushed, its ghosts) */
+        int m = root + (int)(bq ? BQ[i][1] : BP[i][1]), nd = song.prog[(bar + 1) % song.nprog];
+        if (i == nb - 1 && nd != deg) {          /* the last eighth walks into the next chord: a step under its root */
             int t = fold(key - 12 + tone(nd, 0), 33, 45);
             m = t - (SCALE[nd % 7] - SCALE[(nd + 6) % 7] + 12) % 12;
         }
-        note(sw(BP[i][0]), P_BASS, m, BP[i][2], BP[i][0] - (float)(int)BP[i][0] > 0.0f ? 0.7f : 1.0f);
+        if (bq)
+            note(sw16(BQ[i][0]), P_BASS, m, BQ[i][2], BQ[i][3]);
+        else
+            note(sw(BP[i][0]), P_BASS, m, BP[i][2], BP[i][0] - (float)(int)BP[i][0] > 0.0f ? 0.7f : 1.0f);
     }
     drum(0, K_KICK, 0, 0.8f, 0);
     drum(2.5f, K_KICK, 0, 0.8f, 0);
@@ -1363,6 +1380,13 @@ static void arr_song(void)                       /* a song that stays: AOR */
     for (i = 0; i < 8; i++)
         if (bar % 8 != 7 || i < 6)
             drum(sw(0.5f * (float)i), K_HIT, H_HAT, i & 1 ? 0.5f : 0.8f, 0);
+    if (chorus() || (song.groove & 1)) {         /* the sixteenths between, soft: a quick song's, slowed (the chorus
+                                                  * always; the verse in some songs) */
+        int sh = song.groove >> 1 & 1;
+        for (i = 0; i < 8; i++)
+            if (bar % 8 != 7 || i < 6)
+                drum(sw16(0.25f + 0.5f * (float)i), K_HIT, sh ? H_SHAKER : H_HAT, sh ? 0.55f : 0.3f, 0);
+    }
     if (bar % 8 == 7) {                          /* into the next section: the snare's last beat in sixteenths */
         static const float FB[3] = {3.25f, 3.5f, 3.75f}, FV[3] = {.5f, .65f, .85f};
         for (i = 0; i < 3; i++)
