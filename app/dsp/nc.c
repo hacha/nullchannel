@@ -300,6 +300,8 @@ static vox_t vx, vt;                             /* the voice; its last note's t
 static vox_t vh, vht;                            /* a song that stays: the chorus sung in thirds, a second voice
                                                   * under the first; her tail */
 static vox_t vc, vct;                            /* the morning's commercials' singer, through the set; her tail */
+static vox_t vb[2], vbt[2];                      /* a song that stays: the chorus's backing voices, two, held (an oo,
+                                                  * an oh or an ah); their tails */
 static uint8_t vox_even;                         /* (the programme's singer is held even: a song that stays) */
 static uint8_t vox_hum;                          /* (the programme's singer a human voice: a song that stays, a record
                                                   * that skips; the morning's commercials' always) */
@@ -369,7 +371,8 @@ static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uin
                                                   * syllable's */
     int on = (int)(hc >> 29);                    /* 0..7: an onset for some (0-2), none for the rest */
     x->cut = 0;
-    x->hum = (vox_hum && (x == &vx || x == &vh)) || x == &vc;
+    int bk = x == &vb[0] || x == &vb[1];         /* (a backing voice: in slowly, a smaller vibrato) */
+    x->hum = (vox_hum && (x == &vx || x == &vh || bk)) || x == &vc;
     if (vow < 0 || vow > 4)
         vow = 0;
     x->inc_t = inc;
@@ -430,10 +433,10 @@ static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uin
         x->cg_t = fm_clampf(2.4f / vox_loud(mtof(midi) * r, x->f1_t, x->f2_t, 2900.0f * r, 3600.0f * r), 0.3f, 2.0f);
     if (!legato)
         x->cg = x->cg_t;
-    x->a_inc = x->peak / (0.06f / r * SR);
+    x->a_inc = x->peak / ((bk ? 0.3f : 0.06f) / r * SR);
     x->r_k = tc(0.16f / r);
     x->vinc = (4.8f + (float)((h >> 8) & 255u) * (1.2f / 255.0f)) * r * (1.0f / SR);   /* each note its own vibrato */
-    x->vdep = 0.009f + (float)((h >> 16) & 255u) * (0.008f / 255.0f);
+    x->vdep = (0.009f + (float)((h >> 16) & 255u) * (0.008f / 255.0f)) * (bk ? 0.5f : 1.0f);
     x->vg_inc = 1.0f / (0.35f / r * SR);
     x->jk = 0.05f * r;                           /* (the wander's pace: ~15 ms, slowed) */
     if (!legato)
@@ -1145,6 +1148,7 @@ typedef struct {
     uint8_t groove;                              /* (a song that stays) its sixteenths: bit 0 the verse's too, bit 1
                                                   * a shaker's (else the hats'), bit 2 the bass's (from the seed: no
                                                   * draw) */
+    uint8_t bvow;                                /* (a song that stays) its backing voices' vowel (from the seed) */
 } song_t;
 static song_t song;
 static void song_make(uint32_t seed, const style_t *st)
@@ -1154,6 +1158,10 @@ static void song_make(uint32_t seed, const style_t *st)
     if (!rng)
         rng = 1;
     song.groove = (uint8_t)((seed * 2246822519u + 0x165667B1u) >> 29);
+    {
+        static const uint8_t BV[4] = {2, 2, 1, 0};   /* oo (most), oh, ah */
+        song.bvow = BV[(seed * 668265263u + 0x27D4EB2Fu) >> 30];
+    }
     for (i = 0; i < 4; i++)
         rnd();
     song.key = 48 + irand(6);
@@ -1356,8 +1364,23 @@ static float sw16(float b)                       /* (a song that stays) the off 
         return b;
     return (int)x % 4 == 2 ? b + st_cur->swing : (int)x & 1 ? b + 0.5f * st_cur->swing : b;
 }
+static int bk_near(int deg, int key, int want, int lo, int hi)   /* the chord's tone (its root, third, fifth or
+                                                  * seventh) nearest want, in lo..hi */
+{
+    int k, o, best = lo, bd = 99;
+    for (k = 0; k < 7; k += 2)
+        for (o = -1; o <= 3; o++) {
+            int m = key + tone(deg, k) + 12 * o, d = m > want ? m - want : want - m;
+            if (m >= lo && m <= hi && d < bd) {
+                bd = d;
+                best = m;
+            }
+        }
+    return best;
+}
 static void arr_song(void)                       /* a song that stays: AOR, a quick one, slowed deep */
 {
+    static int bkm[2];
     static const float EPH[3][2] = {{0, 1.4f}, {1.5f, 0.9f}, {3, 0.9f}};
     static const float BP[6][3] = {{0, 0, .5f}, {.75f, 0, .2f}, {1.5f, 12, .4f}, {2.5f, 0, .4f}, {3, 7, .4f}, {3.5f, 12, .3f}};
     static const float BQ[8][4] = {{0, 0, .4f, 1}, {.75f, 0, .2f, .7f}, {1.5f, 12, .2f, .8f}, {1.75f, 0, .15f, .45f},
@@ -1405,6 +1428,19 @@ static void arr_song(void)                       /* a song that stays: AOR, a qu
     }
     if (bar % 8 == 0)                            /* a cymbal at a section's start */
         drum(0, K_HIT, H_CRASH, 1, 0);
+    if (chorus()) {                              /* the backing voices: the chord held, each to its nearest tone (they
+                                                  * glide to it), in again at the chorus's start; a breath before the
+                                                  * verse */
+        if (bar % 8 == 0) {
+            bkm[0] = 70;
+            bkm[1] = 64;
+        }
+        bkm[0] = bk_near(deg, key, bkm[0], 62, 76);
+        bkm[1] = bk_near(deg, key, bkm[1], 57, bkm[0] - 3);
+        for (i = 0; i < 2; i++)
+            ev_add(at(0), K_VOX, 2 + i, bkm[i], (uint32_t)((bar % 8 == 7 ? 3.4f : 4.1f) * c.beat),
+                   i ? 0.24f : 0.28f, c.r, (uint32_t)song.bvow | 4u << 8);   /* (4: no consonant) */
+    }
     if (chorus())                                /* (sung where a woman sings, as written: slowed, lower) */
         vox(0, key, 1);
     else if (bar % 4 < 2)
@@ -2341,6 +2377,13 @@ static void seam(void)                           /* a loop's seam: everything st
         vh.r_k = tc(0.003f);
     }
     vh.cut = 1;
+    for (i = 0; i < 2; i++) {
+        if (vb[i].on) {
+            vb[i].stage = 2;
+            vb[i].r_k = tc(0.003f);
+        }
+        vb[i].cut = 1;
+    }
     rm_cut = 1;
 }
 
@@ -2376,8 +2419,9 @@ static void fire(const ev_t *e, int32_t wait)
 #endif
         break;
     case K_VOX:
-        if (e->p)                                /* (the second voice) */
-            vox_start_on(&vh, &vht, e->note, e->vel, e->r, e->dur, wait, (int)(e->aux & 255u), e->sd, e->aux >> 8);
+        if (e->p)                                /* (the second voice; the backing voices) */
+            vox_start_on(e->p == 1 ? &vh : &vb[e->p - 2], e->p == 1 ? &vht : &vbt[e->p - 2], e->note, e->vel, e->r,
+                         e->dur, wait, (int)(e->aux & 255u), e->sd, e->aux >> 8);
         else
             vox_start(e->note, e->vel, e->r, e->dur, wait, (int)e->aux, e->sd);
         break;
@@ -2725,6 +2769,10 @@ static void chunk(float *l, float *r, uint32_t n)
     vox_render(&vc, jb, n);                      /* (the commercial's singer: the set's) */
     vox_render(&vct, jb, n);
     drums_render(src, n);
+    for (i = 0; i < 2; i++) {                    /* (a song that stays: the backing voices) */
+        vox_render(&vb[i], src, n);
+        vox_render(&vbt[i], src, n);
+    }
     room_render(src, n);
     plate_tick(0.82f);
     wow_ph = (float)(src_clk % 88200u) * (1.0f / 88200.0f);   /* 0.5 Hz */
