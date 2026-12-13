@@ -286,6 +286,8 @@ typedef struct {
 } vox_t;
 static vox_t vx, vt;                             /* the voice; its last note's tail, let go in 3 ms when a fresh note
                                                   * starts while it still sounds */
+static vox_t vh, vht;                            /* a song that stays: the chorus sung in thirds, a second voice
+                                                  * under the first; her tail */
 static uint8_t vox_even;                         /* (the programme's singer is held even: a song that stays) */
 /* how loud the formants make a note: a saw's harmonics (softened) through the three bands, summed. The bands are
  * narrow, so a harmonic on a formant's peak comes out up to 18 dB above one between them: a held note could stand
@@ -369,7 +371,7 @@ static void vox_start_on(vox_t *x, vox_t *t, float midi, float vel, float r, uin
     x->fk = tc(0.05f / r);
     x->peak = 0.16f * vel;
     x->cg_t = 1.0f;
-    if (vox_even && x == &vx) {                  /* her level held even: as loud as a note at the bands' middle */
+    if (vox_even && (x == &vx || x == &vh)) {    /* her level held even: as loud as a note at the bands' middle */
         float f0 = mtof(midi) * r;
         x->cg_t = fm_clampf(2.4f / vox_loud(f0, x->f1_t, x->f2_t, 2900.0f * r, 3600.0f * r), 0.3f, 2.0f);
     }
@@ -1247,6 +1249,13 @@ static void vox(int k, int base, float vel)      /* this bar of a sung line (0 t
             continue;
         ev_add(at(sw(0.5f * (float)(y[0] - half))), K_VOX, 0, base + PENT[d % 5] + 12 * (d / 5),
                (uint32_t)(0.5f * (float)y[1] * 0.97f * c.beat), vel, c.r, (uint32_t)y[3]);
+        if (!k && vox_even) {                    /* the chorus in thirds: a second voice a third under (in the
+                                                  * scale), softer */
+            static const int8_t ST5[5] = {0, 1, 2, 4, 5};
+            int st = ST5[d % 5] + 7 * (d / 5) - 2, h = SCALE[(st + 7) % 7] + 12 * ((st + 7) / 7 - 1);
+            ev_add(at(sw(0.5f * (float)(y[0] - half))), K_VOX, 1, base + h,
+                   (uint32_t)(0.5f * (float)y[1] * 0.97f * c.beat), vel * 0.5f, c.r, (uint32_t)y[3]);
+        }
     }
 }
 static int chorus(void) { return (bar / 8) & 1; }   /* eight bars a verse, eight a chorus */
@@ -1265,14 +1274,27 @@ static void arr_song(void)                       /* a song that stays: AOR */
     note(0, P_PAD, fold(key + 12 + tone(deg, 4), 64, 82), 3.6f, 1);
     note(0, P_PAD, fold(key + 24 + tone(deg, 2), 64, 82), 3.6f, 1);
     root = fold(key - 12 + tone(deg, 0), 33, 45);
-    for (i = 0; i < 6; i++)
-        note(sw(BP[i][0]), P_BASS, root + (int)BP[i][1], BP[i][2], BP[i][0] - (float)(int)BP[i][0] > 0.0f ? 0.7f : 1.0f);
+    for (i = 0; i < 6; i++) {
+        int m = root + (int)BP[i][1], nd = song.prog[(bar + 1) % song.nprog];
+        if (i == 5 && nd != deg) {               /* the last eighth walks into the next chord: a step under its root */
+            int t = fold(key - 12 + tone(nd, 0), 33, 45);
+            m = t - (SCALE[nd % 7] - SCALE[(nd + 6) % 7] + 12) % 12;
+        }
+        note(sw(BP[i][0]), P_BASS, m, BP[i][2], BP[i][0] - (float)(int)BP[i][0] > 0.0f ? 0.7f : 1.0f);
+    }
     drum(0, K_KICK, 0, 0.8f, 0);
     drum(2.5f, K_KICK, 0, 0.8f, 0);
     drum(1, K_SNARE, 0, 1, 0);
     drum(3, K_SNARE, 0, 1, 0);
     for (i = 0; i < 8; i++)
-        drum(sw(0.5f * (float)i), K_HIT, H_HAT, i & 1 ? 0.5f : 0.8f, 0);
+        if (bar % 8 != 7 || i < 6)
+            drum(sw(0.5f * (float)i), K_HIT, H_HAT, i & 1 ? 0.5f : 0.8f, 0);
+    if (bar % 8 == 7) {                          /* into the next section: the snare's last beat in sixteenths */
+        static const float FB[3] = {3.25f, 3.5f, 3.75f}, FV[3] = {.5f, .65f, .85f};
+        for (i = 0; i < 3; i++)
+            drum(FB[i], K_HIT, H_SNARE, FV[i], 0);
+        drum(3.5f, K_KICK, 0, 0.6f, 0);
+    }
     if (bar % 8 == 0)                            /* a cymbal at a section's start */
         drum(0, K_HIT, H_CRASH, 1, 0);
     if (chorus())
@@ -2050,6 +2072,11 @@ static void seam(void)                           /* a loop's seam: everything st
         vx.r_k = tc(0.003f);
     }
     vx.cut = 1;
+    if (vh.on) {
+        vh.stage = 2;
+        vh.r_k = tc(0.003f);
+    }
+    vh.cut = 1;
 }
 
 static void fire(const ev_t *e, int32_t wait)
@@ -2083,7 +2110,12 @@ static void fire(const ev_t *e, int32_t wait)
         fprintf(stderr, "muffle %u at %.2f s\n", (unsigned)e->aux, (double)e->t / SR);
 #endif
         break;
-    case K_VOX: vox_start(e->note, e->vel, e->r, e->dur, wait, (int)e->aux, e->sd); break;
+    case K_VOX:
+        if (e->p)                                /* (the second voice) */
+            vox_start_on(&vh, &vht, e->note, e->vel, e->r, e->dur, wait, (int)e->aux, e->sd);
+        else
+            vox_start(e->note, e->vel, e->r, e->dur, wait, (int)e->aux, e->sd);
+        break;
     case K_DROP:
         t_drop = 0.2f;
         drop_end = e->t + e->dur;
@@ -2423,6 +2455,8 @@ static void chunk(float *l, float *r, uint32_t n)
     voices_render(src, jb, en, n);
     vox_render(&vx, src, n);
     vox_render(&vt, src, n);
+    vox_render(&vh, src, n);
+    vox_render(&vht, src, n);
     vox_render(&vc, jb, n);                      /* (the commercial's singer: the set's) */
     vox_render(&vct, jb, n);
     drums_render(src, n);
