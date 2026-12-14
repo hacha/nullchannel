@@ -2248,7 +2248,7 @@ static void pic_fount(const pic_t *p)
     static const uint32_t FLOOR[4][2] = {{0xe8bcd6u, 0xfff0f6u}, {0x100e28u, 0x201c44u}, {0xd0d4e4u, 0xf2f2f8u},
                                          {0x24202au, 0x363040u}};  /* the floor far below: far, near */
     static const uint32_t WATER[4] = {0x7ee4f4u, 0x2aa8d0u, 0x3cb0f0u, 0x4a7a8au};
-    static const uint32_t JET[4] = {0xf4feffu, 0xb8f4ffu, 0xeaf8ffu, 0xa8c8d0u};
+    static const uint32_t JET[4] = {0x40bce0u, 0xb8f4ffu, 0x5aa8e8u, 0xa8c8d0u};   /* (by day deeper than the floor) */
     static const int8_t JX[5] = {-34, -17, 0, 17, 34};
     static const uint8_t JH[5] = {40, 64, 100, 64, 40};   /* (of the middle's, %) */
     static float jh;                             /* the jets' height, eased toward the music's */

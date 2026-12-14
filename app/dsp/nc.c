@@ -1195,10 +1195,10 @@ static const float LVT[][4] = {
     {1.107f, 1.103f, 1.120f, 1.166f},
     {0.886f, 0.784f, 0.888f, 0.843f},
     {1.373f, 1.322f, 1.191f, 1.364f},
-    {1.329f, 1.267f, 1.230f, 1.084f},
+    {1.331f, 1.267f, 1.215f, 1.088f},
     {1.531f, 1.501f, 1.488f, 1.566f},
     {0.796f, 0.797f, 0.750f, 0.868f},
-    {0.856f, 0.895f, 0.901f, 0.956f},
+    {0.857f, 0.895f, 0.899f, 0.956f},
 };
 ST_ROWS(LVT);
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
@@ -2111,7 +2111,8 @@ static void arr_seats(void)                      /* the seats after the end cred
         note(0, P_BASS2, fold(key - 12, 33, 45), 7.5f, 0.85f);
         for (i = 0; i < 3; i++)
             note(0.1f * (float)i, P_EP, fold(key + 12 + tone(0, 2 * i), 57, 74), 6, 0.6f);
-        note(0.3f, P_BELL, fold(key + 24, 72, 84), 3, 0.55f);
+        note(0.3f, P_BELL, fold(key + 19, 72, 84), 3, 0.55f);   /* (on the fifth: the root, over the strings'
+                                                  * seventh, would rub) */
     } else if (sb == 7)                          /* someone leaving */
         lead(P_EP, key, 0.3f);
     ev_add(at(0), K_PIC, PV_ROLL, sb < 6, 0, 0, 0, 0);
@@ -2152,15 +2153,30 @@ static void arr_load(void)                       /* a loading that never ends: o
 }
 
 volatile uint8_t nc_jet;                         /* (the picture's jets) */
-static void ft_arc(float t0, int deg, int lo, int h, float vel)   /* a jet: from step lo of the chord h steps up and
-                                                  * down again, as water rises and falls: slowing to its top,
-                                                  * quickening down, back into the pool on the note it left */
+static int ft_rubs(int deg, int j)              /* a step of the scale a semitone from the strings' third or fifth? (a
+                                                  * major chord's eleventh, a minor's ninth) */
+{
+    int i, d;
+    for (i = 2; i <= 4; i += 2) {
+        d = ((tone(deg, j) - tone(deg, i)) % 12 + 12) % 12;
+        if (d == 1 || d == 11)
+            return 1;
+    }
+    return 0;
+}
+static void ft_arc(float t0, int deg, int lo, int h, float vel)   /* a jet: from the chord's note lo (0 its root, 1
+                                                  * its third, 2 its fifth) h of its notes up and down again, as
+                                                  * water rises and falls: slowing to its top, quickening down, back
+                                                  * into the pool on the note it left */
 {
     float T = 1.0f + 0.4f * (float)h;            /* (beats, up and down) */
-    int k, b0 = fold(c.key + 12 + tone(deg, lo), 53, 65);
+    int k, b0 = fold(c.key + 12 + tone(deg, 2 * lo), 53, 65);
     for (k = 0; k <= h; k++) {
         float s = fm_sqrtf(1.0f - (float)k / (float)h), q = (float)k / (float)h;
-        int m = b0 + tone(deg, lo + 2 * k) - tone(deg, lo);
+        int j = 2 * lo + 2 * k, m;
+        if (ft_rubs(deg, j))                     /* (not a semitone from the strings: the next note up) */
+            j++;
+        m = b0 + tone(deg, j) - tone(deg, 2 * lo);
         note(t0 + 0.5f * T * (1.0f - s), P_VIB, m, 0.4f, vel * (0.7f + 0.3f * q));
         if (k < h)
             note(t0 + 0.5f * T * (1.0f + s), P_VIB, m, 0.4f, vel * (0.5f + 0.3f * q));
@@ -2183,7 +2199,7 @@ static void arr_fount(void)                      /* the atrium where only the fo
         for (i = 0; i < 3; i++) {
             float t = 0.5f + 1.2f * (float)i;
             t += 0.25f * (float)irand(3);
-            note(t, P_VIB, fold(key + 12 + tone(deg, 2 * i + lo), 53, 67), 0.6f, 0.35f);
+            note(t, P_VIB, fold(key + 12 + tone(deg, 2 * (i + lo)), 53, 67), 0.6f, 0.35f);
         }
         h = 0;
     } else if (sb == 0) {
