@@ -2303,6 +2303,74 @@ static void pic_fount(const pic_t *p)
         rect(i * 79, 222, 3, H - 222, lerpc(SLAB[hr], 0x000000u, 40), 256);
 }
 
+/* CH 12 (5): the reception in an afternoon nobody comes. The company's front desk from the visitor's side: its globe
+ * and name on the wall behind, a clock, a plant, the bell on the counter (catching the light when the music's bell
+ * sounds); the light through the blinds lying slant on the wall, moving slowly as the afternoon goes */
+static void pic_desk(const pic_t *p)
+{
+    static const uint32_t WALL[4][2] = {{0xe8d0b8u, 0xd0b294u}, {0x1c1a3au, 0x121028u}, {0xdce2eau, 0xc8d0dcu},
+                                        {0x2a2630u, 0x1e1a24u}};   /* the wall behind: top, bottom */
+    static const uint32_t SUN[4] = {0xffe8b0u, 0x8c9cd8u, 0xffffffu, 0};   /* the light through the blinds */
+    static const uint32_t TOP[4] = {0xfaf4ecu, 0x3a3866u, 0xffffffu, 0x4a4450u};   /* the counter: its top */
+    static const uint32_t FRONT[4][2] = {{0xb89878u, 0x8c7058u}, {0x24203cu, 0x16142au}, {0xc8c4ccu, 0xa8a4b4u},
+                                         {0x302a34u, 0x221e26u}};   /* its front: top, bottom */
+    static const uint32_t INK[4] = {0x6a8ca8u, 0x7ef0ffu, 0x7a8ca0u, 0x5a6470u};   /* the globe, the name */
+    const int hr = p->hour;
+    const float gx = 92, gy = 56, gr = 22, ca = 0.55f;
+    float drift = (float)(p->t % 3600000u) * (1.0f / 60000.0f);   /* (px: the light's slow way across, an hour round) */
+    int32_t y, i, k;
+    for (y = 0; y < 150; y++)
+        hspan(0, W, y, lerpc(WALL[hr][0], WALL[hr][1], y * 256 / 150), 256);
+    if (SUN[hr])                                 /* the blinds' light: slant bands, one under another */
+        for (k = 0; k < 7; k++)
+            for (y = 0; y < 8; y++) {
+                int32_t yy = 18 + k * 16 + y, x0 = -40 + (int32_t)(drift) + (yy - 18) / 2;
+                if (yy < 150)
+                    hspan(x0, x0 + 110, yy, SUN[hr], hr == 1 ? 26 : 96 - k * 7);
+            }
+    ellipse(gx, gy, gr, gr, INK[hr], 200);       /* the company's globe, still; its name */
+    for (k = 0; k < 6; k++)
+        ellipse(gx, gy, fm_fabsf(fm_cosf(ca + (float)k * FM_PI / 6.0f)) * gr, gr, INK[hr], 150);
+    for (k = -2; k <= 2; k++) {
+        float yy = gy + (float)k * gr / 3.0f, ww = fm_sqrtf(gr * gr - ((float)k * gr / 3.0f) * ((float)k * gr / 3.0f));
+        ellipse(gx, yy, ww, ww * 0.18f, INK[hr], 150);
+    }
+    jp_mid(JP_COMPANY, (int32_t)gx, 100, INK[hr], hr == 3 ? 150 : 230);
+    {                                            /* the clock: an afternoon's hour, its seconds stepping */
+        const float kx = 188, ky = 50, kr = 15;
+        float s = (float)((p->t / 1000u) % 60u) * (FM_TWO_PI / 60.0f), m = (float)(p->t % 3600000u) * (FM_TWO_PI / 3600000.0f),
+              h = (3.0f + (float)(p->t % 3600000u) * (1.0f / 3600000.0f)) * (FM_TWO_PI / 12.0f);
+        ellipse_fill((int32_t)kx, (int32_t)ky, (int32_t)kr, (int32_t)kr, lerpc(TOP[hr], WALL[hr][0], 60), 256);
+        ellipse(kx, ky, kr, kr, lerpc(FRONT[hr][1], 0x000000u, 40), 230);
+        for (k = 0; k < 12; k++)
+            dot(kx + 12.0f * fm_sinf((float)k * FM_TWO_PI / 12.0f), ky - 12.0f * fm_cosf((float)k * FM_TWO_PI / 12.0f), 0,
+                FRONT[hr][1], 200);
+        line_a(kx, ky, kx + 7.0f * fm_sinf(h), ky - 7.0f * fm_cosf(h), FRONT[hr][1], 256);
+        line_a(kx, ky, kx + 11.0f * fm_sinf(m), ky - 11.0f * fm_cosf(m), FRONT[hr][1], 256);
+        line_a(kx, ky, kx + 12.0f * fm_sinf(s), ky - 12.0f * fm_cosf(s), 0xc04050u, 200);
+    }
+    rect(0, 146, W, 10, TOP[hr], 256);           /* the counter: its top, its front, the seams of its panels */
+    rect(0, 156, W, 2, lerpc(TOP[hr], 0x000000u, 50), 256);
+    for (y = 158; y < H; y++)
+        hspan(0, W, y, lerpc(FRONT[hr][0], FRONT[hr][1], (y - 158) * 256 / (H - 158)), 256);
+    for (i = 1; i < 4; i++)
+        rect(i * 60, 158, 1, H - 158, lerpc(FRONT[hr][1], 0x000000u, 50), 200);
+    rect(26, 132, 16, 14, lerpc(FRONT[hr][0], 0x000000u, 30), 256);   /* the plant: its pot, its leaves */
+    for (k = 0; k < 5; k++) {
+        float a = -FM_PI / 2.0f + ((float)k - 2.0f) * 0.5f;
+        quad(34, 132, 34 + fm_cosf(a) * 8.0f, 132 + fm_sinf(a) * 14.0f, 34 + fm_cosf(a) * 16.0f, 126 + fm_sinf(a) * 12.0f,
+             1, hr & 1 ? 0x2a5a50u : 0x4f8b74u, 256);
+    }
+    rect(112, 136, 30, 10, lerpc(TOP[hr], 0x000000u, 25), 256);   /* the name's stand, nobody's name on it */
+    rect(112, 136, 30, 2, lerpc(TOP[hr], 0xffffffu, 80), 256);
+    ellipse_fill(176, 142, 9, 6, lerpc(TOP[hr], 0x8a7a50u, 140), 256);   /* the bell: its dome, its button, its
+                                                  * base */
+    ellipse_fill(176, 141, 7, 4, lerpc(TOP[hr], 0xd8c890u, 150), 256);
+    rect(175, 134, 2, 3, lerpc(TOP[hr], 0x6a5a40u, 160), 256);
+    rect(166, 145, 20, 2, lerpc(TOP[hr], 0x000000u, 60), 256);
+    glint(180.0f, 138.0f, 8, p->ring_ms, hr == 1 ? 0xf4ecffu : 0xfffaf0u);
+}
+
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
  * picture's own), the pages' settings as the picture's (the grain: fewer colours, bigger dots; the drive: more colour;
  * the band: the colour smeared along the row; the dust: specks; the wow, the flutter, the drift: the rows swaying; a

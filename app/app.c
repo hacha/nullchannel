@@ -21,7 +21,7 @@ static const uint8_t CH_ORD[] = {4, 0, 1, 2, 3, 5};
  * the screensaver's screen; the office with the phone) */
 static int indoors(int pic)
 {
-    return pic == 12 || pic == 16 || pic == 17 || pic == 19 || pic == 21 || pic == 23 || pic == 26;
+    return pic == 12 || pic == 16 || pic == 17 || pic == 19 || pic == 21 || pic == 23 || pic == 26 || pic == 27;
 }
 typedef char ch_rows[sizeof CH_NUM == NC_NCH && sizeof CH_ORD == NC_NCH ? 1 : -1];
 static int ch_turn(int ch, int32_t d)           /* the channel d along the dial from ch (round) */
@@ -688,7 +688,7 @@ static void draw(uint32_t now)
             static void (*const PIC[])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide, pic_echo_tv,
                 pic_echo_ghost, pic_echo_arches, pic_end_sun, pic_end_sea, pic_end_radio,
-                                 pic_drive, pic_saver, pic_roof, pic_hold, pic_rev, pic_box, pic_dream, pic_load, pic_fount};
+                                 pic_drive, pic_saver, pic_roof, pic_hold, pic_rev, pic_box, pic_dream, pic_load, pic_fount, pic_desk};
             (void)sizeof(char[sizeof PIC / sizeof PIC[0] == NC_NKIND ? 1 : -1]);   /* (all of them) */
             if (pc.card >= 1.0f)                 /* the test card, whole: nothing under it drawn */
                 testcard(256, (int)((pc.card_seq + 1u) & 1u));
