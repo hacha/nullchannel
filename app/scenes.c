@@ -245,6 +245,7 @@ typedef struct {
     int32_t in_bar;                              /* the sounds answered since this bar began */
     uint32_t stuck_ms;                           /* how long the fragment has held */
     int load;                                    /* CH 06's loading: how far it has got (0..6) */
+    int jet;                                     /* CH 09's fountain: how high its jets (0..5) */
     const float *s;
 } pic_t;
 
@@ -2229,6 +2230,77 @@ static void pic_load(const pic_t *p)
     w = (int32_t)(fill * (float)(bx1 - bx0));
     rect(bx0, by, w, 6, ink, 220);
     rect(bx0, by, w, 2, 0xffffffu, 60);
+}
+
+/* CH 09 (5): the atrium where only the fountain moves. From a balcony high up: across the well the floors stacked,
+ * every shop shut, the skylight over them; far below, the fountain, its jets rising and falling as high as the
+ * music's are this bar (eased), a glint at their tops at each note */
+static void pic_fount(const pic_t *p)
+{
+    static const uint32_t SKY[4][2] = {{0xfffafcu, 0xffd8ecu}, {0x0a0a24u, 0x1c1a4eu}, {0xeef4ffu, 0xfff6e8u},
+                                       {0x1a1626u, 0x2e2838u}};   /* the skylight */
+    static const uint32_t WALL[4] = {0xf2cce2u, 0x26224au, 0xe4e0eeu, 0x3a3440u};   /* the floors across */
+    static const uint32_t SHUT[4][2] = {{0xe0d2e6u, 0xbca8c8u}, {0x343060u, 0x221e44u}, {0xd8d6e4u, 0xb4b0c8u},
+                                        {0x4a4450u, 0x302c38u}};  /* the shutters: their slats, between */
+    static const uint32_t SLAB[4] = {0xfff7fbu, 0x4a4880u, 0xfafcffu, 0x5a5262u};   /* the balconies' edges */
+    static const uint32_t FLOOR[4][2] = {{0xe8bcd6u, 0xfff0f6u}, {0x100e28u, 0x201c44u}, {0xd0d4e4u, 0xf2f2f8u},
+                                         {0x24202au, 0x363040u}};  /* the floor far below: far, near */
+    static const uint32_t WATER[4] = {0x7ee4f4u, 0x2aa8d0u, 0x3cb0f0u, 0x4a7a8au};
+    static const uint32_t JET[4] = {0xf4feffu, 0xb8f4ffu, 0xeaf8ffu, 0xa8c8d0u};
+    static const int8_t JX[5] = {-34, -17, 0, 17, 34};
+    static const uint8_t JH[5] = {40, 64, 100, 64, 40};   /* (of the middle's, %) */
+    static float jh;                             /* the jets' height, eased toward the music's */
+    static uint32_t lt;
+    const int hr = p->hour, cx = 120, cy = 200;
+    float dt = fm_clampf((float)(p->t - lt), 0.0f, 200.0f), gl;
+    int32_t y, i, f, k;
+    lt = p->t;
+    jh += ((float)p->jet * 0.2f - jh) * dt / (dt + 350.0f);
+    for (y = 0; y < 24; y++)                     /* the skylight, its frames */
+        hspan(0, W, y, lerpc(SKY[hr][0], SKY[hr][1], y * 256 / 24), 256);
+    for (i = 0; i < 9; i++)
+        rect(i * 30, 0, 2, 24, SLAB[hr], 170);
+    rect(0, 11, W, 2, SLAB[hr], 120);
+    for (f = 0; f < 3; f++) {                    /* the floors across the well: a row of shut shops, its balcony;
+                                                  * each further down a little darker, a little smaller */
+        int32_t y0 = 24 + f * 40, sh = 30 - f * 2, n = 5 + f, w = W / n;
+        rect(0, y0, W, 40, lerpc(WALL[hr], 0x000000u, f * 22), 256);
+        for (i = 0; i < n; i++)
+            for (y = y0 + 6; y < y0 + 6 + sh; y += 3) {
+                rect(i * w + 4, y, w - 8, 2, lerpc(SHUT[hr][0], 0x000000u, f * 22), 256);
+                rect(i * w + 4, y + 2, w - 8, 1, lerpc(SHUT[hr][1], 0x000000u, f * 22), 256);
+            }
+        rect(0, y0 + 36, W, 4, lerpc(SLAB[hr], 0x000000u, f * 18), 256);   /* the balcony's edge, its glass */
+        rect(0, y0 + 28, W, 8, 0xffffffu, hr & 1 ? 14 : 40);
+    }
+    if (hr != 2)                                 /* the only light on up there: a way out */
+        rect(30, 31, 10, 5, 0x3cc878u, hr == 0 ? 200 : 256);
+    for (y = 144; y < H; y++)                    /* the floor far below */
+        hspan(0, W, y, lerpc(FLOOR[hr][0], FLOOR[hr][1], (y - 144) * 256 / (H - 144)), 256);
+    for (k = 0; k < 6; k++)                      /* its tiles' seams, wider apart as they come near */
+        hspan(0, W, 148 + k * k * 3, lerpc(FLOOR[hr][0], 0xffffffu, 60), 70);
+    ellipse_fill(cx, cy, 58, 14, lerpc(FLOOR[hr][1], 0xffffffu, 90), 256);   /* the basin: its rim, the water */
+    ellipse_fill(cx, cy, 54, 11, WATER[hr], 256);
+    ellipse_fill(cx, cy - 2, 40, 6, lerpc(WATER[hr], 0xffffffu, 50), 120);
+    gl = p->ring_ms < 240u ? 1.0f - (float)p->ring_ms * (1.0f / 240.0f) : 0.0f;
+    for (i = 0; i < 5; i++) {                    /* the jets: up, and at the top falling away to both sides */
+        float x = (float)(cx + JX[i]), h = (6.0f + 84.0f * jh) * (float)JH[i] * 0.01f, top = (float)cy - 2.0f - h;
+        float fw = 4.0f + h * 0.14f;             /* (how far it falls out to the sides) */
+        rect((int32_t)x + 1, (int32_t)top + 2, 1, (int32_t)h - 2, lerpc(FLOOR[hr][0], 0x000000u, 90), 70);
+        rect((int32_t)x - 1, (int32_t)top, 3, (int32_t)h, JET[hr], 110);
+        rect((int32_t)x, (int32_t)top, 1, (int32_t)h, JET[hr], 230);
+        if (h > 3.0f) {
+            quad(x, top, x - fw * 0.6f, top - 3.0f, x - fw, top + h * 0.45f, 0, JET[hr], 150);
+            quad(x, top, x + fw * 0.6f, top - 3.0f, x + fw, top + h * 0.45f, 0, JET[hr], 150);
+        }
+        if (gl > 0.0f)
+            dot(x, top, 1, 0xffffffu, (int32_t)(gl * (i == 2 ? 230.0f : 140.0f)));
+    }
+    ellipse_fill(cx, cy - 3, 44, 5, JET[hr], (int32_t)(30.0f + 50.0f * jh));   /* the spray over the pool */
+    rect(0, 222, W, 3, SLAB[hr], 256);           /* the balcony we stand on: its rail, its glass, its posts */
+    rect(0, 225, W, H - 225, 0xffffffu, hr & 1 ? 20 : 50);
+    for (i = 0; i < 4; i++)
+        rect(i * 79, 222, 3, H - 222, lerpc(SLAB[hr], 0x000000u, 40), 256);
 }
 
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
