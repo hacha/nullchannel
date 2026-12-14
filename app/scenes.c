@@ -676,9 +676,24 @@ static void bust_draw(int32_t ox, int32_t oy)
         }
     }
 }
+/* where the sun stands (its middle; the floor's lines meet under it), where the statue's nose is */
+#define SG_SX 146
+#define SG_NX 90
+static void floor_line(float x0, float y0, float x1, float y1, uint32_t c, int32_t a)   /* (only its part on the
+                                                  * screen) */
+{
+    float t = 1.0f;
+    if (x0 < 0.0f || x0 > (float)(W - 1))
+        return;
+    if (x1 < 0.0f)
+        t = (0.0f - x0) / (x1 - x0);
+    else if (x1 > (float)(W - 1))
+        t = ((float)(W - 1) - x0) / (x1 - x0);
+    line_a(x0, y0, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, c, a);
+}
 static void pic_song(const pic_t *p)
 {
-    const int32_t hz = 142;
+    const int32_t hz = 142, sx = SG_SX;
     int32_t y, i;
     float ph;
     for (y = 0; y < hz; y++)
@@ -692,27 +707,46 @@ static void pic_song(const pic_t *p)
         if (dy < 0 || dy > 44)
             continue;
         w = (int32_t)fm_sqrtf((float)(44 * 44 - dy * dy));
-        hspan(132 - w, 132 + w, y, lerpc(0xffe58fu, 0xff5fa8u, (y - 70) * 256 / (hz - 70)), 256);
+        hspan(sx - w, sx + w, y, lerpc(0xffe58fu, 0xff5fa8u, (y - 70) * 256 / (hz - 70)), 256);
     }
     for (i = 0; i < 6 && p->hour != 1; i++) {
         int32_t yb = hz - 28 + i * 5, hb = 1 + (i * 6) / 10;
         for (y = yb; y < yb + hb; y++)
-            hspan(80, 190, y, grad3(y, 0, hz, 0x160828u, 0x7a2d7cu, 0xff9a8au), 256);
+            hspan(sx - 56, sx + 56, y, grad3(y, 0, hz, 0x160828u, 0x7a2d7cu, 0xff9a8au), 256);
     }
     rect(0, hz, W, H - hz, 0x14061fu, 256);
     if (p->stuck)
         ph = (float)(p->stuck_ms % 250u) / 250.0f;
     else
         ph = (float)(p->t % 2857u) / 2857.0f;    /* 0.35 a second */
-    for (i = 0; i < 12; i++) {
+    if (p->hour != 1)                            /* the sun on the floor: streaks under it, running with the floor,
+                                                  * narrower and fainter coming near (at the end, faint) */
+        for (i = 0; i < 20; i++) {
+            float z = ((float)i + ph * 2.0f) / 24.0f;
+            int32_t yy = hz + 1 + (int32_t)(fm_powf(z, 2.2f) * (float)(H - hz)), w = 34 - (int32_t)(z * 50.0f);
+            int32_t a = (int32_t)((1.0f - z * 1.1f) * (p->hour == 3 ? 90.0f : 170.0f));
+            uint32_t c = lerpc(0xffc890u, 0xff4f9au, (int32_t)(z * 300.0f));
+            if (w > 0 && a > 0) {                /* (two rows: one would hide in a scanline) */
+                hspan(sx - w, sx + w, yy, c, a);
+                hspan(sx - w + 2, sx + w - 2, yy + 1, c, a * 3 / 4);
+            }
+        }
+    for (i = 0; i < 12; i++) {                   /* (fading into the distance: no band of lines at the horizon) */
         float z = ((float)i + ph) / 12.0f;
-        hspan(0, W, hz + (int32_t)(fm_powf(z, 2.2f) * (float)(H - hz)), 0x7ef0ffu, 192);
+        int32_t a = z < 0.3f ? (int32_t)(192.0f * z / 0.3f) : 192;
+        if (a > 8)
+            hspan(0, W, hz + (int32_t)(fm_powf(z, 2.2f) * (float)(H - hz)), 0x7ef0ffu, a);
     }
-    for (i = -10; i <= 10; i++)
-        line_a((float)(120 + i * 4), (float)hz, (float)(120 + i * 40), (float)H, 0xff9ad5u, 140);
-    bust_draw(114 - BUST_NOSE_X, 122 - BUST_NOSE_Y);
-    glint(p->hour == 1 ? 158.0f : p->hour == 3 ? 132.0f : 166.0f, p->hour == 1 ? 40.0f : p->hour == 3 ? 123.0f : 104.0f,
-          11, p->ring_ms, 0xfffaf0u);           /* (a bell: on the sun, the moon) */
+    for (i = -14; i <= 14; i++) {                /* (faint where they crowd, near the horizon) */
+        const float k = 8.0f / (float)(H - hz);
+        float x0 = (float)(sx + i * 4), x1 = (float)(sx + i * 40), xm = x0 + (x1 - x0) * k;
+        floor_line(x0, (float)hz, xm, (float)hz + 8.0f, 0xff9ad5u, 45);
+        floor_line(xm, (float)hz + 8.0f, x1, (float)H, 0xff9ad5u, 140);
+    }
+    hspan(0, W, hz, 0xffb0c8u, p->hour == 1 ? 90 : 170);   /* the horizon, lit */
+    bust_draw(SG_NX - BUST_NOSE_X, 122 - BUST_NOSE_Y);
+    glint(p->hour == 1 ? 158.0f : (float)(p->hour == 3 ? sx : sx + 34), p->hour == 1 ? 40.0f : p->hour == 3 ? 123.0f :
+          104.0f, 11, p->ring_ms, 0xfffaf0u);   /* (a bell: on the sun, the moon) */
 }
 
 /* CH 06: layers in a haze. Windows nobody opened drift over a pale sky, see-through */
