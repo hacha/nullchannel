@@ -1867,6 +1867,103 @@ static void pic_roof(const pic_t *p)
     }
 }
 
+/* CH 12 (4): the phone's hold, going on. A desk phone by the window's blinds, the receiver on its cradle, its
+ * window counting how long the hold has gone on (the picture's time: back when a loop plays its bars again), the
+ * hold lamp lit; at the line's two pips the lamp swells and settles. Morning: the blinds' light across the desk */
+static void seg7(int32_t x, int32_t y, int d, uint32_t on, uint32_t off, int32_t a)   /* a figure, 6 by 11 */
+{
+    static const uint8_t SEG[10] = {0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f};
+    static const int8_t R[7][4] = {{1, 0, 4, 1}, {5, 1, 1, 4}, {5, 6, 1, 4}, {1, 10, 4, 1}, {0, 6, 1, 4}, {0, 1, 1, 4},
+                                   {1, 5, 4, 1}};   /* a .. g: x, y, w, h */
+    int i;
+    for (i = 0; i < 7; i++)
+        rect(x + R[i][0], y + R[i][1], R[i][2], R[i][3], SEG[d] >> i & 1 ? on : off, SEG[d] >> i & 1 ? a : a / 8);
+}
+static void pic_hold(const pic_t *p)
+{
+    static const uint32_t WALL[4] = {0xc8d4e4u, 0x10142au, 0xf0dcd0u, 0x20282cu};
+    static const uint32_t OUT[4][2] = {{0x8ec8f0u, 0xd8f0ffu}, {0x060a20u, 0x18204au}, {0xffd8b0u, 0xfff0d8u},
+                                       {0x1a2228u, 0x2a3236u}};   /* beyond the blinds: high, low */
+    static const uint32_t SLAT[4] = {0xeef2f8u, 0x2a3050u, 0xfff4e8u, 0x3a4448u};
+    static const uint32_t DESK[4][2] = {{0xb8a890u, 0x8c7c66u}, {0x1c1a24u, 0x0e0c14u}, {0xd8c0a8u, 0xb09880u},
+                                        {0x262a2cu, 0x161a1cu}};   /* far, near */
+    static const uint32_t BODY[4] = {0xe8e0ccu, 0x3a3848u, 0xf4e8d8u, 0x4a4e50u};
+    static const uint32_t LCD[4][2] = {{0x9cb090u, 0x1e2a1eu}, {0x0a2a1au, 0x70ffb0u}, {0xa8b89cu, 0x1e2a1eu},
+                                       {0x182420u, 0x50a080u}};   /* its ground, its figures */
+    const int hr = p->hour;
+    const uint32_t bd = BODY[hr], sh = lerpc(bd, 0x000000u, 70), dk = lerpc(bd, 0x000000u, 130);
+    uint32_t secs = 47u * 60u + 12u + p->t / 1000u;
+    float sw = p->ring_ms < 3000u ? (p->ring_ms < 300u ? (float)p->ring_ms * (1.0f / 300.0f)
+                                                       : 1.0f - (float)(p->ring_ms - 300u) * (1.0f / 2700.0f)) : 0.0f;
+    int32_t y, i, j, x0, x1;
+    for (y = 0; y < 112; y++)                    /* the wall, the window, its blinds */
+        hspan(0, W, y, WALL[hr], 256);
+    for (y = 10; y < 100; y++) {
+        int s = (y - 10) % 6 < 4;
+        hspan(28, 212, y, s ? lerpc(SLAT[hr], 0x000000u, (y - 10) % 6 == 3 ? 40 : 0)
+                           : lerpc(OUT[hr][0], OUT[hr][1], (y - 10) * 256 / 90), 256);
+        if (!s && (hr == 1 || hr == 3))          /* (the city's lights between the slats) */
+            for (i = 0; i < 6; i++) {
+                uint32_t g = (uint32_t)(y * 7 + i) * 2654435761u;
+                if (y > 60 && g >> 29 < 2u)
+                    pblend(30 + (int32_t)(g >> 16 & 0xffu) * 180 / 256, y, 0xffd080u, hr == 3 ? 70 : 150);
+            }
+    }
+    rect(24, 6, 192, 4, lerpc(WALL[hr], 0x000000u, 30), 256);   /* the window's frame, the blinds' rail */
+    rect(24, 100, 192, 4, lerpc(WALL[hr], 0xffffffu, hr & 1 ? 20 : 90), 256);
+    for (y = 112; y < H; y++)                    /* the desk */
+        hspan(0, W, y, lerpc(DESK[hr][0], DESK[hr][1], (y - 112) * 256 / (H - 112)), 256);
+    hspan(0, W, 112, lerpc(DESK[hr][0], 0xffffffu, 60), 256);
+    ellipse_fill(122, 204, 70, 8, 0x000000u, 60);   /* the phone's shadow */
+    for (y = 136; y < 200; y++) {                /* the base: wider to the front */
+        int32_t w = 50 + (y - 136) * 16 / 64;
+        hspan(120 - w, 120 + w, y, lerpc(bd, sh, (y - 136) * 120 / 64), 256);
+    }
+    rect(54, 200, 132, 6, dk, 256);              /* its front */
+    ellipse_fill(76, 136, 13, 5, dk, 256);      /* the cradle's two cups */
+    ellipse_fill(164, 136, 13, 5, dk, 256);
+    for (y = 0; y < 12; y++)                     /* the receiver on it: a bar, its two ends rounder and fuller */
+        hspan(80, 160, 121 + y, y < 5 ? lerpc(bd, 0xffffffu, 50) : bd, 256);
+    for (i = 0; i < 2; i++) {
+        int32_t cx = i ? 164 : 76;
+        ellipse_fill(cx, 129, 15, 9, bd, 256);
+        ellipse_fill(cx, 126, 12, 5, lerpc(bd, 0xffffffu, 50), 256);
+    }
+    for (i = 0; i < 4; i++)                      /* the keys */
+        for (j = 0; j < 3; j++) {
+            rect(128 + j * 14, 150 + i * 11, 11, 7, lerpc(bd, 0xffffffu, 60), 256);
+            hspan(128 + j * 14, 139 + j * 14, 157 + i * 11, dk, 160);
+        }
+    x0 = 72;                                     /* its window: how long */
+    x1 = 152;
+    rect(x0 - 2, x1 - 2, 46, 17, dk, 256);
+    rect(x0, x1, 42, 13, LCD[hr][0], 256);
+    {
+        uint32_t m = secs / 60u % 100u, s = secs % 60u, on = LCD[hr][1];
+        int32_t a = hr == 3 ? 150 : 256;
+        seg7(x0 + 2, x1 + 1, (int)(m / 10u), on, on, a);
+        seg7(x0 + 10, x1 + 1, (int)(m % 10u), on, on, a);
+        rect(x0 + 18, x1 + 4, 1, 1, on, a);
+        rect(x0 + 18, x1 + 8, 1, 1, on, a);
+        seg7(x0 + 21, x1 + 1, (int)(s / 10u), on, on, a);
+        seg7(x0 + 29, x1 + 1, (int)(s % 10u), on, on, a);
+        if (hr == 1)
+            ellipse_fill(x0 + 21, x1 + 6, 26, 12, on, 14);
+    }
+    {                                            /* the hold lamp */
+        int32_t a = (int32_t)((hr == 3 ? 120.0f : 190.0f) + 66.0f * sw), g = hr & 1 ? 40 : 18;
+        rect(78, 176, 12, 6, dk, 256);
+        rect(79, 177, 10, 4, 0xff3a48u, a);
+        ellipse_fill(84, 179, 10, 5, 0xff3a48u, (int32_t)((float)g * (1.0f + 1.5f * sw)));
+    }
+    if (hr == 0 || hr == 2)                      /* the light through the blinds, across the desk and the phone */
+        for (y = 112; y < H; y++)
+            for (i = 0; i < 7; i++) {
+                int32_t xs = -40 + i * 44 + (y - 112) * 3 / 4;
+                hspan(xs, xs + 18, y, hr == 2 ? 0xfff0d0u : 0xffffffu, hr == 2 ? 34 : 18);
+            }
+}
+
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
  * picture's own), the pages' settings as the picture's (the grain: fewer colours, bigger dots; the drive: more colour;
  * the band: the colour smeared along the row; the dust: specks; the wow, the flutter, the drift: the rows swaying; a
