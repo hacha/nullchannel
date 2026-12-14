@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# CH 62's fourth programme (a music box running down): notes, neither silent nor clipped, nothing not finite, few
+# notes cut; its picture's cylinder stepping with them
+wait 500
+turn ALGO -2
+wait 1500
+turn PRESET 3
+wait 1500
+expect ch 5
+expect prog 3
+mark
+wait 40000
+expect notes >20
+expect nonfinite 0
+expect peak_pm >150
+expect peak_pm <930
+expect rms_pm >20
+expect steals <40
+expect rings >20
+shot box.png

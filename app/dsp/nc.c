@@ -113,8 +113,10 @@ static const patch_t BASS2 = {1, 1.4f, .5f, .15f, 0, 0, 0, .01f, .6f, .5f, .1f, 
 static const patch_t VIB = {4, 1.1f, .15f, .2f, 0, 0, 0, .003f, 1.5f, 0, .6f, .07f, 0, 0, 0, 5.5f, .35f};
 static const patch_t MAR = {4, 2.2f, 0, .035f, 10, .4f, .01f, .002f, .22f, 0, .08f, .12f, 0, 0, 0, 0, 0};
 static const patch_t BRASS = {1, .5f, 2.6f, .07f, 0, 0, 0, .05f, .4f, .65f, .14f, .045f, 0, 0, 0, 0, 0};
-enum { P_EP, P_BASS, P_LEAD, P_PAD, P_BELL, P_BASS2, P_VIB, P_MAR, P_BRASS };
-static const patch_t *const PATCH[9] = {&EP, &BASS, &LEAD, &PAD, &BELL, &BASS2, &VIB, &MAR, &BRASS};
+static const patch_t BOX = {1, .5f, .05f, .12f, 6.3f, .7f, .012f, .001f, 1.6f, 0, .4f, .06f, 0, 0, 0, 0, 0};   /* a
+                                                  * music box's tooth: near a sine, its pluck a moment of metal */
+enum { P_EP, P_BASS, P_LEAD, P_PAD, P_BELL, P_BASS2, P_VIB, P_MAR, P_BRASS, P_BOX };
+static const patch_t *const PATCH[10] = {&EP, &BASS, &LEAD, &PAD, &BELL, &BASS2, &VIB, &MAR, &BRASS, &BOX};
 
 typedef struct {
     float cph, cinc, mph, minc, m2ph, m2inc;
@@ -1057,22 +1059,22 @@ typedef struct {
 } style_t;
 enum { ST_SONG, ST_WATER, ST_DISC, ST_HAZE, ST_DIALOGS, ST_DESKTOP, ST_MALL, ST_ESCALATOR, ST_ELEVATOR, ST_CORP,
        ST_CHART, ST_SLIDE, ST_ECHO_SUNG, ST_ECHO_SAX, ST_ECHO_KEYS,
-       ST_END_CHORD, ST_END_CHOIR, ST_END_RADIO, ST_DRIVE, ST_SAVER, ST_ROOF, ST_HOLD, ST_REV, ST_N };
+       ST_END_CHORD, ST_END_CHOIR, ST_END_RADIO, ST_DRIVE, ST_SAVER, ST_ROOF, ST_HOLD, ST_REV, ST_BOX, ST_N };
 /* a table a kind a row, written whole (a short one would be filled with nothing, and say nothing) */
 #define ST_ROWS(a) typedef char a##_rows[sizeof a / sizeof a[0] == ST_N ? 1 : -1]
 typedef char st_chans[ST_N == NC_NKIND ? 1 : -1];
 /* the channels' kinds (a kind added to a channel later goes at its end: the others keep their places, their songs) */
-const uint8_t nc_kn[NC_NCH] = {4, 4, 4, 4, 4, 3};
+const uint8_t nc_kn[NC_NCH] = {4, 4, 4, 4, 4, 4};
 const uint8_t nc_kind_of[NC_NCH][NC_KMAX] = {{ST_SONG, ST_WATER, ST_DISC, ST_DRIVE},
                                              {ST_HAZE, ST_DIALOGS, ST_DESKTOP, ST_SAVER},
                                              {ST_MALL, ST_ESCALATOR, ST_ELEVATOR, ST_ROOF},
                                              {ST_CORP, ST_CHART, ST_SLIDE, ST_HOLD},
                                              {ST_ECHO_SUNG, ST_ECHO_SAX, ST_ECHO_KEYS, ST_REV},
-                                             {ST_END_CHORD, ST_END_CHOIR, ST_END_RADIO}};
+                                             {ST_END_CHORD, ST_END_CHOIR, ST_END_RADIO, ST_BOX}};
 /* a kind's chorus on its chords (the electric piano, the pad): its share (0: none). The song that stays, the slow jam
  * by the water, the mall's three: as much */
 static const float ENS_KG[] = {0.7f, 0.7f, 0, 0, 0, 0, 0.7f, 0.7f, 0.7f, 0, 0, 0, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.5f,
-                               0.7f, 0, 0.7f, 0, 0.7f};
+                               0.7f, 0, 0.7f, 0, 0.7f, 0.5f};
 ST_ROWS(ENS_KG);
 static float ens_amt;
 static const style_t STYLE[] = {
@@ -1132,13 +1134,16 @@ static const style_t STYLE[] = {
     /* CH 02 (4): reversed echoes (a moment a bar, its echo coming back backwards into the next; two bars a chord) */
     {88, 96, 3, {4, 4, 4}, {{0, 5, 3, 4}, {1, 4, 0, 5}, {3, 2, 1, 4}}, .66f, .76f, .4f, 6000, .3f, 0, .8f, 0, 1.5f, 2,
      {2, 4}, 0},
+    /* CH 62 (4): a music box running down (a chord a bar; its tune the same each time it is wound) */
+    {92, 100, 3, {4, 4, 4}, {{0, 5, 3, 4}, {3, 4, 0, 0}, {5, 3, 1, 4}}, .58f, .66f, .5f, 5000, .35f, 0, .6f, 0, 2, 3,
+     {1, 2, 3}, 0},
 };
 ST_ROWS(STYLE);
 /* the source's level a programme (those without drums a little up, to sit near the others) */
 /* the record's air: a second lift above ~3.5 kHz (the hats, the breath: an old record's top, slowed) */
-static const float AIR[] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .4f, 0, 0, 0, 0};
+static const float AIR[] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .4f, 0, 0, 0, 0, 0};
 ST_ROWS(AIR);
-static const float LVL[] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f, 1.35f, 2, 2, 2.4f, .85f, 1.2f, 1.6f, 1.5f, 1.8f, 3.2f, 2};
+static const float LVL[] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f, 1.35f, 2, 2, 2.4f, .85f, 1.2f, 1.6f, 1.5f, 1.8f, 3.2f, 2, 2.3f};
 ST_ROWS(LVL);
 /* and each programme's own (a kind at its hour), on the whole of it (its dust and air too, as it was mixed; not the
  * set's sounds): all as loud as the song that stays at the same hour (BS.1770, gated, ten minutes of each from
@@ -1167,6 +1172,7 @@ static const float LVT[][4] = {
     {1.276f, 1.283f, 1.145f, 1.329f},
     {1.534f, 1.580f, 1.327f, 1.604f},
     {1.155f, 1.104f, 1.247f, 1.234f},
+    {1.107f, 1.103f, 1.120f, 1.166f},
 };
 ST_ROWS(LVT);
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
@@ -1192,6 +1198,7 @@ static const prod_t PROD[] = {
     {.05f, {4, 8}, .1f, .3f, .05f, .25f, .35f},
     {.06f, {2, 4}, .1f, .4f, .1f, .2f, .2f},
     {.03f, {4, 8}, 0, .1f, 0, .5f, .2f},
+    {.02f, {2, 4}, 0, 0, 0, .5f, .1f},
 };
 ST_ROWS(PROD);
 /* the programmes' hours: 4-12 are the same three kinds at another hour (1-3 as written). Night: slower, a bigger and
@@ -1378,13 +1385,13 @@ static float echo_t = 0.5f;
 /* the tape's echo, a kind's: its delay (beats), how much comes round again, how much is heard. The same for all but
  * the room of echoes' (a moment's echoes are what it is) and the roof's (the wall across: a slap, off the beat) */
 static const float ECHO_B[] = {1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1, 1.5f, .75f,
-                               1.5f, 1.5f, 1.5f, 1.5f, 1.5f, .4f, 1.5f, 1.5f};
+                               1.5f, 1.5f, 1.5f, 1.5f, 1.5f, .4f, 1.5f, 1.5f, 1.5f};
 ST_ROWS(ECHO_B);
 static const float ECHO_FB[] = {.28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .55f, .5f, .6f,
-                                .28f, .28f, .28f, .28f, .28f, .18f, .28f, .2f};
+                                .28f, .28f, .28f, .28f, .28f, .18f, .28f, .2f, .28f};
 ST_ROWS(ECHO_FB);
 static const float ECHO_RD[] = {.2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .55f, .5f, .55f,
-                                .2f, .2f, .2f, .2f, .2f, .3f, .2f, .1f};
+                                .2f, .2f, .2f, .2f, .2f, .3f, .2f, .1f, .2f};
 ST_ROWS(ECHO_RD);
 static float echo_fb = 0.28f, echo_rd = 0.2f;
 
@@ -1899,6 +1906,68 @@ static void arr_rev(void)                        /* reversed echoes: a moment a 
             note(0, P_EP, fold(key + 12 + tone(deg, 2 + 2 * i), 57, 74), 1.6f, 0.6f);
 }
 
+/* the music box's spring: its speed b beats since it was wound, of n bars (steady but for a slight sag; in its last
+ * three bars running down to near nothing); the time (in beats as wound) x of its beats take from b0 */
+static float box_s(float b, float n)
+{
+    float B = 4.0f * n, u = (b - (B - 12.0f)) * (1.0f / 12.0f);
+    return 1.0f - 0.1f * b / B - (u > 0.0f ? 0.75f * u * fm_sqrtf(u) : 0.0f);
+}
+static float box_t(float b0, float x, float n)
+{
+    float t = 0.0f, h = x * (1.0f / 16.0f);
+    int i;
+    for (i = 0; i < 16; i++)
+        t += h / box_s(b0 + h * ((float)i + 0.5f), n);
+    return t;
+}
+static int box_b = -1, box_n = 7;                /* its bar since wound (-1: to be wound); how many it plays */
+static void arr_box(void)                        /* a music box running down: wound (a crank's clicks), its tune
+                                                  * from the top, then in its last three bars slower and slower until it
+                                                  * stops between two notes; wound again. The tune the same each
+                                                  * time (the record's: a chord a bar, the melody its motif's, the low
+                                                  * tines on the first and third beats, the middle on the second and
+                                                  * fourth) */
+{
+    int i, key = c.key, deg, half;
+    float n, T, B, xs = 4.0f;
+    if (bar == 0)
+        box_b = -1;
+    if (box_b < 0) {                             /* wound: three turns of the crank, its ratchet's clicks */
+        for (i = 0; i < 24; i++)
+            ev_add(at(0.25f) + (uint32_t)((0.9f * (float)(i / 8) + 0.055f * (float)(i % 8)) * SR), K_HIT, H_CLAP, 0,
+                   0, 0.3f - 0.015f * (float)(i % 8), c.r * 2.2f, (uint32_t)bar * 64u + (uint32_t)i);
+        box_n = 5 + irand(3);
+        box_b = 0;
+        return;
+    }
+    n = (float)box_n;
+    B = 4.0f * (float)box_b;
+    T = box_t(B, 4.0f, n);
+    if (box_b == box_n - 1)                      /* the last: it stops after a note */
+        xs = 2.5f + 0.5f * (float)irand(3);
+    deg = song.prog[box_b % song.nprog];
+    half = (box_b % 2) * 8;
+    c.beat *= T * 0.25f;                         /* (the bar as long as the spring makes it) */
+    for (i = 0; i < 8; i++) {
+        float x = 0.5f * (float)i, xw = box_t(B, x, n) * 4.0f / T;
+        int d = song.motif[half + i];
+        if (x > xs)
+            break;
+        if (d >= 0)
+            note(xw, P_BOX, fold(key + 24 + PENT[d % 5] + 12 * (d / 5), 72, 88), 1, 0.7f);
+        if (i == 0 || i == 4)
+            note(xw, P_BOX, fold(key + 12 + tone(deg, i ? 4 : 0), i ? 58 : 55, i ? 70 : 67), 1.5f, 0.6f);
+        if (i == 2 || i == 6)
+            note(xw, P_BOX, fold(key + 12 + tone(deg, 2), 62, 74), 1, 0.45f);
+    }
+    if (xs < 4.0f) {                             /* stopped: the works settling, once */
+        ev_add(at(box_t(B, xs + 0.4f, n) * 4.0f / T), K_HIT, H_CLAP, 0, 0, 0.45f, c.r * 0.8f, (uint32_t)bar * 64u);
+        box_b = -1;
+    } else
+        box_b++;
+}
+
 static void arr_chart(void)                      /* a graph that only rises: brass on every beat, climbing; marimba */
 {
     int i, k, ch[3], deg = c.deg, key = c.key, root;
@@ -2200,6 +2269,7 @@ static uint32_t bar_next(uint32_t t0)
     case ST_ROOF: arr_roof(); break;
     case ST_HOLD: arr_hold(); break;
     case ST_REV: arr_rev(); break;
+    case ST_BOX: arr_box(); break;
     default: arr_end(); break;
     }
     if (pr_mode == PR_PLAY && !rec_ending && (int32_t)(t0 - rec_end) < 0) {   /* a fragment may catch: on a beat,
@@ -2323,10 +2393,10 @@ static void linger_stop(void)
  * left to ring), the radio's a small room. Its lengths are the same for all (slowed deeper,
  * they would not fit) */
 static const float RM_KG[] = {0.27f, 0.25f, 0.2f, 0, 0, 0, 0.2f, 0.18f, 0.15f, 0.2f, 0.18f, 0.22f, 0.3f, 0.25f, 0.25f,
-                              0.35f, 0.35f, 0.15f, 0.22f, 0, 0.18f, 0, 0.25f};
+                              0.35f, 0.35f, 0.15f, 0.22f, 0, 0.18f, 0, 0.25f, 0.35f};
 ST_ROWS(RM_KG);
 static const float RM_KT[] = {1.6f, 2.0f, 1.2f, 0, 0, 0, 2.4f, 2.0f, 1.0f, 1.8f, 1.5f, 2.2f, 2.4f, 2.0f, 2.4f, 2.4f, 2.4f,
-                              1.0f, 1.8f, 0, 2.0f, 0, 2.0f};
+                              1.0f, 1.8f, 0, 2.0f, 0, 2.0f, 2.4f};
 ST_ROWS(RM_KT);
 static float rm_amt, rm_rt;
 #define RM_MOD 6.0f                              /* the lines' sway (samples): its modes smeared, not a ringing */
@@ -2910,7 +2980,7 @@ static void fire(const ev_t *e, int32_t wait)
     case K_NOTE:
         voice_start(PATCH[e->p], e->note, e->vel, e->r, e->dur, wait, 0, e->sd);
         nc_notes++;
-        if (e->p == P_BELL)
+        if (e->p == P_BELL || e->p == P_BOX)     /* (the music box's notes: its picture's steps) */
             nc_bells++;
         else if (e->p == P_EP)
             nc_keys++;

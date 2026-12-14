@@ -2039,6 +2039,98 @@ static void pic_rev(const pic_t *p)
     }
 }
 
+/* CH 62 (4): a music box running down. On a table by a window, its lid open (a small mirror in it, the window's
+ * light), its pinned cylinder and comb: the cylinder turns a step with each note, a tooth of the comb catching the
+ * light as it is plucked; as the notes slow, so does it, and when they stop it stands still */
+static void pic_box(const pic_t *p)
+{
+    static const uint32_t SKY[4][3] = {{0x2c2060u, 0xff94bcu, 0xffd6a0u}, {0x06061cu, 0x1c1a4eu, 0x3c3070u},
+                                       {0x9cc4ecu, 0xe8eef8u, 0xfff2dcu}, {0x161220u, 0x342c40u, 0x584a5cu}};
+    static const uint32_t WALL[4] = {0x3a2440u, 0x0c0c20u, 0xc8b8b0u, 0x1c1a24u};
+    static const uint32_t TABLE[4][2] = {{0x6a3c44u, 0x2a1622u}, {0x1a1830u, 0x0a0a18u}, {0xb89070u, 0x7a5844u},
+                                         {0x2a2630u, 0x121018u}};   /* far, near */
+    static const uint32_t WOOD[4] = {0x8a4a3cu, 0x2a2440u, 0xa86a48u, 0x3a3038u};
+    static const uint32_t BRASS[4] = {0xe0a860u, 0x6a6488u, 0xf0c070u, 0x7a6a58u};
+    static const uint32_t STEEL[4] = {0xd8d0e0u, 0x8a88b8u, 0xf4f0f0u, 0x8a8890u};
+    static const uint32_t LINE[4] = {0xb05a78u, 0x3a2858u, 0xd88c9cu, 0x4a3644u};   /* the lid's lining */
+    const int hr = p->hour, cy = 155, cx0 = 76, cx1 = 164;
+    const uint32_t *sk = SKY[hr], wd = WOOD[hr], wdk = lerpc(wd, 0x000000u, 110), wlt = lerpc(wd, sk[2], 90);
+    float th = 0.41888f * (float)(p->rings % 15u), q = (float)p->ring_ms * (1.0f / 140.0f);   /* (a fifteenth of a
+                                                  * turn a step) */
+    int32_t y, i;
+    if (q < 1.0f)                                /* (the step, eased in over a moment) */
+        th -= 0.41888f * (1.0f - q) * (1.0f - q);
+    for (y = 0; y < 128; y++)                    /* the wall; the window in it */
+        hspan(0, W, y, WALL[hr], 256);
+    for (y = 14; y < 104; y++)
+        hspan(56, 184, y, grad3(y, 14, 104, sk[0], sk[1], sk[2]), 256);
+    if (hr == 1)
+        moon(150, 40, 8, 4, 0xf4ecffu);
+    else
+        ellipse_fill(150, 92, 10, 10, hr == 2 ? 0xfffaf0u : hr == 3 ? 0x9a8890u : 0xffe0a0u, hr == 3 ? 150 : 256);
+    rect(52, 10, 136, 4, lerpc(WALL[hr], 0x000000u, 60), 256);   /* its frame, its bars */
+    rect(52, 104, 136, 5, lerpc(WALL[hr], 0xffffffu, hr == 1 ? 20 : 60), 256);
+    rect(52, 10, 4, 96, lerpc(WALL[hr], 0x000000u, 60), 256);
+    rect(184, 10, 4, 96, lerpc(WALL[hr], 0x000000u, 60), 256);
+    rect(118, 14, 4, 90, lerpc(WALL[hr], 0x000000u, 40), 256);
+    rect(56, 57, 128, 3, lerpc(WALL[hr], 0x000000u, 40), 256);
+    for (y = 128; y < H; y++)                    /* the table, the window's light on it */
+        hspan(0, W, y, lerpc(TABLE[hr][0], TABLE[hr][1], (y - 128) * 256 / (H - 128)), 256);
+    for (y = 128; y < 150; y++) {
+        int32_t w = 64 + (y - 128) * 2;
+        hspan(120 - w, 120 + w, y, sk[2], (hr == 1 ? 30 : 60) - (y - 128) * 2);
+    }
+    ellipse_fill(122, 214, 78, 9, 0x000000u, 70);   /* the box's shadow */
+    for (y = 94; y < 146; y++) {                 /* the lid, open, leaning back: its edge, its lining, and the small
+                                                  * mirror in it */
+        int32_t w = 52 + (y - 94) * 8 / 52;
+        hspan(120 - w, 120 + w, y, y < 98 ? wlt : wd, 256);
+        if (y >= 98)
+            hspan(123 - w, 117 + w, y, lerpc(lerpc(LINE[hr], 0x000000u, 90), LINE[hr], (y - 98) * 256 / 48), 256);
+    }
+    ellipse_fill(120, 118, 22, 14, lerpc(sk[1], sk[2], 120), 230);
+    ellipse(120.0f, 118.0f, 23.0f, 15.0f, wlt, 220);
+    for (y = 146; y < 170; y++) {                /* its open top: the works' plate, sunk */
+        int32_t w = 60 + (y - 146) * 8 / 24;
+        hspan(120 - w, 120 + w, y, lerpc(wd, 0x000000u, 160), 256);
+    }
+    hspan(60, 180, 146, wlt, 256);
+    for (y = cy - 8; y <= cy + 8; y++) {         /* the cylinder: brass, rounded by its light */
+        int32_t d = y - cy;
+        hspan(cx0, cx1, y, lerpc(BRASS[hr], 0x000000u, d * d * 2 + (d > 0 ? d * 7 : 0)), 256);
+    }
+    rect(cx0 - 5, cy - 8, 5, 16, lerpc(wd, 0x000000u, 60), 256);   /* its bearings */
+    rect(cx1, cy - 8, 5, 16, lerpc(wd, 0x000000u, 60), 256);
+    for (i = 0; i < 60; i++) {                   /* its pins: those on the side toward us, short bright dashes */
+        uint32_t g = (uint32_t)(i + 1) * 2654435761u;
+        float a = (float)(g >> 8 & 0xffu) * (6.2832f / 256.0f) + th, ca = fm_cosf(a), sa = fm_sinf(a);
+        if (ca > 0.1f) {
+            int32_t x = cx0 + 3 + (int32_t)((g >> 16 & 0xffu) * (uint32_t)(cx1 - cx0 - 8) / 256u),
+                    yy = cy + (int32_t)(7.5f * sa + (sa < 0.0f ? -0.5f : 0.5f));
+            uint32_t pc = lerpc(BRASS[hr], 0xffffffu, 170);
+            pblend(x, yy, pc, (int32_t)(ca * 255.0f));
+            pblend(x + 1, yy, pc, (int32_t)(ca * 255.0f));
+        }
+    }
+    for (i = 0; i < 18; i++) {                   /* the comb in front of it: its teeth, one caught as it is plucked */
+        int32_t x = cx0 + 3 + i * 5, a = 0;
+        uint32_t k = ((uint32_t)p->rings * 2654435761u >> 20) % 18u;
+        if (p->ring_ms < 600u && (uint32_t)i == k)
+            a = 230 - (int32_t)p->ring_ms * 230 / 600;
+        rect(x, cy + 7, 2, 8 - i / 6, lerpc(STEEL[hr], 0x000000u, 60), 256);
+        if (a)
+            rect(x, cy + 7, 2, 8 - i / 6, 0xffffffu, a);
+    }
+    rect(cx0 - 2, cy + 13, cx1 - cx0 + 4, 3, lerpc(STEEL[hr], 0x000000u, 90), 256);   /* the comb's base */
+    for (y = 170; y < 208; y++)                  /* its front */
+        hspan(52 - (y - 170) / 12, 188 + (y - 170) / 12, y, lerpc(wd, wdk, (y - 170) * 200 / 38), 256);
+    hspan(52, 188, 170, wlt, 256);
+    rect(110, 184, 20, 3, lerpc(BRASS[hr], 0x000000u, 80), 256);   /* its keyhole's plate */
+    rect(190, 182, 6, 3, lerpc(BRASS[hr], 0x000000u, 60), 256);   /* the key, at its side */
+    ellipse_fill(200, 177, 4, 6, lerpc(BRASS[hr], 0x000000u, 40), 256);
+    ellipse_fill(200, 189, 4, 6, lerpc(BRASS[hr], 0x000000u, 40), 256);
+}
+
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
  * picture's own), the pages' settings as the picture's (the grain: fewer colours, bigger dots; the drive: more colour;
  * the band: the colour smeared along the row; the dust: specks; the wow, the flutter, the drift: the rows swaying; a
