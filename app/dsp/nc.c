@@ -1075,21 +1075,22 @@ static const style_t STYLE[ST_N] = {
 /* the record's air: a second lift above ~3.5 kHz (the hats, the breath: an old record's top, slowed) */
 static const float AIR[ST_N] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static const float LVL[ST_N] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f};
-/* and each programme's own (a kind at its hour, by the hours): all as loud as the face (BS.1770, gated, ten minutes of
- * each from power-on; the face as it was). Ten minutes more, other records: within about a decibel */
+/* and each programme's own (a kind at its hour), on the whole of it (its dust and air too, as it was mixed; not the
+ * set's sounds): all as loud as the song that stays at the same hour (BS.1770, gated, ten minutes of each from
+ * power-on; the song's own as they were) */
 static const float LVT[ST_N][4] = {
-    {1, 1.040f, 1.067f, 0.986f},
-    {1.025f, 1.007f, 1.137f, 1.252f},
-    {0.902f, 0.874f, 0.888f, 0.920f},
-    {1.384f, 1.484f, 1.612f, 1.306f},
-    {1.390f, 1.294f, 1.549f, 1.432f},
-    {1.563f, 1.307f, 1.659f, 1.405f},
-    {1.278f, 1.349f, 1.284f, 1.229f},
-    {1.219f, 1.233f, 1.343f, 1.275f},
-    {1.292f, 1.349f, 1.284f, 1.208f},
-    {1.351f, 1.215f, 1.452f, 1.489f},
-    {1.456f, 1.448f, 1.462f, 1.740f},
-    {1.491f, 1.736f, 1.576f, 1.596f},
+    {1, 1, 1, 1},
+    {1.023f, 0.970f, 1.059f, 1.251f},
+    {0.910f, 0.851f, 0.846f, 0.939f},
+    {1.365f, 1.408f, 1.483f, 1.309f},
+    {1.372f, 1.238f, 1.431f, 1.432f},
+    {1.543f, 1.254f, 1.539f, 1.415f},
+    {1.265f, 1.290f, 1.200f, 1.238f},
+    {1.209f, 1.181f, 1.247f, 1.278f},
+    {1.275f, 1.281f, 1.194f, 1.214f},
+    {1.317f, 1.158f, 1.327f, 1.477f},
+    {1.415f, 1.367f, 1.339f, 1.714f},
+    {1.457f, 1.632f, 1.441f, 1.581f},
 };
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
  * chance), how many bars (two choices), how often such a loop is cut off the beat; and of the fragments the tape
@@ -1151,6 +1152,7 @@ static style_t st_x;                             /* a style at its hour */
 static prod_t pd_x;
 static const prod_t *pd_cur = &PROD[0];
 static float g_lvl = 1.0f;
+static float g_trim = 1.0f, t_trim = 1.0f;          /* the programme's own level (LVT), going to */
 static const style_t *st_cur = &STYLE[0];
 static int st_kind;
 
@@ -2328,7 +2330,8 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
         pd_cur = &pd_x;
     }
     g_haze = st_cur->heads;
-    g_lvl = LVL[st_kind] * HOUR[hour].lvl * LVT[st_kind][hour];
+    g_lvl = LVL[st_kind] * HOUR[hour].lvl;
+    t_trim = LVT[st_kind][hour];
     g_air = AIR[st_kind];
     rec_slot = (ch & 3) * 12 + (prog % 12 + 12) % 12;
     song_make((uint32_t)(ch * 100 + prog + 1) + 7919u * trk[rec_slot], st_cur);
@@ -3018,6 +3021,7 @@ static void chunk(float *l, float *r, uint32_t n)
         g_rd += (t_rd - g_rd) * 0.006f;
         g_drop += (t_drop - g_drop) * (t_drop < g_drop ? 0.02f : 0.002f);
         g_out += ((muted ? 0.0f : 1.0f) - g_out) * 0.002f;
+        g_trim += (t_trim - g_trim) * 0.002f;
         if (rec_fall > 0.0f)
             g_rec = fm_maxf(0.0f, g_rec - rec_fall);
         else if (g_rec < 1.0f)                   /* a next record rising (40 ms) */
@@ -3121,13 +3125,13 @@ static void chunk(float *l, float *r, uint32_t n)
         nw_r2 += nw_al * (nw_r1 - nw_r2);
         {   /* the static between channels; the jingle through a narrow band (the set's, not the record's); a
              * weak signal: the record sinks a little under some static */
-            float st = 0.0f, gw = 1.0f;
+            float st = 0.0f, gw = g_trim;      /* (the programme's own level) */
             if (nc_static)
                 st = svf_bp(&st_bp, noise()) * 0.22f;
             else if (weak > 0.001f || weak0 > 0.001f) {
                 float wk = weak0 + (weak - weak0) * (float)j / (float)n;
                 st = svf_bp(&st_bp, noise()) * 0.12f * wk;
-                gw = 1.0f - 0.45f * wk;
+                gw = g_trim * (1.0f - 0.45f * wk);
             }
             st += svf_bp(&jb_bp, jb[j]) * (jb_g0 == jb_g ? jb_g : jb_g0 + (jb_g - jb_g0) * (float)j / (float)n);
             out_l = (nw_l2 * gw + st) * g_out * 0.7f;
