@@ -1964,6 +1964,81 @@ static void pic_hold(const pic_t *p)
             }
 }
 
+/* CH 02 (4): reversed echoes. A still pool on a terrace, a row of arches far off against the sky, the sky in the
+ * water. At the bell its rings go out from the middle, and then come back in, backwards, to where they began; the
+ * light in the water trembles with them */
+static void pic_rev(const pic_t *p)
+{
+    static const uint32_t SKY[4][3] = {{0x2c2060u, 0xff94bcu, 0xffd6a0u}, {0x06061cu, 0x1c1a4eu, 0x3c3070u},
+                                       {0x9cc4ecu, 0xe8eef8u, 0xfff2dcu}, {0x161220u, 0x342c40u, 0x584a5cu}};
+    static const uint32_t WALL[4] = {0x4a2c6cu, 0x2a2650u, 0xb4aac8u, 0x3a3440u};   /* the arches far off */
+    static const uint32_t TERR[4][2] = {{0x6a4a7cu, 0x3a2448u}, {0x1a1838u, 0x0c0a1cu}, {0xd8ccdcu, 0xa89cb4u},
+                                        {0x3a3440u, 0x1e1a24u}};   /* the terrace: far, near */
+    static const uint32_t RIM[4] = {0xe8b8d8u, 0x6a6098u, 0xfff8f4u, 0x8a7c88u};
+    static const uint32_t GLINT[4] = {0xffe0b0u, 0xf4ecffu, 0xfffaf0u, 0xc8b8a8u};   /* the sun's, the moon's */
+    const int32_t hz = 120, cx = 120, cy = 180, prx = 106, pry = 34, hr = p->hour;
+    const uint32_t *sk = SKY[hr];
+    float wob = 0.6f, rr[3], ra[3];
+    int32_t y, i, k, nr = 0;
+    for (y = 0; y < hz; y++)
+        hspan(0, W, y, grad3(y, 0, hz, sk[0], sk[1], sk[2]), 256);
+    if (hr == 1)
+        moon(120, 50, 10, 5, GLINT[1]);
+    else
+        ellipse_fill(120, hz - 38, 12, 12, GLINT[hr], hr == 3 ? 150 : 256);   /* (above the arches) */
+    rect(0, hz - 24, W, 24, WALL[hr], 256);      /* the arches far off: a wall, its openings the sky */
+    for (i = 0; i < 9; i++) {
+        int32_t ax = 12 + i * 27;
+        for (y = hz - 20; y < hz; y++) {
+            int32_t d = y - (hz - 14), w = d >= 0 ? 8 : (int32_t)fm_sqrtf((float)(64 - d * d));
+            if (w > 0)
+                hspan(ax - w, ax + w, y, grad3(y, 0, hz, sk[0], sk[1], sk[2]), 256);
+        }
+    }
+    hspan(0, W, hz - 24, lerpc(WALL[hr], 0xffffffu, 40), 256);
+    for (y = hz; y < H; y++)                     /* the terrace */
+        hspan(0, W, y, lerpc(TERR[hr][0], TERR[hr][1], (y - hz) * 256 / (H - hz)), 256);
+    if (p->ring_ms < 1600u) {                    /* the rings: out, three, fading as they go */
+        float q = (float)p->ring_ms * (1.0f / 1600.0f);
+        for (k = 0; k < 3; k++) {
+            float r = (q - 0.16f * (float)k) * 1.15f;
+            if (r > 0.02f && r < 1.0f) {
+                rr[nr] = r;
+                ra[nr++] = (1.0f - r) * 200.0f;
+            }
+        }
+        wob += 2.5f * (1.0f - q);
+    } else if (p->ring_ms < 3400u) {             /* and back in, backwards: from the edge to the middle, brighter */
+        float u = (float)(p->ring_ms - 1600u) * (1.0f / 1800.0f);
+        for (k = 0; k < 3; k++) {
+            float r = (1.0f - u) * 1.15f - 0.16f * (float)(2 - k) * (1.0f - u * 0.5f);
+            if (r > 0.02f && r < 1.0f) {
+                rr[nr] = r;
+                ra[nr++] = (0.25f + 0.75f * u) * (1.0f - r) * 220.0f + 30.0f;
+            }
+        }
+        wob += 2.5f * u;
+    }
+    for (y = -pry; y <= pry; y++) {              /* the pool: the sky in it, upside down and darker */
+        int32_t w = (int32_t)((float)prx * fm_sqrtf(1.0f - (float)(y * y) / (float)(pry * pry)) + 0.5f),
+                sy = hz - 4 - (y + pry) * 2;
+        hspan(cx - w, cx + w + 1, cy + y, lerpc(grad3(sy < 0 ? 0 : sy, 0, hz, sk[0], sk[1], sk[2]), 0x000000u, 70), 256);
+    }
+    for (y = cy - pry + 2; y < cy + pry - 2; y += 2) {   /* the light in it: a column of short strokes, trembling */
+        float t = (float)p->t * 0.004f + (float)y * 0.7f, ox = wob * fm_sinf(t), hw = 3.0f + (float)(y - cy + pry) * 0.12f;
+        int32_t a = (hr == 2 ? 70 : 120) - (y - cy + pry) * (hr == 2 ? 1 : 2);
+        if (a > 0)
+            hspan(cx + (int32_t)(ox - hw), cx + (int32_t)(ox + hw) + 1, y, GLINT[hr], a);
+    }
+    ellipse((float)cx, (float)cy, (float)prx, (float)pry, RIM[hr], 200);   /* its stone edge */
+    ellipse((float)cx, (float)cy + 1.0f, (float)prx + 1.0f, (float)pry + 1.0f, RIM[hr], 120);
+    for (k = 0; k < nr; k++) {
+        ellipse((float)cx, (float)cy, rr[k] * (float)(prx - 4), rr[k] * (float)(pry - 2), GLINT[hr], (int32_t)ra[k]);
+        ellipse((float)cx, (float)cy + 1.0f, rr[k] * (float)(prx - 4), rr[k] * (float)(pry - 2), GLINT[hr],
+                (int32_t)ra[k] / 3);
+    }
+}
+
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
  * picture's own), the pages' settings as the picture's (the grain: fewer colours, bigger dots; the drive: more colour;
  * the band: the colour smeared along the row; the dust: specks; the wow, the flutter, the drift: the rows swaying; a
