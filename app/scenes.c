@@ -284,9 +284,9 @@ static void stars(uint32_t t)
 }
 /* the morning: a clock in the corner, as the morning's programmes keep (from a little before seven, the
  * programme's own; a minute a minute) */
-static void morning_clock(int prog, uint32_t now)
+static void morning_clock(int place, uint32_t now)   /* (place: its kind's in the channel) */
 {
-    uint32_t m = 6u * 60u + 52u + (uint32_t)(prog % 3) * 23u + now / 60000u, hh = m / 60u % 12u, mm = m % 60u;
+    uint32_t m = 6u * 60u + 52u + (uint32_t)place * 23u + now / 60000u, hh = m / 60u % 12u, mm = m % 60u;
     int32_t x, i, w = 5 + 2 * 11 + (hh >= 10u || !hh ? 2 * 11 : 11);   /* (each figure given the widest's room:
                                                   * the plate still from minute to minute) */
     hh = hh ? hh : 12u;

@@ -992,7 +992,7 @@ static uint32_t busy_until;                      /* a loop's last pass plays unt
 static float g_air;                              /* the programme's air (AIR) */
 /* the records: each programme plays one, three to six minutes, then it ends (a fade, or the tape stopped), a breath
  * of silence, and the programme's next record (a new song of the same kind) */
-#define NSLOT (NC_NCH * 12)
+#define NSLOT (NC_NCH * NC_PROGS_MAX)
 static uint16_t trk[NSLOT];                      /* each programme's record now */
 static int rec_slot, rec_ending;
 static uint32_t rec_end, rec_next;               /* when this record starts to end; when the next starts (0: none) */
@@ -1046,7 +1046,15 @@ enum { ST_SONG, ST_WATER, ST_DISC, ST_HAZE, ST_DIALOGS, ST_DESKTOP, ST_MALL, ST_
        ST_END_CHORD, ST_END_CHOIR, ST_END_RADIO, ST_N };
 /* a table a kind a row, written whole (a short one would be filled with nothing, and say nothing) */
 #define ST_ROWS(a) typedef char a##_rows[sizeof a / sizeof a[0] == ST_N ? 1 : -1]
-typedef char st_chans[ST_N == NC_NCH * 3 ? 1 : -1];
+typedef char st_chans[ST_N == NC_NKIND ? 1 : -1];
+/* the channels' kinds (a kind added to a channel later goes at its end: the others keep their places, their songs) */
+const uint8_t nc_kn[NC_NCH] = {3, 3, 3, 3, 3, 3};
+const uint8_t nc_kind_of[NC_NCH][NC_KMAX] = {{ST_SONG, ST_WATER, ST_DISC},
+                                             {ST_HAZE, ST_DIALOGS, ST_DESKTOP},
+                                             {ST_MALL, ST_ESCALATOR, ST_ELEVATOR},
+                                             {ST_CORP, ST_CHART, ST_SLIDE},
+                                             {ST_ECHO_SUNG, ST_ECHO_SAX, ST_ECHO_KEYS},
+                                             {ST_END_CHORD, ST_END_CHOIR, ST_END_RADIO}};
 /* a kind's chorus on its chords (the electric piano, the pad): its share (0: none). The song that stays, the slow jam
  * by the water, the mall's three: as much */
 static const float ENS_KG[] = {0.7f, 0.7f, 0, 0, 0, 0, 0.7f, 0.7f, 0.7f, 0, 0, 0, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.5f};
@@ -2425,7 +2433,8 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     muf_t = 0.0f;
     linger_plan = when;
     key_req = 0;
-    st_kind = ch * 3 + prog % 3;
+    prog = (prog % nc_progs(ch) + nc_progs(ch)) % nc_progs(ch);
+    st_kind = nc_kind(ch, prog);
     vox_even = st_kind == ST_SONG;
     vox_hum = st_kind == ST_SONG || st_kind == ST_DISC || st_kind == ST_ECHO_SUNG || st_kind == ST_END_CHOIR;
     rf_ph[0] = rf_ph[1] = 0.0f;
@@ -2442,7 +2451,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     ens_amt = ENS_KG[st_kind];
     st_cur = &STYLE[st_kind];
     pd_cur = &PROD[st_kind];
-    hour = (prog % 12 + 12) % 12 / 3;
+    hour = nc_hour(ch, prog);
     if (cm_end) {                                /* (a commercial cut off: its notes let go, 30 ms; the set's level
                                                   * down in 60 ms, before a jingle's fragment could come) */
         int i;
@@ -2491,8 +2500,12 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     g_lvl = LVL[st_kind] * HOUR[hour].lvl;
     t_trim = LVT[st_kind][hour];
     g_air = AIR[st_kind];
-    rec_slot = ch * 12 + (prog % 12 + 12) % 12;
-    song_make((uint32_t)(ch * 100 + prog + 1) + 7919u * trk[rec_slot], st_cur);
+    rec_slot = ch * NC_PROGS_MAX + prog;
+    {                                            /* (its song's seed: the first three kinds' as when a channel had
+                                                  * three, hour by hour; a kind added after, its own) */
+        int k = nc_place(ch, prog), sd = k < 3 ? hour * 3 + k : 12 + (k - 3) * 4 + hour;
+        song_make((uint32_t)(ch * 100 + sd + 1) + 7919u * trk[rec_slot], st_cur);
+    }
     intro_bar = st_kind == ST_SONG ? 8 : 0;      /* a song that stays: its first verse heard as it is, the hand in
                                                   * from the chorus (a loop may start on it; a key still catches) */
     rec_end = when + (uint32_t)((180.0f + 180.0f * frand()) * SR);
@@ -2891,7 +2904,8 @@ static void chunk(float *l, float *r, uint32_t n)
         nw_al = 1.0f - fm_expf(-FM_TWO_PI * fm_minf(f, 0.45f * SR) / SR);
     }
     if (seen_n != req_n) {                       /* the UI asked for a channel or a programme */
-        int ch = req_ch, pr = req_prog, hr = (pr % 12 + 12) % 12 / 3, tempo = 0, zapped = ch != cur_ch && cur_ch >= 0;
+        int ch = req_ch, pr = (req_prog % nc_progs(req_ch) + nc_progs(req_ch)) % nc_progs(req_ch), hr = nc_hour(ch, pr),
+            tempo = 0, zapped = ch != cur_ch && cur_ch >= 0;
         uint32_t late = 0, at0 = zapped ? now + (uint32_t)(0.7f * SR) : now + 64u;   /* (the gate's opening: zap's) */
         uint32_t u = (now ^ now >> 13) * 2654435761u;   /* (the moment's chance: not the record's, which is the
                                                   * same each time it is tuned in) */

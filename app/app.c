@@ -14,7 +14,6 @@
 #include <stdlib.h>
 #endif
 
-#define NPROG 12                                 /* programmes a channel (three kinds, each again at three hours) */
 static const uint8_t CH_NUM[] = {3, 6, 9, 12, 2, 62};    /* a channel's number (by its index: its kinds, its seeds) */
 /* the channels as ALGO meets them, low to high (not their indices': a channel added later keeps the others') */
 static const uint8_t CH_ORD[] = {4, 0, 1, 2, 3, 5};
@@ -167,6 +166,12 @@ static void zap_next(uint32_t now)               /* the next change by itself: l
     ui.next_zap = now + (uint32_t)(secs * 1000.0f);
 }
 
+static int prog_on(int ch, int from, int prog)   /* the programme on ch at the same hour, the same place (or the
+                                                  * last kind's) as prog on from */
+{
+    int k = nc_place(from, prog);
+    return nc_hour(from, prog) * nc_kn[ch] + (k < nc_kn[ch] ? k : nc_kn[ch] - 1);
+}
 static void tune(int ch, int prog, uint32_t now)
 {
     if (ch != ui.ch)
@@ -241,11 +246,13 @@ static void input(uint32_t now)
     ui.btn = b;
     ui.keys = k;
     if ((d = plat_enc(EN_ALGO)) != 0) {
-        tune(ch_turn(ui.ch, d), ui.prog, now);
+        int ch = ch_turn(ui.ch, d);
+        tune(ch, prog_on(ch, ui.ch, ui.prog), now);
         ui.touched = now;
     }
     if ((d = plat_enc(EN_PRESET)) != 0) {
-        tune(ui.ch, (int)(((ui.prog + d) % NPROG + NPROG) % NPROG), now);
+        int n = nc_progs(ui.ch);
+        tune(ui.ch, (int)(((ui.prog + d) % n + n) % n), now);
         ui.touched = now;
     }
     if ((d = plat_enc(EN_SELECT)) != 0) {        /* SELECT: through the pages (closed: the last one opens) */
@@ -462,22 +469,22 @@ static void picture_time(uint32_t now)
     }
     {                                            /* (the card: in over 1.2 s once the record has gone quiet, out
                                                   * over 0.4 s as the next begins) */
-        int on = ((nc_between && nc_fade < 0.1f) || nc_card) && ui.prog / 3 == 3;
+        int on = ((nc_between && nc_fade < 0.1f) || nc_card) && nc_hour(ui.ch, ui.prog) == 3;
         if (on && pc.card <= 0.0f)
             pc.card_seq++;
         pc.card = fm_clampf(pc.card + (on ? rdt / 1200.0f : -rdt / 400.0f), 0.0f, 1.0f);
     }
     {
-        int pic = ui.ch * 3 + ui.prog % 3;        /* (the water: its cymbal, at night when it rests every fourth bar;
+        int pic = nc_kind(ui.ch, ui.prog), hr = nc_hour(ui.ch, ui.prog);   /* (the water: its cymbal, at night when it rests every fourth bar;
                                                   * the desktop: its keys; the room of echoes: its moment, sung, on the
                                                   * saxophone, on the piano; the melted sun: its chords; under the
                                                   * water: the singer's line; the rest, bells) */
-        uint32_t heard = pic == 1 ? (ui.prog / 3 == 1 ? nc_bars / 4u : nc_crashes) :
+        uint32_t heard = pic == 1 ? (hr == 1 ? nc_bars / 4u : nc_crashes) :
                          pic == 5 || pic == 14 || pic == 15 ? nc_keys : pic == 12 || pic == 16 ? nc_sung :
                          pic == 13 ? nc_leads : nc_bells,
                  apart = pic == 5 ? 200u : 1500u;
-        if (pic + NC_NCH * 3 * (ui.prog / 3) != pc.src) {   /* (another picture, or hour: its own sounds from now) */
-            pc.src = pic + NC_NCH * 3 * (ui.prog / 3);
+        if (pic + NC_NKIND * hr != pc.src) {     /* (another picture, or hour: its own sounds from now) */
+            pc.src = pic + NC_NKIND * hr;
             pc.bells = heard;
             pc.ring_at = 0;
             pc.in_bar = 0;
@@ -536,7 +543,7 @@ static float down(int id)                        /* below where it starts, 0..1 
 }
 static void look_make(look_t *lk, uint32_t now)
 {
-    int v = ui.prog / 3;
+    int v = nc_hour(ui.ch, ui.prog);
     float u, w = ui.s[3];
     look_clear(lk);
     if (v) {                                     /* the programme's hour */
@@ -607,9 +614,9 @@ static void look_make(look_t *lk, uint32_t now)
 static uint32_t draw_ms;
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
 #include <time.h>
-static double dr_ns[NC_NCH * NPROG + 7];         /* (after the programmes: the commercials' three, the station's
+static double dr_ns[NC_NCH * NC_PROGS_MAX + 7];         /* (after the programmes: the commercials' three, the station's
                                                   * name, the test card, the weak signal, the weather) */
-static uint32_t dr_n[NC_NCH * NPROG + 7];
+static uint32_t dr_n[NC_NCH * NC_PROGS_MAX + 7];
 #endif
 static void draw(uint32_t now)
 {
@@ -628,8 +635,9 @@ static void draw(uint32_t now)
     p.stuck_ms = nc_stuck ? now - stuck_since : 0u;
     p.t = nc_stuck ? stuck_t0 + p.stuck_ms % 500u : pc.t;
     look_make(&lk, now);
-    p.prog = ui.prog;
-    p.hour = ui.prog / 3;
+    p.prog = nc_hour(ui.ch, ui.prog) * 3 + nc_place(ui.ch, ui.prog);   /* (as numbered when a channel had three kinds:
+                                                  * a picture's own touches stay where they were) */
+    p.hour = nc_hour(ui.ch, ui.prog);
     p.lv = pc.lv;
     p.lv_hist = pc.lv_hist;
     p.lv_mid = pc.lv_mid;
@@ -672,7 +680,7 @@ static void draw(uint32_t now)
             static void (*const PIC[])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide, pic_echo_tv,
                 pic_echo_ghost, pic_echo_arches, pic_end_sun, pic_end_sea, pic_end_radio};
-            (void)sizeof(char[sizeof PIC / sizeof PIC[0] == NC_NCH * 3 ? 1 : -1]);   /* (all of them) */
+            (void)sizeof(char[sizeof PIC / sizeof PIC[0] == NC_NKIND ? 1 : -1]);   /* (all of them) */
             if (pc.card >= 1.0f)                 /* the test card, whole: nothing under it drawn */
                 testcard(256, (int)((pc.card_seq + 1u) & 1u));
             else {
@@ -681,15 +689,15 @@ static void draw(uint32_t now)
                 else if (pc.id_at)               /* the night's station name */
                     pic_ident(now - pc.id_at, pc.id_kind);
                 else
-                    PIC[ui.ch * 3 + ui.prog % 3](&p);
-                if (p.hour == 1 && (pc.cm_at || pc.id_at || !indoors(ui.ch * 3 + ui.prog % 3)))   /* the hour's
+                    PIC[nc_kind(ui.ch, ui.prog)](&p);
+                if (p.hour == 1 && (pc.cm_at || pc.id_at || !indoors(nc_kind(ui.ch, ui.prog))))   /* the hour's
                                                   * own (not indoors) */
                     stars(p.t);
                 else if (p.hour == 2) {
                     rays(p.t);
                     if (!pc.cm_at)               /* (the morning's programmes keep a clock in the corner; the
                                                   * commercials don't) */
-                        morning_clock(ui.prog, now);
+                        morning_clock(nc_place(ui.ch, ui.prog), now);
                 }
                 if (pc.card > 0.0f)
                     testcard((int32_t)(pc.card * pc.card * 256.0f), (int)((pc.card_seq + 1u) & 1u));
@@ -889,9 +897,11 @@ void app_frame(void)
     if (ui.on && !ui.boot_until && (int32_t)(now - ui.next_zap) >= 0 &&   /* left alone, it changes by itself, */
         (!nc_busy || (int32_t)(now - ui.next_zap) >= 120000)) {   /* between things (a loop's end; two minutes at most) */
         if (ufrand() < 0.6f)
-            tune((ui.ch + 1 + (int)(urnd() % (NC_NCH - 1))) % NC_NCH, (int)(urnd() % NPROG), now);
-        else
-            tune(ui.ch, (ui.prog + 1 + (int)(urnd() % (NPROG - 1))) % NPROG, now);
+        {
+            int ch = (ui.ch + 1 + (int)(urnd() % (NC_NCH - 1))) % NC_NCH;   /* (one draw a statement: in order) */
+            tune(ch, (int)(urnd() % (uint32_t)nc_progs(ch)), now);
+        } else
+            tune(ui.ch, (ui.prog + 1 + (int)(urnd() % (uint32_t)(nc_progs(ui.ch) - 1))) % nc_progs(ui.ch), now);
         zap_next(now);
     }
     if (now - ui.last_draw >= 40u) {
@@ -906,8 +916,9 @@ void app_frame(void)
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
         clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t1);   /* (the drawing's time on the host, by programme: drawstats) */
         if (ui.on && !ui.boot_until && !nc_static) {
-            int k = pc.cm_at ? NC_NCH * NPROG + (pc.cm_kind == 3 ? 6 : pc.cm_kind) : pc.id_at ? NC_NCH * NPROG + 3 :
-                    pc.card > 0.0f ? NC_NCH * NPROG + 4 : nc_weak > 0.01f ? NC_NCH * NPROG + 5 : ui.ch * NPROG + ui.prog;
+            const int X0 = NC_NCH * NC_PROGS_MAX;
+            int k = pc.cm_at ? X0 + (pc.cm_kind == 3 ? 6 : pc.cm_kind) : pc.id_at ? X0 + 3 : pc.card > 0.0f ? X0 + 4 :
+                    nc_weak > 0.01f ? X0 + 5 : ui.ch * NC_PROGS_MAX + ui.prog;
             dr_ns[k] += (double)(t1.tv_sec - t0.tv_sec) * 1e9 + (double)(t1.tv_nsec - t0.tv_nsec);
             dr_n[k]++;
         }
@@ -1046,12 +1057,12 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         int k;
         static const char *const X[7] = {"cm pedestal", "cm sphere", "cm window", "station name", "test card",
                                          "weak signal", "weather"};
-        for (k = 0; k < NC_NCH * NPROG + 7; k++)
-            if (dr_n[k] && k < NC_NCH * NPROG)
-                printf("draw ch %d prog %2d: %6.0f us over %u\n", k / NPROG, k % NPROG, dr_ns[k] / dr_n[k] / 1000.0,
+        for (k = 0; k < NC_NCH * NC_PROGS_MAX + 7; k++)
+            if (dr_n[k] && k < NC_NCH * NC_PROGS_MAX)
+                printf("draw ch %d prog %2d: %6.0f us over %u\n", k / NC_PROGS_MAX, k % NC_PROGS_MAX, dr_ns[k] / dr_n[k] / 1000.0,
                        dr_n[k]);
             else if (dr_n[k])
-                printf("draw %s: %6.0f us over %u\n", X[k - NC_NCH * NPROG], dr_ns[k] / dr_n[k] / 1000.0, dr_n[k]);
+                printf("draw %s: %6.0f us over %u\n", X[k - NC_NCH * NC_PROGS_MAX], dr_ns[k] / dr_n[k] / 1000.0, dr_n[k]);
 #endif
         return 1;
     }
