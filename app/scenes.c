@@ -2131,6 +2131,69 @@ static void pic_box(const pic_t *p)
     ellipse_fill(200, 189, 4, 6, lerpc(BRASS[hr], 0x000000u, 40), 256);
 }
 
+/* CH 03 (5): a song you cannot recall, in a dream. A doorway standing alone on a pale floor, the hour's sky around
+ * it. While the line is sung, another place shows through it (a bright day by the sea); as the singing breaks off
+ * it fogs, until the doorway frames only what is behind it */
+static void pic_dream(const pic_t *p)
+{
+    static const uint32_t SKY[4][3] = {{0x2c2060u, 0xff94bcu, 0xffd6a0u}, {0x06061cu, 0x1c1a4eu, 0x3c3070u},
+                                       {0x9cc4ecu, 0xe8eef8u, 0xfff2dcu}, {0x161220u, 0x342c40u, 0x584a5cu}};
+    static const uint32_t FLOOR[4][2] = {{0xe8b0c8u, 0x6a3c70u}, {0x2a2858u, 0x0c0c24u}, {0xf4ece8u, 0xc8b8c4u},
+                                         {0x4a4250u, 0x1e1a24u}};   /* far, near */
+    static const uint32_t FRAME[4] = {0xfff0f4u, 0x8a88c8u, 0xfffaf4u, 0x9a909cu};
+    static float clr;                            /* how clearly it is remembered, 0..1 (eased: in quickly, out slowly) */
+    static uint32_t lt;
+    const int hr = p->hour, hz = 132, x0 = 92, x1 = 148, y0 = 62, y1 = 172, fw = 6;
+    const uint32_t *sk = SKY[hr];
+    float dt = fm_clampf((float)(p->t - lt), 0.0f, 200.0f), want = p->ring_ms < 700u ? 1.0f : 0.0f;
+    int32_t y, i, a;
+    lt = p->t;
+    clr += (want - clr) * dt / (dt + (want > clr ? 350.0f : 2600.0f));
+    a = (int32_t)(clr * 256.0f);
+    for (y = 0; y < hz; y++)
+        hspan(0, W, y, grad3(y, 0, hz, sk[0], sk[1], sk[2]), 256);
+    if (hr == 1)
+        moon(60, 40, 9, 4, 0xf4ecffu);
+    for (y = hz; y < H; y++)                     /* the floor, pale, a faint grid going away */
+        hspan(0, W, y, lerpc(FLOOR[hr][0], FLOOR[hr][1], (y - hz) * 256 / (H - hz)), 256);
+    for (i = -6; i <= 6; i++) {
+        int32_t xb = 120 + i * 44;
+        for (y = hz + 1; y < H; y++)
+            pblend(120 + (xb - 120) * (y - hz) / (H - hz), y, sk[2], 40);
+    }
+    for (i = 0; i < 7; i++) {
+        int32_t yy = hz + (int32_t)(108.0f * (float)(i * i + i) / 56.0f);
+        if (yy < H)
+            hspan(0, W, yy, sk[2], 30);
+    }
+    for (y = y0 + fw; y < y1; y++) {             /* through the doorway: the remembered place, as clear as it is */
+        int32_t sea = y0 + fw + (y1 - y0 - fw) * 55 / 100;
+        uint32_t m = y < sea ? grad3(y, y0 + fw, sea, 0x6aa8e8u, 0xa8d4f4u, 0xe8f4ffu)
+                             : lerpc(0x3a78b8u, 0x205890u, (y - sea) * 256 / (y1 - sea));
+        if (a > 0)
+            hspan(x0 + fw, x1 - fw, y, m, a);
+    }
+    if (a > 0) {
+        ellipse_fill(128, y0 + fw + 22, 7, 7, 0xfffcf0u, a);
+        for (y = y0 + fw + (y1 - y0 - fw) * 55 / 100 + 2; y < y1; y += 3)   /* the sun's path on the sea */
+            hspan(124 + (y & 2), 133 - (y & 2), y, 0xfff4d8u, a * 2 / 3);
+    }
+    rect(x0, y0, fw, y1 - y0, FRAME[hr], 256);   /* the doorway: its posts, its lintel */
+    rect(x1 - fw, y0, fw, y1 - y0, FRAME[hr], 256);
+    rect(x0 - 3, y0 - 5, x1 - x0 + 6, fw + 5, FRAME[hr], 256);
+    rect(x0 + fw - 1, y0 + fw, 1, y1 - y0 - fw, lerpc(FRAME[hr], 0x000000u, 70), 256);
+    rect(x1 - 1, y0, 1, y1 - y0, lerpc(FRAME[hr], 0x000000u, 70), 256);
+    for (y = 0; y < 26; y++) {                   /* and in the floor, faint */
+        int32_t ry = y1 + y, al = 70 - y * 70 / 26;
+        if (ry >= H)
+            break;
+        hspan(x0, x0 + fw, ry, FRAME[hr], al);
+        hspan(x1 - fw, x1, ry, FRAME[hr], al);
+        if (a > 0)
+            hspan(x0 + fw, x1 - fw, ry, 0x6aa8e8u, al * a / 256);
+    }
+}
+
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
  * picture's own), the pages' settings as the picture's (the grain: fewer colours, bigger dots; the drive: more colour;
  * the band: the colour smeared along the row; the dust: specks; the wow, the flutter, the drift: the rows swaying; a

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# CH 03's fifth programme (a song you cannot recall, in a dream): notes, neither silent nor clipped, nothing not
+# finite, few notes cut; its picture hearing the singer
+wait 500
+turn PRESET 4
+wait 1500
+expect ch 0
+expect prog 4
+mark
+wait 40000
+expect notes >20
+expect nonfinite 0
+expect peak_pm >150
+expect peak_pm <930
+expect rms_pm >20
+expect steals <40
+expect rings >10
+shot dream.png
