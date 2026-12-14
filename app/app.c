@@ -606,10 +606,21 @@ static void look_make(look_t *lk, uint32_t now)
     lk->split = (int32_t)(up(NC_P_WIDE) * 4.0f + 0.5f);
     lk->lift = (int32_t)(up(NC_P_HAZE) * 120.0f);
     lk->lift_c = 0xd8c8ffu;
-    lk->keep = (int32_t)(256.0f * (0.3f + 0.7f * fm_clampf(fm_maxf(fm_maxf(nc_fade, pc.card * 0.85f), pc.cm_at || pc.id_at ? 1.0f : 0.0f), 0.0f, 1.0f)) *
-                         (1.0f - 0.35f * nc_muf));
-    if (nc_muf > 0.05f && lk->bleed > 256 - (int32_t)(nc_muf * 150.0f))
-        lk->bleed = 256 - (int32_t)(nc_muf * 150.0f);
+    {                                            /* the muffle, as the picture takes it: not in one frame (the
+                                                  * sound's closes in a moment and opens soon after; the picture
+                                                  * dims over a tenth of a second, brightens over a quarter) */
+        static float muf;
+        static uint32_t mt;
+        float dt = fm_clampf((float)(now - mt), 0.0f, 200.0f), m = nc_muf;
+        mt = now;
+        muf += (m - muf) * dt / (dt + (m > muf ? 100.0f : 250.0f));
+        if (muf < 0.002f && m == 0.0f)
+            muf = 0.0f;
+        lk->keep = (int32_t)(256.0f * (0.3f + 0.7f * fm_clampf(fm_maxf(fm_maxf(nc_fade, pc.card * 0.85f), pc.cm_at || pc.id_at ? 1.0f : 0.0f), 0.0f, 1.0f)) *
+                             (1.0f - 0.35f * muf));
+        if (muf > 0.05f && lk->bleed > 256 - (int32_t)(muf * 150.0f))
+            lk->bleed = 256 - (int32_t)(muf * 150.0f);
+    }
     lk->band_y = (int32_t)((now * 22u / 1000u) % 300u) - 30;   /* the wear */
     lk->band_h = 10 + (int32_t)(w * 14.0f);
     lk->band_a = w > 0.35f ? (int32_t)((w - 0.35f) * 0.18f * 256.0f) : 0;
