@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# CH 62 (channel 5, the melted ending), the dial's last, two steps below CH 03 (round past CH 02): its first programme
+# plays: notes, neither silent nor clipped, nothing not finite, few notes cut
+wait 500
+turn ALGO -2
+wait 1500
+expect ch 5
+mark
+wait 40000
+expect notes >10
+expect nonfinite 0
+expect peak_pm >150
+expect peak_pm <930
+expect rms_pm >20
+expect steals <40
+shot ch5.png

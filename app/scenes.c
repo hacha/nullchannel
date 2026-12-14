@@ -1432,6 +1432,158 @@ static void pic_echo_arches(const pic_t *p)
     }
 }
 
+/* CH 62: the melted ending. A sun that does not finish setting: it melts, its drips creeping down toward the horizon
+ * and pooling there; a chord struck, a drop lets go */
+static void pic_end_sun(const pic_t *p)
+{
+    static const uint32_t SKY[4][3] = {{0x1a0c3au, 0x7a2a7cu, 0xff8a8au}, {0x06041au, 0x1e1446u, 0x4a2a6au},
+                                       {0x8aa8e0u, 0xf0b8d0u, 0xffd8b0u}, {0x161020u, 0x302438u, 0x50404eu}};
+    static const uint32_t SUN[4][2] = {{0xffe58fu, 0xff4f9au}, {0xe8e4ffu, 0x9a88e0u}, {0xfff4c8u, 0xffa0b8u},
+                                       {0xa89aa0u, 0x705e74u}};   /* (at night the moon melts) */
+    const int32_t hz = 172, cx = 120, cy = 88, r = 42;
+    const uint32_t *sk = SKY[p->hour], *sn = SUN[p->hour];
+    float t = (float)p->t * 0.001f;
+    int32_t y, x;
+    for (y = 0; y < hz; y++)
+        hspan(0, W, y, grad3(y, 0, hz, sk[0], sk[1], sk[2]), 256);
+    for (y = cy - r; y <= cy; y++) {             /* its top, whole */
+        int32_t w = (int32_t)fm_sqrtf((float)(r * r - (y - cy) * (y - cy)));
+        hspan(cx - w, cx + w + 1, y, lerpc(sn[0], sn[1], (y - cy + r) * 128 / r), 256);
+    }
+    for (x = cx - r; x <= cx + r; x++) {         /* its lower half running: drips six wide, each lengthening slowly,
+                                                  * then short again (a drop let go), rounded at the tip */
+        int32_t dx = x - cx, j = (x - cx + r) / 6, b = cy + (int32_t)fm_sqrtf((float)(r * r - dx * dx)), e;
+        uint32_t h = (uint32_t)(j + 7) * 2654435761u;
+        float u = (float)((x - cx + r) % 6) - 2.5f, ph = (float)(h >> 16) * (1.0f / 65536.0f) +
+                  t * (0.012f + (float)(h >> 28) * 0.002f), len;
+        ph -= (float)(int32_t)ph;
+        len = (6.0f + 58.0f * ph) * (1.0f - u * u * 0.045f) * (0.4f + 0.6f * (float)(r * r - dx * dx) / (float)(r * r));
+        e = b + (int32_t)len;
+        if (e > hz - 1)
+            e = hz - 1;
+        for (y = cy; y < e; y++) {
+            int32_t a = y < b ? 256 : 256 - (y - b) * 150 / ((int32_t)len + 1);
+            pblend(x, y, lerpc(sn[0], sn[1], 128 + (y - cy) * 128 / (hz - cy)), a);
+        }
+    }
+    for (y = hz; y < H; y++)                     /* the water: dark, the sun's colour in it */
+        hspan(0, W, y, lerpc(lerpc(sk[1], 0x000000u, 120), 0x000000u, (y - hz) * 200 / (H - hz)), 256);
+    hspan(cx - r - 12, cx + r + 13, hz - 1, sn[1], 150);   /* where it pools */
+    hspan(cx - r - 4, cx + r + 5, hz, sn[1], 200);
+    for (y = 0; y < 8; y++) {                    /* the pool's light in the water */
+        int32_t w = r - y * 4 + (int32_t)(fm_sinf(t * 1.3f + (float)y) * 3.0f);
+        if (w > 0)
+            hspan(cx - w, cx + w, hz + 4 + y * 8, sn[1], (p->hour == 3 ? 70 : 140) - y * 14);
+    }
+    if (p->ring_ms < 1400u) {                    /* a drop, falling */
+        float q = (float)p->ring_ms * (1.0f / 1400.0f), dx = (float)((int32_t)(p->rings * 37u % 61u) - 30);
+        float by = (float)cy + fm_sqrtf((float)(r * r) - dx * dx), yy = by + (float)(hz - 4 - by) * q * q;
+        ellipse_fill(cx + (int32_t)dx, (int32_t)yy, 3, 4, lerpc(sn[1], sn[0], 90), 240);
+    }
+}
+
+/* CH 62 (2): under the water: the light from the surface in slow shafts, a column fallen on the sand; the singer's
+ * line, now and then, a breath of bubbles off it */
+static void pic_end_sea(const pic_t *p)
+{
+    static const uint32_t SEA[4][3] = {{0x6ad8dcu, 0x2a6a9au, 0x101c48u}, {0x2a4a7au, 0x121e4au, 0x04061au},
+                                       {0x9ae8e8u, 0x5aa0c8u, 0x2a4a7au}, {0x3a5a62u, 0x1e2e3eu, 0x0a1018u}};
+    static const uint32_t SAND[4] = {0xc8a8b8u, 0x4a4060u, 0xe8d0d0u, 0x5a5058u};
+    const uint32_t *sw = SEA[p->hour];
+    float t = (float)p->t * 0.001f;
+    int32_t y, x, k;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, sw[0], sw[1], sw[2]), 256);
+    for (x = 0; x < W; x += 2)                   /* the surface, far above */
+        dot((float)x, 7.0f + 2.5f * fm_sinf((float)x * 0.07f + t * 0.8f), 0, 0xffffffu, 90);
+    for (k = 0; k < 4; k++) {                    /* the light's shafts, swaying */
+        float x0 = 20.0f + (float)k * 62.0f + fm_sinf(t * 0.13f + (float)k * 1.7f) * 10.0f;
+        for (y = 10; y < 200; y++) {
+            int32_t xc = (int32_t)(x0 + (float)y * 0.3f), w = 6 + y / 14;
+            hspan(xc - w, xc + w, y, 0xe8ffffu, (p->hour == 1 ? 16 : 34) * (210 - y) / 200);
+        }
+    }
+    for (y = 196; y < H; y++)                    /* the sand */
+        hspan(0, W, y, lerpc(SAND[p->hour], sw[2], (y - 196) * 120 / 44), 256);
+    for (x = 0; x < W; x++)                      /* (its edge rippled) */
+        hspan(x, x + 1, 194 + (int32_t)(2.0f * fm_sinf((float)x * 0.05f)), SAND[p->hour], 200);
+    {                                            /* a column standing, broken, and one fallen across the sand */
+        uint32_t lt = lerpc(0xeef4ffu, sw[1], 70), dk = lerpc(0x9aaac8u, sw[2], 110);
+        rect(176, 112, 34, 86, lt, 256);
+        for (k = 0; k < 5; k++)                  /* its flutes */
+            rect(179 + k * 7, 112, 2, 86, dk, 140);
+        for (x = 176; x < 210; x++)              /* where it broke */
+            hspan(x, x + 1, 108 + (int32_t)((x * 7919u) % 9u), sw[1], 256);
+        rect(170, 194, 46, 6, lt, 256);
+        turned(98.0f, 184.0f, 62.0f, 15.0f, -0.1f, lt, dk);
+        for (k = -2; k <= 2; k++)
+            line_a(40.0f, 190.0f + (float)k * 5.0f, 158.0f, 178.0f + (float)k * 5.0f, dk, 110);
+        turned(34.0f, 191.0f, 8.0f, 21.0f, -0.1f, lt, dk);   /* its capital */
+        ellipse_fill(30, 172, 5, 5, lt, 256);    /* (its scrolls) */
+        ellipse_fill(38, 211, 5, 5, lt, 256);
+    }
+    for (k = 0; k < 7; k++) {                    /* bubbles: a few always, rising off it; more when she sings */
+        uint32_t h = (uint32_t)(k + 3) * 2654435761u;
+        float sp = 9.0f + (float)(h >> 28), ph = (float)(h >> 12 & 1023u) * (1.0f / 1024.0f) + t * sp / 190.0f, by;
+        ph -= (float)(int32_t)ph;
+        by = 176.0f - ph * 170.0f;
+        ellipse(70.0f + (float)(h >> 24) * 0.4f + fm_sinf(t * 1.1f + (float)k) * 3.0f, by, 2.0f, 2.0f, 0xf0ffffu,
+                (int32_t)(150.0f * (1.0f - ph)));
+    }
+    if (p->ring_ms < 4000u)
+        for (k = 0; k < 9; k++) {
+            float q = ((float)p->ring_ms - (float)k * 140.0f) * (1.0f / 3200.0f), bx;
+            if (q <= 0.0f || q >= 1.0f)
+                continue;
+            bx = 96.0f + (float)(k * 17 % 40) + fm_sinf(q * 9.0f + (float)k) * 4.0f;
+            ellipse(bx, 178.0f - q * 172.0f, 1.0f + (float)(k % 3), 1.0f + (float)(k % 3), 0xffffffu,
+                    (int32_t)(190.0f * (1.0f - q)));
+        }
+}
+
+/* CH 62 (3): a radio in the dark, falling asleep: its dial lit with its sound, the needle drifting off the station and
+ * back */
+static void pic_end_radio(const pic_t *p)
+{
+    static const uint32_t ROOM[4][2] = {{0x0c0818u, 0x1a1028u}, {0x040308u, 0x0a0812u}, {0x5a5a78u, 0x8a84a0u},
+                                        {0x0a080cu, 0x141018u}};
+    static const uint32_t BODY[4][2] = {{0x5a3448u, 0x2e1a26u}, {0x3a2030u, 0x1a0e16u}, {0x8a6070u, 0x5a3a48u},
+                                        {0x3a3036u, 0x221c20u}};
+    const uint32_t *rm = ROOM[p->hour], *bd = BODY[p->hour];
+    float t = (float)p->t * 0.001f, lv = p->hour == 3 ? 0.3f * p->lv : 0.25f + 0.75f * p->lv;
+    int32_t y, x, k, nx = 156 + (int32_t)(fm_sinf(t * 0.031f) * 11.0f + fm_sinf(t * 0.113f) * 4.0f);
+    uint32_t glow = lerpc(0x4a2810u, 0xffc070u, (int32_t)(lv * 256.0f));
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, lerpc(rm[0], rm[1], y * 256 / H), 256);
+    for (k = 0; k < 4; k++)                      /* a window, the night (the morning) in its panes */
+        rect(162 + (k & 1) * 25, 16 + (k >> 1) * 25, 23, 23, p->hour == 2 ? 0xf0f4ffu : 0x6a7cb8u,
+             p->hour == 2 ? 90 : p->hour == 3 ? 20 : 46);
+    for (y = 30; y < 82; y++) {                  /* the dial's light on the wall above, softer the farther */
+        int32_t w = 16 + (y - 30) * 6 / 5, a = (int32_t)(lv * 24.0f) * (y - 30) / 52;
+        hspan(156 - w - 20, 156 + w + 20, y, glow, a / 2);
+        hspan(156 - w, 156 + w, y, glow, a);
+    }
+    rect(28, 84, 184, 110, bd[1], 256);          /* the set */
+    rect(30, 82, 180, 110, bd[0], 256);
+    rect(30, 82, 180, 2, lerpc(bd[0], 0xffffffu, 60), 256);
+    rect(26, 192, 188, 6, lerpc(bd[1], 0x000000u, 80), 256);   /* the shelf */
+    rect(42, 96, 62, 82, lerpc(bd[1], 0x000000u, 60), 256);   /* the speaker's cloth, its slats */
+    for (y = 98; y < 176; y += 5)
+        rect(44, y, 58, 2, lerpc(bd[0], 0xffffffu, 24), 256);
+    rect(114, 98, 86, 44, 0x140a08u, 256);       /* the dial */
+    rect(116, 100, 82, 40, glow, 256);
+    for (x = 120, k = 0; x < 196; x += 4, k++)   /* its marks; the numbers (76-92 MHz) */
+        rect(x, 102, 1, k % 4 ? 4 : 8, lerpc(glow, 0x2a1408u, 170), 256);
+    for (k = 0; k < 3; k++)
+        jp_num(JP_N10_0, (uint32_t)(76 + 8 * k), 2, 119 + k * 28, 134, lerpc(glow, 0x2a1408u, 190), 256);
+    rect(nx, 101, 2, 38, 0xe8403au, p->hour == 3 ? 120 : 230);   /* the needle */
+    for (k = 0; k < 2; k++) {                    /* the knobs */
+        ellipse_fill(130 + k * 54, 164, 10, 10, lerpc(bd[1], 0x000000u, 40), 256);
+        ellipse_fill(130 + k * 54, 163, 8, 8, lerpc(bd[0], 0xffffffu, 30), 256);
+        rect(129 + k * 54, 156, 2, 6, lerpc(bd[1], 0x000000u, 80), 256);
+    }
+}
+
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
  * picture's own), the pages' settings as the picture's (the grain: fewer colours, bigger dots; the drive: more colour;
  * the band: the colour smeared along the row; the dust: specks; the wow, the flutter, the drift: the rows swaying; a

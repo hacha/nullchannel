@@ -6,7 +6,7 @@
 #pragma once
 #include <stdint.h>
 
-#define NC_NCH 5                         /* channels (worlds) */
+#define NC_NCH 6                         /* channels (worlds) */
 #define NC_NVOICE 8                      /* FM voices */
 
 void nc_init(void);

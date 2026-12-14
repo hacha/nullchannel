@@ -15,9 +15,11 @@
 #endif
 
 #define NPROG 12                                 /* programmes a channel (three kinds, each again at three hours) */
-static const uint8_t CH_NUM[] = {3, 6, 9, 12, 2};    /* a channel's number (by its index: its kinds, its seeds) */
+static const uint8_t CH_NUM[] = {3, 6, 9, 12, 2, 62};    /* a channel's number (by its index: its kinds, its seeds) */
 /* the channels as ALGO meets them, low to high (not their indices': a channel added later keeps the others') */
-static const uint8_t CH_ORD[] = {4, 0, 1, 2, 3};
+static const uint8_t CH_ORD[] = {4, 0, 1, 2, 3, 5};
+/* the pictures with no sky: no stars at night (the room where a set shows itself; under the water; the radio's room) */
+static int indoors(int pic) { return pic == 12 || pic == 16 || pic == 17; }
 typedef char ch_rows[sizeof CH_NUM == NC_NCH && sizeof CH_ORD == NC_NCH ? 1 : -1];
 static int ch_turn(int ch, int32_t d)           /* the channel d along the dial from ch (round) */
 {
@@ -468,9 +470,11 @@ static void picture_time(uint32_t now)
     {
         int pic = ui.ch * 3 + ui.prog % 3;        /* (the water: its cymbal, at night when it rests every fourth bar;
                                                   * the desktop: its keys; the room of echoes: its moment, sung, on the
-                                                  * saxophone, on the piano; the rest, bells) */
-        uint32_t heard = pic == 1 ? (ui.prog / 3 == 1 ? nc_bars / 4u : nc_crashes) : pic == 5 || pic == 14 ? nc_keys :
-                         pic == 12 ? nc_sung : pic == 13 ? nc_leads : nc_bells,
+                                                  * saxophone, on the piano; the melted sun: its chords; under the
+                                                  * water: the singer's line; the rest, bells) */
+        uint32_t heard = pic == 1 ? (ui.prog / 3 == 1 ? nc_bars / 4u : nc_crashes) :
+                         pic == 5 || pic == 14 || pic == 15 ? nc_keys : pic == 12 || pic == 16 ? nc_sung :
+                         pic == 13 ? nc_leads : nc_bells,
                  apart = pic == 5 ? 200u : 1500u;
         if (pic + NC_NCH * 3 * (ui.prog / 3) != pc.src) {   /* (another picture, or hour: its own sounds from now) */
             pc.src = pic + NC_NCH * 3 * (ui.prog / 3);
@@ -667,7 +671,7 @@ static void draw(uint32_t now)
             cv_oy = -((y0 + roll) % 240);        /* rolling: the picture slides up, black where it has run out */
             static void (*const PIC[])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide, pic_echo_tv,
-                pic_echo_ghost, pic_echo_arches};
+                pic_echo_ghost, pic_echo_arches, pic_end_sun, pic_end_sea, pic_end_radio};
             (void)sizeof(char[sizeof PIC / sizeof PIC[0] == NC_NCH * 3 ? 1 : -1]);   /* (all of them) */
             if (pc.card >= 1.0f)                 /* the test card, whole: nothing under it drawn */
                 testcard(256, (int)((pc.card_seq + 1u) & 1u));
@@ -678,8 +682,8 @@ static void draw(uint32_t now)
                     pic_ident(now - pc.id_at, pc.id_kind);
                 else
                     PIC[ui.ch * 3 + ui.prog % 3](&p);
-                if (p.hour == 1 && (pc.cm_at || pc.id_at || ui.ch * 3 + ui.prog % 3 != 12))   /* the hour's own
-                                                  * (not in the room where a set shows itself) */
+                if (p.hour == 1 && (pc.cm_at || pc.id_at || !indoors(ui.ch * 3 + ui.prog % 3)))   /* the hour's
+                                                  * own (not indoors) */
                     stars(p.t);
                 else if (p.hour == 2) {
                     rays(p.t);
