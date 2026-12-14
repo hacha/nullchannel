@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# between records. CH06 programme 9 (the morning): tuned in, a commercial first, then the record; later, between
+# between records. CH06 programme 11 (the morning): tuned in, a commercial first, then the record; later, between
 # records, another. CH03 programme 13 (the broadcast's end, from power-on): the test card between its first two
 # records. Each comes and goes; nothing not finite, nothing clipped. (The waits are where these fell when this was
 # written, measured: a commercial at 1-7 s and 293-299 s; the card at 205-209 s. If the chances change, measure
@@ -11,9 +11,9 @@ tap GLO
 turn K1 -3
 tap GLO
 turn ALGO 1
-turn PRESET 2 0
+turn PRESET 4 0
 turn PRESET 6
-expect prog 8
+expect prog 10
 wait 2000
 expect cm 1
 expect cms 1

@@ -244,6 +244,7 @@ typedef struct {
                                                   * together, a chime); since the last ring began (ms) */
     int32_t in_bar;                              /* the sounds answered since this bar began */
     uint32_t stuck_ms;                           /* how long the fragment has held */
+    int load;                                    /* CH 06's loading: how far it has got (0..6) */
     const float *s;
 } pic_t;
 
@@ -2192,6 +2193,42 @@ static void pic_dream(const pic_t *p)
         if (a > 0)
             hspan(x0 + fw, x1 - fw, ry, 0x6aa8e8u, al * a / 256);
     }
+}
+
+/* CH 06 (5): a loading that never ends. In the hour's sky, nothing but a ring of dots going round (a dot on with
+ * each note) and under it a thin bar, filled as far as the music has climbed: almost full, then back */
+static void pic_load(const pic_t *p)
+{
+    static const uint32_t SKY[4][3] = {{0x2c2060u, 0xff94bcu, 0xffd6a0u}, {0x06061cu, 0x1c1a4eu, 0x3c3070u},
+                                       {0x9cc4ecu, 0xe8eef8u, 0xfff2dcu}, {0x161220u, 0x342c40u, 0x584a5cu}};
+    static const uint32_t INK[4] = {0xfff4fau, 0xb8c0ffu, 0x6a7ab0u, 0xc8b8c8u};
+    static float fill;                           /* the bar, eased toward how far it has got */
+    static uint32_t lt;
+    const int hr = p->hour, cx = 120, cy = 104, bx0 = 56, bx1 = 184, by = 168;
+    const uint32_t *sk = SKY[hr], ink = INK[hr];
+    float dt = fm_clampf((float)(p->t - lt), 0.0f, 200.0f), want = 0.3f + 0.11f * (float)p->load, q;
+    int32_t y, i, on = (int32_t)(p->rings % 12u), w;
+    lt = p->t;
+    fill += (want - fill) * dt / (dt + 900.0f);
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, sk[0], sk[1], sk[2]), 256);
+    if (hr == 1)
+        moon(196, 36, 8, 4, 0xf4ecffu);
+    q = p->ring_ms < 160u ? (float)p->ring_ms * (1.0f / 160.0f) : 1.0f;   /* (the newest dot coming on) */
+    for (i = 0; i < 12; i++) {                   /* the ring: the newest dot brightest, the four before it fading */
+        float a = (float)i * (6.2832f / 12.0f) - 1.5708f;
+        int32_t age = (on - i + 12) % 12, al = age < 5 ? 230 - age * 45 : 30;
+        if (age == 0)
+            al = 30 + (int32_t)(200.0f * q);
+        else if (age < 5)
+            al = 230 - age * 45 + (int32_t)(45.0f * (1.0f - q));
+        ellipse_fill(cx + (int32_t)(30.0f * fm_cosf(a)), cy + (int32_t)(30.0f * fm_sinf(a)), 4, 4, ink, al);
+    }
+    rect(bx0 - 1, by - 1, bx1 - bx0 + 2, 8, ink, 90);   /* the bar: its groove, how far it is filled */
+    rect(bx0, by, bx1 - bx0, 6, sk[0], 120);
+    w = (int32_t)(fill * (float)(bx1 - bx0));
+    rect(bx0, by, w, 6, ink, 220);
+    rect(bx0, by, w, 2, 0xffffffu, 60);
 }
 
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
