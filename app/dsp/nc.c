@@ -1894,6 +1894,9 @@ static void arr_rev(void)                        /* reversed echoes: a moment a 
     int i, key = c.key, deg = song.prog[(bar / 2) % song.nprog], root = fold(key - 12 + tone(deg, 0), 33, 45);
     rev_t0 = c.t0 + (uint32_t)(0.03f * SR);      /* (the wow's line: the tape hears the bar that much later) */
     rev_L = 2.0f * c.beat;
+    if (rev_L > (float)(TAPE_N - 16) * (SR / (2.0f * TAPE_SR)))   /* (two beats too long for the tape to read back
+                                                  * twice as far, as slowed as SLOW can make it: one) */
+        rev_L = c.beat;
     if (bar % 2 == 0) {
         for (i = 0; i < 3; i++)
             note(0, P_PAD, fold(key + 12 + tone(deg, 2 * i), 60, 79), 7.6f, 0.25f);
