@@ -129,7 +129,7 @@ typedef struct {
 static voice_t vo[NC_NVOICE + NTAIL];             /* the voices, then the tails: a voice taken for a new note while
                                                   * it still sounded goes on there, let go in 3 ms (not cut) */
 volatile uint32_t nc_steals;
-static uint8_t ens_on;                           /* (the programme's chords chorused: a song that stays) */
+static uint8_t ens_on;                           /* (the programme's chords chorused) */
 
 static void voice_start(const patch_t *p, float midi, float vel, float r, uint32_t dur, int32_t wait, int bus,
                         uint32_t sd)
@@ -1043,6 +1043,9 @@ typedef struct {
 } style_t;
 enum { ST_SONG, ST_WATER, ST_DISC, ST_HAZE, ST_DIALOGS, ST_DESKTOP, ST_MALL, ST_ESCALATOR, ST_ELEVATOR, ST_CORP,
        ST_CHART, ST_SLIDE, ST_N };
+/* a kind's chorus on its chords (the electric piano, the pad): its share (0: none) */
+static const float ENS_KG[ST_N] = {0.7f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static float ens_amt;
 static const style_t STYLE[ST_N] = {
     /* CH 03: a song that stays; a slow jam by the water; a record that skips */
     {114, 128, 4, {4, 4, 4, 8}, {{3, 4, 2, 5}, {1, 4, 0, 5}, {0, 3, 2, 5}, {3, 4, 2, 5, 1, 4, 0, 0}},
@@ -2281,7 +2284,8 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
         rm_amt = RM_KG[st_kind];
         rm_rt = RM_KT[st_kind];
     }
-    ens_on = st_kind == ST_SONG;
+    ens_on = ENS_KG[st_kind] > 0.0f;
+    ens_amt = ENS_KG[st_kind];
     st_cur = &STYLE[st_kind];
     pd_cur = &PROD[st_kind];
     hour = (prog % 12 + 12) % 12 / 3;
@@ -2963,7 +2967,7 @@ static void chunk(float *l, float *r, uint32_t n)
         float e = sine((float)(src_clk % 73500u) * (1.0f / 73500.0f));
         ens_dl = (0.007f + 0.0016f * e) * SR;
         ens_dr = (0.007f - 0.0016f * e) * SR;
-        g_ens += ((ens_on ? 0.7f : 0.0f) - g_ens) * fm_minf(1.0f, (float)n / (0.05f * SR));
+        g_ens += ((ens_on ? ens_amt : 0.0f) - g_ens) * fm_minf(1.0f, (float)n / (0.05f * SR));
         if (g_ens < 1e-4f && !ens_on)
             g_ens = 0.0f;
     }
