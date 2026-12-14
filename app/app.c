@@ -17,8 +17,9 @@
 static const uint8_t CH_NUM[] = {3, 6, 9, 12, 2, 62};    /* a channel's number (by its index: its kinds, its seeds) */
 /* the channels as ALGO meets them, low to high (not their indices': a channel added later keeps the others') */
 static const uint8_t CH_ORD[] = {4, 0, 1, 2, 3, 5};
-/* the pictures with no sky: no stars at night (the room where a set shows itself; under the water; the radio's room) */
-static int indoors(int pic) { return pic == 12 || pic == 16 || pic == 17; }
+/* the pictures with no sky: no stars at night (the room where a set shows itself; under the water; the radio's room;
+ * the screensaver's screen) */
+static int indoors(int pic) { return pic == 12 || pic == 16 || pic == 17 || pic == 19; }
 typedef char ch_rows[sizeof CH_NUM == NC_NCH && sizeof CH_ORD == NC_NCH ? 1 : -1];
 static int ch_turn(int ch, int32_t d)           /* the channel d along the dial from ch (round) */
 {
@@ -680,7 +681,7 @@ static void draw(uint32_t now)
             static void (*const PIC[])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide, pic_echo_tv,
                 pic_echo_ghost, pic_echo_arches, pic_end_sun, pic_end_sea, pic_end_radio,
-                                 pic_drive};
+                                 pic_drive, pic_saver};
             (void)sizeof(char[sizeof PIC / sizeof PIC[0] == NC_NKIND ? 1 : -1]);   /* (all of them) */
             if (pc.card >= 1.0f)                 /* the test card, whole: nothing under it drawn */
                 testcard(256, (int)((pc.card_seq + 1u) & 1u));

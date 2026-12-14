@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# the programmes at their hours (4-12; CH 03's, with four kinds, 5-16): on each channel one of each hour, each kind once: notes come, nothing not
+# the programmes at their hours (4-12; CH 03's and CH 06's, with four kinds, 5-16): on each channel one of each hour, each kind once: notes come, nothing not
 # finite, nothing clipped, the picture's time going
 wait 500
 tap GLO
@@ -35,33 +35,33 @@ expect peak_pm <930
 turn PRESET -14
 turn ALGO 1
 wait 1500
-turn PRESET 3
+turn PRESET 4
 wait 300
-expect prog 3
+expect prog 4
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
-turn PRESET -3
-turn PRESET 7
+turn PRESET -4
+turn PRESET 9
 wait 300
-expect prog 7
+expect prog 9
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
-turn PRESET -7
-turn PRESET 11
+turn PRESET -9
+turn PRESET 14
 wait 300
-expect prog 11
+expect prog 14
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
-turn PRESET -11
+turn PRESET -14
 turn ALGO 1
 wait 1500
 turn PRESET 3

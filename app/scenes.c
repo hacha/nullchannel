@@ -1669,6 +1669,68 @@ static void pic_drive(const pic_t *p)
     }
 }
 
+/* CH 06 (4): a screensaver nobody watches: two shapes of four lines going about the dark, each corner bouncing off
+ * the screen's edges, their last places fading behind them; at each bell their colours turn, slowly */
+static float bounce(float x)                     /* 0..1..0, a corner's way across and back (x >= 0) */
+{
+    x -= (float)(int32_t)x;
+    return x < 0.5f ? 2.0f * x : 2.0f - 2.0f * x;
+}
+static void line_aa(float x0, float y0, float x1, float y1, uint32_t c, int32_t a)   /* (each step shared by the
+                                                  * two pixels it falls between: no stairs creeping as it moves) */
+{
+    float dx = x1 - x0, dy = y1 - y0, n = fm_maxf(fm_fabsf(dx), fm_fabsf(dy));
+    int32_t i, k = (int32_t)n + 1, steep = fm_fabsf(dy) > fm_fabsf(dx);
+    for (i = 0; i <= k; i++) {
+        float t = (float)i / (float)k, x = x0 + dx * t, y = y0 + dy * t, f;
+        int32_t q;
+        if (steep) {
+            q = (int32_t)x;
+            f = x - (float)q;
+            pblend(q, (int32_t)(y + 0.5f), c, (int32_t)((float)a * (1.0f - f)));
+            pblend(q + 1, (int32_t)(y + 0.5f), c, (int32_t)((float)a * f));
+        } else {
+            q = (int32_t)y;
+            f = y - (float)q;
+            pblend((int32_t)(x + 0.5f), q, c, (int32_t)((float)a * (1.0f - f)));
+            pblend((int32_t)(x + 0.5f), q + 1, c, (int32_t)((float)a * f));
+        }
+    }
+}
+static void pic_saver(const pic_t *p)
+{
+    static const uint32_t BG[4][2] = {{0x0a0c2au, 0x020310u}, {0x040410u, 0x000002u}, {0xc4c0d4u, 0xa8a4bcu},
+                                      {0x0e1618u, 0x060a0au}};   /* top, bottom */
+    static const uint32_t COL[4] = {0xff7ad8u, 0x6af0ffu, 0xb890ffu, 0xffd090u};
+    static const int32_t A[4] = {230, 150, 220, 120};   /* (night dimmer, nobody's; the broadcast's end, faint) */
+    static const float V[2][4][2] = {{{.031f, .043f}, {.037f, .029f}, {.026f, .047f}, {.041f, .034f}},
+                                     {{.035f, .027f}, {.029f, .039f}, {.044f, .031f}, {.033f, .045f}}};
+    float t = (float)p->t * 0.0007f;            /* (slow: nobody is there to hurry it) */
+    int32_t y, s, k, j;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, lerpc(BG[p->hour][0], BG[p->hour][1], y * 256 / H), 256);
+    for (s = 0; s < 2; s++) {
+        uint32_t c = COL[(p->rings + 2u * (uint32_t)s) % 4u];
+        if (p->ring_ms < 900u)                   /* (the colour before it, giving way) */
+            c = lerpc(COL[(p->rings + 3u + 2u * (uint32_t)s) % 4u], c, (int32_t)(p->ring_ms * 256u / 900u));
+        if (p->hour == 3)
+            c = lerpc(c, 0x8a9a96u, 150);
+        else if (p->hour == 2)
+            c = lerpc(c, 0x2a2440u, 190);   /* (a pale screen by day: the lines darker) */
+        for (k = 5; k >= 0; k--) {               /* its last places, oldest first, fading faster as they go */
+            float tk = t + 40.0f - 0.35f * (float)k, x[4], yy[4];
+            int32_t a = A[p->hour] * (6 - k) * (6 - k) / 36;
+            for (j = 0; j < 4; j++) {
+                x[j] = 10.0f + bounce(tk * V[s][j][0] + 0.13f * (float)(j + 4 * s)) * (float)(W - 20);
+                yy[j] = 10.0f + bounce(tk * V[s][j][1] + 0.29f * (float)(j + 4 * s) + 0.5f) * (float)(H - 20);
+            }
+            for (j = 0; j < 4; j++) {
+                line_aa(x[j], yy[j], x[(j + 1) % 4], yy[(j + 1) % 4], c, a);
+            }
+        }
+    }
+}
+
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
  * picture's own), the pages' settings as the picture's (the grain: fewer colours, bigger dots; the drive: more colour;
  * the band: the colour smeared along the row; the dust: specks; the wow, the flutter, the drift: the rows swaying; a
