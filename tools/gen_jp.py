@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 # (name, text, px, weight): the lines; DIGITS makes ０..９ at a size as name0..name9
 LINES = [
     ("TITLE", "ＮＵＬＬ　ＣＨＡＮＮＥＬ", 16, 700),
-    ("SUB", "むなしみ専門放送", 12, 700),
+    ("SUB", "うつろみ専門放送", 12, 700),
     ("CH", "ＣＨ　", 14, 700),
     ("PROG", "番組　", 11, 700),
     ("W_UNTITLED", "ＵＮＴＩＴＬＥＤ", 9, 400),
