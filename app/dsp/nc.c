@@ -1964,7 +1964,7 @@ static void linger_stop(void)
 }
 
 /* ------------------------------------------------ the record's own room --- */
-/* (a song that stays) the hall that was on the record before it was slowed: its lengths, its fall and its colour the
+/* the hall that was on the record before it was slowed (a song that stays's; a kind's own, by the table below): its lengths, its fall and its colour the
  * slowing's (longer, lower, darker with it), inside the record (it wobbles, loops and fades with it). A pre-delay, two
  * diffusers, four lines mixed (Hadamard), at a quarter of the rate (a slowed tail is dark), kept as 16 bits in the
  * pool. At a loop's seam it is cut with the rest (the record jumps: what rang is gone, its last 3 ms let go); tuned
@@ -1973,7 +1973,11 @@ static void linger_stop(void)
 #define RM_SR (SR / (float)RM_DIV)
 #define RM_RMIN 0.55f                            /* (slower than this, it stretches no further) */
 #define RM_SC 4096.0f
-#define RM_G 0.27f                               /* its share (its tail ~7.5 dB under the record) */
+/* a kind's room: its share (0: none) and its fall (s, on the record). A song that stays: its tail ~7.5 dB under the
+ * record. Its lengths are the same for all (slowed deeper, they would not fit) */
+static const float RM_KG[ST_N] = {0.27f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static const float RM_KT[ST_N] = {1.6f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static float rm_amt, rm_rt;
 #define RM_MOD 6.0f                              /* the lines' sway (samples): its modes smeared, not a ringing */
 static const float RM_MS[7] = {8.0f, 4.3f, 6.7f, 29.3f, 34.7f, 41.0f, 45.7f};   /* the pre-delay, the diffusers,
                                                   * the lines (ms, unslowed) */
@@ -2075,7 +2079,7 @@ static void room_render(float *src, uint32_t n)
     }
     r = rate_now();
     re = fm_maxf(r, RM_RMIN);
-    rt = 1.6f / r;                               /* its fall: 1.6 s on the record, slowed */
+    rt = rm_rt / r;                              /* its fall: on the record, slowed */
     for (k = 0; k < 7; k++) {
         float d = RM_MS[k] * (RM_SR / 1000.0f) / re;
         rm_c[k] = rm_c[k] < 0.0f ? d : rm_c[k] + (d - rm_c[k]) * 0.05f;   /* (a speed changed: it glides, as a
@@ -2109,7 +2113,7 @@ static void room_render(float *src, uint32_t n)
         }
         rm_out = rm_y0 + (rm_y1 - rm_y0) * (float)rm_ph * (1.0f / (float)RM_DIV) + rm_hold;
         rm_hold *= 0.9925f;
-        src[j] += RM_G * rm_out;
+        src[j] += rm_amt * rm_out;
     }
 }
 
@@ -2248,9 +2252,13 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     st_kind = (ch & 3) * 3 + prog % 3;
     vox_even = st_kind == ST_SONG;
     vox_hum = st_kind == ST_SONG || st_kind == ST_DISC;
-    if (rm_on && st_kind != ST_SONG)             /* (the record's own room: rings out) */
+    if (rm_on && !(RM_KG[st_kind] > 0.0f))       /* (the record's own room: rings out) */
         rm_left = (uint32_t)(4.0f * SR);
-    rm_on = st_kind == ST_SONG;
+    rm_on = RM_KG[st_kind] > 0.0f;
+    if (rm_on) {
+        rm_amt = RM_KG[st_kind];
+        rm_rt = RM_KT[st_kind];
+    }
     ens_on = st_kind == ST_SONG;
     st_cur = &STYLE[st_kind];
     pd_cur = &PROD[st_kind];
