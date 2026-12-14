@@ -1197,7 +1197,7 @@ static const float LVT[][4] = {
     {1.373f, 1.322f, 1.191f, 1.364f},
     {1.329f, 1.267f, 1.230f, 1.084f},
     {1.531f, 1.501f, 1.488f, 1.566f},
-    {0.814f, 0.774f, 0.762f, 0.864f},
+    {0.796f, 0.797f, 0.750f, 0.868f},
     {0.856f, 0.895f, 0.901f, 0.956f},
 };
 ST_ROWS(LVT);
@@ -2061,7 +2061,7 @@ static void arr_dream(void)                      /* a song you cannot recall, in
 }
 
 volatile uint8_t nc_door;                        /* (the picture's door) */
-static int wl_open;                              /* the door: bars it stays open */
+static int wl_open, wl_shut;                     /* the door: bars it stays open; the times it stayed shut */
 static void arr_wall(void)                       /* the song in the room beyond the wall: a party's pop song (a kick,
                                                   * a snare, the bass in eighths, the piano on the off beats, the
                                                   * singer: the verse eight bars, the hook eight), heard through the
@@ -2084,8 +2084,11 @@ static void arr_wall(void)                       /* the song in the room beyond 
     dream_line((bar / 8) % 2 ? 0 : 1, h, h + 8, h, 0, (bar / 8) % 2 ? 0.9f : 0.8f);
     if (wl_open > 0)
         wl_open--;
-    else if (bar % 4 == 0 && irand(3) == 0)
+    else if (bar % 4 == 0 && (irand(3) == 0 || wl_shut >= 3)) {   /* (now and then: never shut for long) */
         wl_open = 1 + irand(2);
+        wl_shut = 0;
+    } else if (bar % 4 == 0)
+        wl_shut++;
     ev_add(at(0), K_PIC, PV_DOOR, wl_open > 0, 0, 0, 0, 0);
 }
 
@@ -2950,6 +2953,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
               st_kind == ST_DREAM || st_kind == ST_WALL;
     if (st_kind == ST_WALL) {                    /* (the wall: shut, its filter empty, not as it was left) */
         nc_door = 0;
+        wl_open = wl_shut = 0;
         g_wl = 0.0f;
         wl_l[0] = wl_l[1] = wl_r[0] = wl_r[1] = 0.0f;
     }
