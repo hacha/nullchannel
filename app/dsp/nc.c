@@ -1973,7 +1973,7 @@ static void linger_stop(void)
 #define RM_SR (SR / (float)RM_DIV)
 #define RM_RMIN 0.55f                            /* (slower than this, it stretches no further) */
 #define RM_SC 4096.0f
-#define RM_G 0.18f                               /* its share (its tail ~11 dB under the record) */
+#define RM_G 0.27f                               /* its share (its tail ~7.5 dB under the record) */
 #define RM_MOD 6.0f                              /* the lines' sway (samples): its modes smeared, not a ringing */
 static const float RM_MS[7] = {8.0f, 4.3f, 6.7f, 29.3f, 34.7f, 41.0f, 45.7f};   /* the pre-delay, the diffusers,
                                                   * the lines (ms, unslowed) */
@@ -2120,7 +2120,7 @@ static void room_render(float *src, uint32_t n)
  * the chords' chorus as well. 16 bits, in the pool; cut at a loop's seam with the rest */
 #define GT_LEN 512
 #define GT_SC 8192.0f
-#define GT_G 0.45f                               /* its share (its chops ~3 dB under the instruments' peaks) */
+#define GT_G 0.32f                               /* its share (its chops ~6 dB under the instruments' peaks) */
 static int16_t gt_buf[GT_N][GT_LEN] EN_POOL;
 static struct {
     float d, g, a, lp, ba, nl, nl2, nk, pk, y;
