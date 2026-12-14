@@ -968,7 +968,7 @@ static uint32_t src_clk, pr_clk0;
 
 /* ----------------------------------------------------------- the songs --- */
 #define GT_N 4                                   /* (a song that stays) the rhythm guitar's strings */
-enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_GTR, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM, K_MUF, K_SET, K_SETVOX };
+enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_GTR, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM, K_MUF, K_SET, K_SETVOX, K_PIC };
 typedef struct {
     uint32_t t, dur, aux;
     float r, vel;
@@ -1019,7 +1019,9 @@ static uint32_t rec_dis;                         /* when a dissolve starts to fa
 static uint8_t tape_stale;                       /* a fragment just let go: the tape not yet written again (its last
                                                   * seconds the fragment's own): no ending off it until stale_end */
 static uint32_t stale_end;
-static int musical(int kind) { return kind <= K_VOX; }
+enum { PV_LOAD, PV_JET, PV_DOOR, PV_ROLL };     /* (K_PIC's: which) */
+static int musical(int kind) { return kind <= K_VOX || kind == K_PIC; }   /* (K_PIC: a picture's value, kept with its
+                                                  * bar: a loop plays it again) */
 
 static void ev_add(uint32_t t, int kind, int p, int note, uint32_t dur, float vel, float r, uint32_t aux)
 {
@@ -1192,11 +1194,11 @@ static const float LVT[][4] = {
     {1.155f, 1.104f, 1.247f, 1.234f},
     {1.107f, 1.103f, 1.120f, 1.166f},
     {0.886f, 0.784f, 0.888f, 0.843f},
-    {1.371f, 1.316f, 1.186f, 1.364f},
-    {1.321f, 1.259f, 1.207f, 1.073f},
+    {1.373f, 1.322f, 1.191f, 1.364f},
+    {1.329f, 1.267f, 1.230f, 1.084f},
     {1.531f, 1.501f, 1.488f, 1.566f},
-    {0.819f, 0.799f, 0.789f, 0.873f},
-    {0.852f, 0.893f, 0.909f, 0.947f},
+    {0.814f, 0.774f, 0.762f, 0.864f},
+    {0.856f, 0.895f, 0.901f, 0.956f},
 };
 ST_ROWS(LVT);
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
@@ -2084,7 +2086,7 @@ static void arr_wall(void)                       /* the song in the room beyond 
         wl_open--;
     else if (bar % 4 == 0 && irand(3) == 0)
         wl_open = 1 + irand(2);
-    nc_door = (uint8_t)(wl_open > 0);
+    ev_add(at(0), K_PIC, PV_DOOR, wl_open > 0, 0, 0, 0, 0);
 }
 
 volatile uint8_t nc_roll;                        /* (the picture's credits) */
@@ -2109,7 +2111,7 @@ static void arr_seats(void)                      /* the seats after the end cred
         note(0.3f, P_BELL, fold(key + 24, 72, 84), 3, 0.55f);
     } else if (sb == 7)                          /* someone leaving */
         lead(P_EP, key, 0.3f);
-    nc_roll = (uint8_t)(sb < 6);
+    ev_add(at(0), K_PIC, PV_ROLL, sb < 6, 0, 0, 0, 0);
 }
 
 volatile uint8_t nc_load;                        /* (the picture's bar) */
@@ -2143,11 +2145,10 @@ static void arr_load(void)                       /* a loading that never ends: o
             ld_p = 1 + irand(3);
         }
     }
-    nc_load = (uint8_t)(ld_p > 6 ? 6 : ld_p);
+    ev_add(at(0), K_PIC, PV_LOAD, ld_p > 6 ? 6 : ld_p, 0, 0, 0, 0);
 }
 
 volatile uint8_t nc_jet;                         /* (the picture's jets) */
-static float ft_lv = 0.6f;                       /* the water's loudness, as high as the jets are (the murmur's) */
 static void ft_arc(float t0, int deg, int lo, int h, float vel)   /* a jet: from step lo of the chord h steps up and
                                                   * down again, as water rises and falls: slowing to its top,
                                                   * quickening down, back into the pool on the note it left */
@@ -2157,9 +2158,9 @@ static void ft_arc(float t0, int deg, int lo, int h, float vel)   /* a jet: from
     for (k = 0; k <= h; k++) {
         float s = fm_sqrtf(1.0f - (float)k / (float)h), q = (float)k / (float)h;
         int m = b0 + tone(deg, lo + 2 * k) - tone(deg, lo);
-        note(t0 + 0.5f * T * (1.0f - s), P_VIB, m, 0.6f, vel * (0.7f + 0.3f * q));
+        note(t0 + 0.5f * T * (1.0f - s), P_VIB, m, 0.4f, vel * (0.7f + 0.3f * q));
         if (k < h)
-            note(t0 + 0.5f * T * (1.0f + s), P_VIB, m, 0.6f, vel * (0.5f + 0.3f * q));
+            note(t0 + 0.5f * T * (1.0f + s), P_VIB, m, 0.4f, vel * (0.5f + 0.3f * q));
     }
 }
 static void arr_fount(void)                      /* the atrium where only the fountain moves: its show, over and over,
@@ -2169,8 +2170,9 @@ static void arr_fount(void)                      /* the atrium where only the fo
                                                   * chords held, a soft bass; nothing else moves */
 {
     int i, key = c.key, deg = c.deg, sb = bar % 4, h, lo, v;
-    for (i = 0; i < 3; i++)
-        note(0, P_PAD, fold(key + 12 + tone(deg, 2 * i), 60, 76), 3.8f, 0.5f);
+    for (i = 1; i < 3; i++)                      /* (the third and the fifth: the root is the bass's, and the
+                                                  * jets want the voices) */
+        note(0, P_PAD, fold(key + 12 + tone(deg, 2 * i), 60, 76), 3.8f, 0.6f);
     note(0, P_BASS2, fold(key - 12 + tone(deg, 0), 33, 45), 3.6f, 0.6f);
     lo = irand(2);
     v = irand(2);
@@ -2200,8 +2202,7 @@ static void arr_fount(void)                      /* the atrium where only the fo
         ft_arc(2, deg, 2 - lo, 2, 0.4f);
         h = 5;
     }
-    nc_jet = (uint8_t)h;
-    ft_lv = 0.35f + 0.13f * (float)h;
+    ev_add(at(0), K_PIC, PV_JET, h, 0, 0, 0, 0);
 }
 
 static void arr_desk(void)                       /* the reception in an afternoon nobody comes: a lobby's bossa,
@@ -2220,8 +2221,8 @@ static void arr_desk(void)                       /* the reception in an afternoo
             note(sw(COMP[i]), P_EP, fold(key + 12 + tone(deg, 2 + 2 * b), 55, 70), 0.45f, i ? 0.38f : 0.5f);
     note(0, P_BASS2, root, 1.4f, 0.75f);
     note(2, P_BASS2, root + tone(deg, 4) - tone(deg, 0), 1.4f, 0.6f);
-    for (t = (c.t0 / (uint32_t)SR + 1u) * (uint32_t)SR; t < at(4); t += (uint32_t)SR)   /* the clock: a small dry
-                                                  * tick each second, as heard (not the music's: in and out of step) */
+    /* the clock: a small dry tick each second, as heard (not the music's: in and out of step) */
+    for (t = c.t0 + ((uint32_t)SR - c.t0 % (uint32_t)SR); (int32_t)(at(4) - t) > 0; t += (uint32_t)SR)
         ev_add(t, K_HIT, H_CLAP, 0, 0, 0.12f, c.r * 3.0f, t / (uint32_t)SR);
     if (sb == 0) {
         for (i = 0; i < 3; i++)
@@ -2947,6 +2948,11 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     vox_even = st_kind == ST_SONG;
     vox_hum = st_kind == ST_SONG || st_kind == ST_DISC || st_kind == ST_ECHO_SUNG || st_kind == ST_END_CHOIR ||
               st_kind == ST_DREAM || st_kind == ST_WALL;
+    if (st_kind == ST_WALL) {                    /* (the wall: shut, its filter empty, not as it was left) */
+        nc_door = 0;
+        g_wl = 0.0f;
+        wl_l[0] = wl_l[1] = wl_r[0] = wl_r[1] = 0.0f;
+    }
     rf_ph[0] = rf_ph[1] = 0.0f;
     echo_fb = t_fb = ECHO_FB[st_kind];
     echo_rd = t_rd = ECHO_RD[st_kind];
@@ -3250,6 +3256,16 @@ static void seam(void)                           /* a loop's seam: everything st
 static void fire(const ev_t *e, int32_t wait)
 {
     switch (e->kind) {
+    case K_PIC:                                  /* a picture's value, as its bar is heard */
+        if (e->p == PV_LOAD)
+            nc_load = e->note;
+        else if (e->p == PV_JET)
+            nc_jet = e->note;
+        else if (e->p == PV_DOOR)
+            nc_door = e->note;
+        else
+            nc_roll = e->note;
+        break;
     case K_NOTE:
         voice_start(PATCH[e->p], e->note, e->vel, e->r, e->dur, wait, 0, e->sd);
         nc_notes++;
@@ -3724,7 +3740,7 @@ static void chunk(float *l, float *r, uint32_t n)
     } else if (st_kind == ST_SEATS)              /* the projector, not a crowd: steady */
         mur = g_mur;
     else if (st_kind == ST_FOUNT) {              /* the fountain's water, not a crowd: as high as its jets */
-        g_ft += (ft_lv - g_ft) * 0.01f;
+        g_ft += (0.35f + 0.13f * (float)nc_jet - g_ft) * 0.01f;   /* (as loud as its jets are high) */
         mur = g_mur * g_ft;
     }
     {   /* the muffle closes fast, opens over a second or so */
