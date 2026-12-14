@@ -1247,6 +1247,191 @@ static void pic_slide(const pic_t *p)
 }
 
 /* ---------------------------------------------------------- the glass --- */
+/* CH 02: the room of echoes. A set showing itself: each screen inside the one before, a little turned and off its
+ * middle, brighter the deeper; the line sung, coming back, falls down through them */
+static uint32_t stops(const uint32_t *s, int32_t n, int32_t u)   /* u 0..256 along n colours */
+{
+    int32_t k = u * (n - 1) / 256;
+    if (k >= n - 1)
+        return s[n - 1];
+    return lerpc(s[k], s[k + 1], u * (n - 1) - k * 256);
+}
+static void turned(float cx, float cy, float hw, float hh, float th, uint32_t c1, uint32_t c2)   /* a rectangle turned
+                                                  * by th, shaded top to bottom */
+{
+    float px[4], py[4], cs = fm_cosf(th), sn = fm_sinf(th), y0 = 1e9f, y1 = -1e9f;
+    int32_t k, y;
+    for (k = 0; k < 4; k++) {
+        float x = k == 1 || k == 2 ? hw : -hw, yy = k >= 2 ? hh : -hh;
+        px[k] = cx + x * cs - yy * sn;
+        py[k] = cy + x * sn + yy * cs;
+        y0 = fm_minf(y0, py[k]);
+        y1 = fm_maxf(y1, py[k]);
+    }
+    for (y = (int32_t)y0; y <= (int32_t)y1; y++) {
+        float fy = (float)y + 0.5f, x0 = 1e9f, x1 = -1e9f;
+        for (k = 0; k < 4; k++) {
+            float ax = px[k], ay = py[k], bx = px[(k + 1) & 3], by = py[(k + 1) & 3];
+            if ((ay <= fy && by > fy) || (by <= fy && ay > fy)) {
+                float x = ax + (fy - ay) * (bx - ax) / (by - ay);
+                x0 = fm_minf(x0, x);
+                x1 = fm_maxf(x1, x);
+            }
+        }
+        if (x1 > x0)
+            hspan((int32_t)(x0 + 0.5f), (int32_t)(x1 + 0.5f), y, lerpc(c1, c2, (int32_t)((fy - y0) * 256.0f / (y1 - y0))),
+                  256);
+    }
+}
+static void pic_echo_tv(const pic_t *p)
+{
+    static const uint32_t SC[4][5] = {
+        {0x3b1f6eu, 0xb8459cu, 0xff9ec9u, 0x8ff2ffu, 0xfff4dcu},   /* (as drawn: from violet to a warm white) */
+        {0x141238u, 0x2b2f78u, 0x4a64bcu, 0x8ff2ffu, 0xe8f8ffu},   /* night: colder */
+        {0x9a8ad0u, 0xf0a8d2u, 0xffd8e8u, 0xc4f6ffu, 0xffffffu},   /* morning: pale */
+        {0x2a2632u, 0x4c4656u, 0x726c7cu, 0x9c98a6u, 0xd4d0dau},   /* the broadcast's end: the colour going */
+    };
+    static const uint32_t ROOM[4][2] = {{0x0e0820u, 0x2a1640u}, {0x04030cu, 0x100c24u}, {0x6c6090u, 0xb8acd4u},
+                                        {0x0a080eu, 0x1c1822u}};   /* (indoors: at night no stars) */
+    const uint32_t *sc = SC[p->hour], *rm = ROOM[p->hour];
+    float t = (float)p->t * 0.001f, cx = 120.0f, cy = 112.0f, hw = 104.0f, hh = 80.0f, th = 0.0f,
+          step = 0.055f + 0.03f * fm_sinf(t * 0.05f), dx = 4.0f * fm_cosf(t * 0.09f), dy = 3.0f * fm_sinf(t * 0.07f);
+    int32_t y, i;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, lerpc(rm[0], rm[1], y * 256 / H), 256);
+    rect(96, 200, 48, 10, lerpc(rm[1], 0x000000u, 90), 256);   /* the set's foot */
+    for (i = 0; i < 11; i++) {
+        int32_t u = i * 256 / 10, age = (int32_t)p->ring_ms - i * 90, k = 16 + 6 * i,   /* (faint on the big
+                                                  * screens outside, more within: no flash) */
+                f = age < 0 || age >= 800 ? 0 : age < 150 ? age * k / 150 : (800 - age) * k / 650;
+        uint32_t c = lerpc(stops(sc, 5, u), 0xffffffu, f);
+        turned(cx, cy, hw + 6.0f * (hw / 104.0f), hh + 6.0f * (hh / 80.0f), th, lerpc(rm[0], c, 50),
+               lerpc(rm[0], c, 30));
+        turned(cx, cy, hw, hh, th, c, lerpc(c, 0x000000u, 70));
+        cx += dx * hw / 104.0f;
+        cy += dy * hw / 104.0f;
+        hw *= 0.8f;
+        hh *= 0.8f;
+        th += step;
+    }
+    ellipse_fill((int32_t)cx, (int32_t)cy, 4, 3, 0xffffffu, 200);
+}
+
+/* CH 02 (2): a city at night as the set gets it: the picture and, to its right, its ghosts (the same come round the
+ * towers, later, fainter); the saxophone, coming back, pushes them apart */
+static void city(int32_t ox, int32_t a, int hour)
+{
+    static const int16_t TW[10][3] = {{-4, 30, 70}, {26, 24, 104}, {50, 30, 58}, {80, 20, 118}, {100, 30, 80},
+                                      {130, 26, 54}, {156, 22, 72}, {178, 28, 46}, {206, 22, 92}, {228, 30, 64}};
+    static const uint32_t MOON[4] = {0xff9fb8u, 0xf0ecffu, 0xfff0c8u, 0x8a7c90u}, TWC[4] = {0x1c1034u, 0x0a0818u,
+                                                                                              0x6a6894u, 0x16121cu};
+    int32_t i, j, k, r = 28;
+    for (j = -r; j <= r; j++) {                  /* the moon, big, over the lower towers (at evening, pink) */
+        int32_t w = (int32_t)fm_sqrtf((float)(r * r - j * j));
+        hspan(150 - w + ox, 150 + w + ox, 76 + j, hour ? MOON[hour] : lerpc(0xffd9a0u, 0xff6fa8u, (j + r) * 256 / (2 * r)),
+              a);
+    }
+    for (i = 0; i < 10; i++) {
+        int32_t x = TW[i][0] + ox, w = TW[i][1], h = TW[i][2];
+        rect(x, 200 - h, w, h, TWC[hour], a);
+        for (j = 0; j < h / 9 - 1; j++)          /* its windows, some lit */
+            for (k = 0; k < w / 7; k++) {
+                uint32_t q = (uint32_t)(i * 131 + j * 17 + k * 7) * 2654435761u;
+                if (q >> 29 < (hour == 2 ? 0u : 1u))
+                    rect(x + 3 + k * 7, 200 - h + 5 + j * 9, 3, 4, q >> 28 & 1u ? 0xffd890u : 0x8ff2ffu,
+                         a * (hour == 3 ? 90 : 220) / 256);
+            }
+    }
+}
+static void pic_echo_ghost(const pic_t *p)
+{
+    static const uint32_t SKY[4][3] = {{0x140c38u, 0x5a2a7au, 0xff84a8u}, {0x04041au, 0x14164au, 0x2c2a62u},
+                                       {0x8cb2e6u, 0xe6c6e2u, 0xffe6c6u}, {0x120e1cu, 0x262032u, 0x3e3448u}};
+    const uint32_t *sk = SKY[p->hour];
+    float q = p->ring_ms < 1800u ? 1.0f - (float)p->ring_ms / 1800.0f : 0.0f;
+    int32_t y, k, g = 7 + (int32_t)(12.0f * q * q);   /* (the ghosts' spacing: wider as the line comes back) */
+    for (y = 0; y < 200; y++)
+        hspan(0, W, y, grad3(y, 0, 200, sk[0], sk[1], sk[2]), 256);
+    city(0, 256, p->hour);
+    for (y = 200; y < H; y++)                    /* the water before it */
+        hspan(0, W, y, lerpc(lerpc(sk[2], 0x000000u, 140), 0x000000u, (y - 200) * 200 / 40), 256);
+    for (k = 0; k < 9; k++) {                    /* the moon's road */
+        int32_t w = 34 - k * 3;
+        hspan(150 - w, 150 + w, 203 + k * 4, p->hour ? 0xf0ecffu : 0xff9fb8u, (p->hour == 3 ? 60 : 140) - k * 12);
+    }
+    for (k = 1; k <= 3; k++)                     /* the ghosts (more of them at the broadcast's end) */
+        city(k * g, (p->hour == 3 ? 90 : 64) >> (k - 1), p->hour);
+}
+
+/* CH 02 (3): arches into the distance, one inside the next, the evening at the end of them; the piano's figure, coming
+ * back, a light running in through them */
+static void pic_echo_arches(const pic_t *p)
+{
+    static const uint32_t SKY[4][3] = {{0x2c2060u, 0xff94bcu, 0xffd6a0u}, {0x06061cu, 0x1c1a4eu, 0x3c3070u},
+                                       {0x9cc4ecu, 0xe8eef8u, 0xfff2dcu}, {0x161220u, 0x342c40u, 0x584a5cu}};
+    static const uint32_t WALL[4][2] = {{0x4a2c6cu, 0xffa8c8u}, {0x4a4070u, 0x8ff2ffu}, {0xb4aac8u, 0xfffaf0u},
+                                        {0x3a3440u, 0x8a7c88u}};   /* the walls near (far: toward the sky); their
+                                                  * depth, lit from the end (at night lighter than the sky: no stars on
+                                                  * them) */
+    const int32_t hz = 150, N = 8;
+    const uint32_t *sk = SKY[p->hour];
+    int32_t y, i;
+    float ob[9][4];                              /* each arch: its opening's half-width, its top (the round's
+                                                  * middle), its foot, its scale */
+    for (y = 0; y < hz; y++)
+        hspan(0, W, y, grad3(y, 0, hz, sk[0], sk[1], sk[2]), 256);
+    if (p->hour == 1)
+        moon(120, 112, 12, 6, 0xf4ecffu);
+    else
+        ellipse_fill(120, hz - 8, 16, 16, p->hour == 2 ? 0xfffaf0u : p->hour == 3 ? 0x9a8890u : 0xffe0a0u, 256);
+    for (y = hz; y < H; y++) {                   /* the floor, polished: the end's light in it */
+        int32_t w = 10 + (y - hz) * 3 / 8;
+        hspan(0, W, y, lerpc(lerpc(sk[2], WALL[p->hour][0], 150), WALL[p->hour][0], (y - hz) * 256 / (H - hz)), 256);
+        hspan(120 - w, 120 + w, y, sk[2], 110 - (y - hz) * 100 / (H - hz));
+    }
+    for (i = 0; i <= N; i++) {
+        float s = 1.0f / (1.0f + 0.5f * (float)i);
+        ob[i][0] = 56.0f * s;
+        ob[i][1] = (float)hz + 90.0f * s - 150.0f * s;
+        ob[i][2] = (float)hz + 90.0f * s;
+        ob[i][3] = s;
+    }
+    for (i = N - 1; i >= 0; i--) {               /* far to near, each only within the nearer one's opening */
+        int32_t age = (int32_t)p->ring_ms - i * 110, f = age >= 0 && age < 600 ? (600 - age) * 170 / 600 : 0;
+        uint32_t wc = lerpc(WALL[p->hour][0], sk[1], i * 24),
+                 rv = lerpc(lerpc(wc, WALL[p->hour][1], 110 + i * 12), 0xffffffu, f);
+        float rd = 5.0f * ob[i][3];
+        for (y = i ? (int32_t)(ob[i - 1][1] - ob[i - 1][0]) : 0; y < (int32_t)ob[i][2]; y++) {
+            float fy = (float)y + 0.5f, a0 = 0.0f, a1 = (float)W, hw = -1.0f, d;
+            if (i) {                             /* the nearer opening's span here */
+                d = fy - ob[i - 1][1];
+                if (d < 0.0f) {
+                    float r2 = ob[i - 1][0] * ob[i - 1][0] - d * d;
+                    if (r2 <= 0.0f)
+                        continue;
+                    a1 = fm_sqrtf(r2);
+                } else
+                    a1 = ob[i - 1][0];
+                a0 = 120.0f - a1;
+                a1 = 120.0f + a1;
+            }
+            d = fy - ob[i][1];                   /* this one's */
+            if (d >= 0.0f)
+                hw = ob[i][0];
+            else if (ob[i][0] * ob[i][0] - d * d > 0.0f)
+                hw = fm_sqrtf(ob[i][0] * ob[i][0] - d * d);
+            if (hw < 0.0f) {
+                hspan((int32_t)a0, (int32_t)(a1 + 0.5f), y, wc, 256);
+                continue;
+            }
+            hspan((int32_t)a0, (int32_t)(120.0f - hw - rd), y, wc, 256);
+            hspan((int32_t)(120.0f + hw + rd + 0.5f), (int32_t)(a1 + 0.5f), y, wc, 256);
+            hspan((int32_t)fm_maxf(a0, 120.0f - hw - rd), (int32_t)(120.0f - hw), y, rv, 256);   /* its depth */
+            hspan((int32_t)(120.0f + hw + 0.5f), (int32_t)fm_minf(a1 + 0.5f, 120.0f + hw + rd + 0.5f), y, rv, 256);
+        }
+    }
+}
+
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
  * picture's own), the pages' settings as the picture's (the grain: fewer colours, bigger dots; the drive: more colour;
  * the band: the colour smeared along the row; the dust: specks; the wow, the flutter, the drift: the rows swaying; a

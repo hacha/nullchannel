@@ -6,7 +6,7 @@
 #pragma once
 #include <stdint.h>
 
-#define NC_NCH 4                         /* channels (worlds) */
+#define NC_NCH 5                         /* channels (worlds) */
 #define NC_NVOICE 8                      /* FM voices */
 
 void nc_init(void);
@@ -59,5 +59,7 @@ extern volatile uint8_t nc_id;           /* the night: the station's name on now
 extern volatile uint32_t nc_ids;         /* such, since boot */
 extern volatile uint32_t nc_bells;       /* the records' bells struck (chimes, floors, transitions), since boot */
 extern volatile uint32_t nc_keys;        /* their electric piano's notes */
+extern volatile uint32_t nc_sung, nc_leads;   /* their singer's syllables (the first voice); their saxophone's notes
+                                         * (the vibraphone's, in the morning, for it) */
 extern volatile uint32_t nc_crashes;     /* their cymbals */
 extern volatile uint32_t nc_bars;        /* bars begun (a little before each is heard) */

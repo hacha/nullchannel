@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# CH 02 (channel 4, the room of echoes), a step below CH 03 on the dial: its first programme plays: notes, neither
+# silent nor clipped, nothing not finite, few notes cut
+wait 500
+turn ALGO -1
+wait 1500
+expect ch 4
+mark
+wait 40000
+expect notes >20
+expect nonfinite 0
+expect peak_pm >150
+expect peak_pm <930
+expect rms_pm >20
+expect steals <40
+shot ch4.png
