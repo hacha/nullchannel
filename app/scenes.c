@@ -808,12 +808,16 @@ static void pic_mall(const pic_t *p)
         rect(76, 44, 2, 106, 0xc0b0cau, 256);
         rect(162, 44, 2, 106, 0xc0b0cau, 256);
     }
-    for (r = 0; r < 9; r++) {
+    for (r = 0; r < 9; r++) {                    /* the floor: its squares' sides meeting far off in the middle,
+                                                  * to the edges */
         int32_t y0 = 150 + (int32_t)(fm_powf((float)r / 9.0f, 1.8f) * 90.0f);
         int32_t y1 = 150 + (int32_t)(fm_powf((float)(r + 1) / 9.0f, 1.8f) * 90.0f);
-        for (c = -8; c < 8; c++) {
-            int32_t a = 120 + c * (8 + r * 5), b = 120 + (c + 1) * (8 + r * 5);
-            rect(a, y0, b - a, y1 - y0 + 1, (r + c) & 1 ? 0xf6d4e6u : 0xfff7fbu, 256);
+        for (y = y0; y <= y1 && y < H; y++) {
+            float w = (float)(y - 132) * 0.44f;
+            int32_t n = (int32_t)(120.0f / w) + 1;
+            for (c = -n; c < n; c++)
+                hspan(120 + (int32_t)((float)c * w), 120 + (int32_t)((float)(c + 1) * w), y,
+                      (r + c) & 1 ? 0xf0c6dcu : 0xfff7fbu, 256);
         }
     }
     for (i = 0; i < 4; i++)
@@ -1110,20 +1114,20 @@ static void pic_escalator(const pic_t *p)
     int32_t y, i, e;
     for (y = 0; y < 240; y++)
         hspan(0, 240, y, grad3(y, 0, 240, 0xfff4eau, 0xffd0e4u, 0xe6c6f0u), 256);
-    for (i = 0; i < 4; i++)                      /* the tall windows (at night, the dark) */
-        rect(150 + i * 20, 0, 12, 240, p->hour & 1 ? 0x1a1a40u : 0xffffffu, p->hour & 1 ? 180 : 128);
-    for (e = 0; e < 2; e++) {
-        float ox = 20.0f + (float)(e * 46), oy = 230.0f, rot = -0.62f, cr = fm_cosf(rot), sr = fm_sinf(rot), st;
+    for (i = 0; i < 4; i++)                      /* the tall windows, behind (at night, the dark) */
+        rect(22 + i * 20, 0, 12, 240, p->hour & 1 ? 0x1a1a40u : 0xffffffu, p->hour & 1 ? 180 : 128);
+    for (e = 0; e < 2; e++) {                    /* (corner to corner) */
+        float ox = 2.0f + (float)(e * 50), oy = 250.0f, rot = -0.76f, cr = fm_cosf(rot), sr = fm_sinf(rot), st;
         float ph = t * 10.0f - (float)(int32_t)(t * 10.0f / 12.0f) * 12.0f;   /* the steps: up one, down the other */
-        float R1[4][2] = {{0, -6}, {250, -6}, {250, 34}, {0, 34}}, R2[4][2] = {{0, 2}, {250, 2}, {250, 28}, {0, 28}};
-        float R3[4][2] = {{0, -8}, {250, -8}, {250, -4}, {0, -4}}, R4[4][2] = {{0, 32}, {250, 32}, {250, 36}, {0, 36}};
+        float R1[4][2] = {{0, -6}, {310, -6}, {310, 34}, {0, 34}}, R2[4][2] = {{0, 2}, {310, 2}, {310, 28}, {0, 28}};
+        float R3[4][2] = {{0, -8}, {310, -8}, {310, -4}, {0, -4}}, R4[4][2] = {{0, 32}, {310, 32}, {310, 36}, {0, 36}};
         shape((const float(*)[2])R1, 4, ox, oy, rot, 0xb9a4c9u, 256);
         shape((const float(*)[2])R2, 4, ox, oy, rot, 0xece4f4u, 256);
         if (e)
             ph = 12.0f - ph;
-        for (st = -12.0f; st < 262.0f; st += 12.0f) {   /* the steps, moving */
+        for (st = -12.0f; st < 322.0f; st += 12.0f) {   /* the steps, moving */
             float sx = st + ph;
-            if (sx < 0.0f || sx > 250.0f)
+            if (sx < 0.0f || sx > 310.0f)
                 continue;
             line_a(ox + sx * cr - 2.0f * sr, oy + sx * sr + 2.0f * cr, ox + sx * cr - 28.0f * sr, oy + sx * sr + 28.0f * cr,
                    0x785a96u, 154);
