@@ -21,7 +21,7 @@ static const uint8_t CH_ORD[] = {4, 0, 1, 2, 3, 5};
  * the screensaver's screen; the office with the phone) */
 static int indoors(int pic)
 {
-    return pic == 12 || pic == 16 || pic == 17 || pic == 19 || pic == 21 || pic == 23 || pic == 26 || pic == 27;
+    return pic == 12 || pic == 16 || pic == 17 || pic == 19 || pic == 21 || pic == 23 || pic == 26 || pic == 27 || pic == 28;
 }
 typedef char ch_rows[sizeof CH_NUM == NC_NCH && sizeof CH_ORD == NC_NCH ? 1 : -1];
 static int ch_turn(int ch, int32_t d)           /* the channel d along the dial from ch (round) */
@@ -485,7 +485,7 @@ static void picture_time(uint32_t now)
                                                   * water and the dream: the singer's line; the music box: its notes, each; the loading, the fountain: the vibraphone's;
                                                   * the rest, bells) */
         uint32_t heard = pic == 1 ? (hr == 1 ? nc_bars / 4u : nc_crashes) :
-                         pic == 5 || pic == 14 || pic == 15 ? nc_keys : pic == 12 || pic == 16 || pic == 24 ? nc_sung :
+                         pic == 5 || pic == 14 || pic == 15 ? nc_keys : pic == 12 || pic == 16 || pic == 24 || pic == 28 ? nc_sung :
                          pic == 13 || pic == 25 || pic == 26 ? nc_leads : nc_bells,
                  apart = pic == 5 ? 200u : pic == 23 || pic == 24 || pic == 25 || pic == 26 ? 60u : 1500u;   /* (the music
                                                   * box, the loading: each note a step; the dream: each syllable) */
@@ -655,6 +655,7 @@ static void draw(uint32_t now)
     p.in_bar = pc.in_bar;
     p.load = nc_load;
     p.jet = nc_jet;
+    p.door = nc_door;
     p.s = ui.s;
     for (band = 0; band < 2; band++) {
         int32_t y0 = band * 120;
@@ -688,7 +689,7 @@ static void draw(uint32_t now)
             static void (*const PIC[])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide, pic_echo_tv,
                 pic_echo_ghost, pic_echo_arches, pic_end_sun, pic_end_sea, pic_end_radio,
-                                 pic_drive, pic_saver, pic_roof, pic_hold, pic_rev, pic_box, pic_dream, pic_load, pic_fount, pic_desk};
+                                 pic_drive, pic_saver, pic_roof, pic_hold, pic_rev, pic_box, pic_dream, pic_load, pic_fount, pic_desk, pic_wall};
             (void)sizeof(char[sizeof PIC / sizeof PIC[0] == NC_NKIND ? 1 : -1]);   /* (all of them) */
             if (pc.card >= 1.0f)                 /* the test card, whole: nothing under it drawn */
                 testcard(256, (int)((pc.card_seq + 1u) & 1u));

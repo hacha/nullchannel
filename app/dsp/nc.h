@@ -10,7 +10,7 @@
 #define NC_KMAX 5                        /* kinds a channel, at most; each is heard at the four hours (as written,
                                           * night, morning, the broadcast's end): a channel's programmes, hour by hour */
 #define NC_PROGS_MAX (4 * NC_KMAX)
-#define NC_NKIND 28                      /* kinds in all (a picture each) */
+#define NC_NKIND 29                      /* kinds in all (a picture each) */
 extern const uint8_t nc_kn[NC_NCH];      /* a channel's kinds */
 extern const uint8_t nc_kind_of[NC_NCH][NC_KMAX];   /* and which, in PRESET's order within an hour */
 static inline int nc_progs(int ch) { return 4 * nc_kn[ch]; }
@@ -74,4 +74,5 @@ extern volatile uint32_t nc_sung, nc_leads;   /* their singer's syllables (the f
 extern volatile uint32_t nc_crashes;     /* their cymbals */
 extern volatile uint32_t nc_bars;        /* bars begun (a little before each is heard) */
 extern volatile uint8_t nc_load;         /* CH 06's loading: how far it has got, 0..6 (6: hung, a step short) */
+extern volatile uint8_t nc_door;         /* CH 02's wall: its door open (1) or shut (0) this bar */
 extern volatile uint8_t nc_jet;          /* CH 09's fountain: how high its jets this bar, 0..5 (0: only dripping) */

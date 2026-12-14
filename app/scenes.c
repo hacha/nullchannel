@@ -246,6 +246,7 @@ typedef struct {
     uint32_t stuck_ms;                           /* how long the fragment has held */
     int load;                                    /* CH 06's loading: how far it has got (0..6) */
     int jet;                                     /* CH 09's fountain: how high its jets (0..5) */
+    int door;                                    /* CH 02's wall: its door open */
     const float *s;
 } pic_t;
 
@@ -2369,6 +2370,67 @@ static void pic_desk(const pic_t *p)
     rect(175, 134, 2, 3, lerpc(TOP[hr], 0x6a5a40u, 160), 256);
     rect(166, 145, 20, 2, lerpc(TOP[hr], 0x000000u, 60), 256);
     glint(180.0f, 138.0f, 8, p->ring_ms, hr == 1 ? 0xf4ecffu : 0xfffaf0u);
+}
+
+/* CH 02 (5): the song in the room beyond the wall. Our room, dim; in its wall the door to the next, shut: the
+ * light of the room beyond under it and through its keyhole, as bright as the song is loud, its colours turning;
+ * when the door opens (the song all there) its light falls in across the floor, and it shuts again */
+static void pic_wall(const pic_t *p)
+{
+    static const uint32_t WALL[4][2] = {{0x3a2a5cu, 0x2a1e44u}, {0x14142eu, 0x0c0c20u}, {0x8c94b0u, 0x6c7494u},
+                                        {0x262230u, 0x1a1822u}};   /* our wall: top, bottom */
+    static const uint32_t FLR[4][2] = {{0x241a38u, 0x34264cu}, {0x0a0a18u, 0x14142au}, {0x5c6480u, 0x78809cu},
+                                       {0x16141cu, 0x201c28u}};    /* our floor: far, near */
+    static const uint32_t DOOR[4] = {0x4c3a70u, 0x20203eu, 0xa4aac4u, 0x34303eu};
+    static const uint32_t PARTY[3] = {0xff70c0u, 0xa078ffu, 0x60d8ffu};   /* the light beyond, turning */
+    static float dr;                             /* the door: how far open, eased */
+    static uint32_t lt;
+    const int hr = p->hour;
+    const int32_t dx0 = 84, dx1 = 144, dy0 = 58, dy1 = 178;
+    float dt = fm_clampf((float)(p->t - lt), 0.0f, 200.0f), u = (float)(p->t % 9000u) * (3.0f / 9000.0f), lv;
+    int32_t y, i, k = (int32_t)u, sl, a;
+    uint32_t lc = lerpc(PARTY[k % 3], PARTY[(k + 1) % 3], (int32_t)((u - (float)k) * 256.0f));
+    lt = p->t;
+    dr += ((p->door ? 1.0f : 0.0f) - dr) * dt / (dt + 260.0f);
+    lv = (hr == 3 ? 0.5f : 1.0f) * (0.35f + 0.65f * fm_clampf(p->lv, 0.0f, 1.0f));
+    for (y = 0; y < dy1; y++)
+        hspan(0, W, y, lerpc(WALL[hr][0], WALL[hr][1], y * 256 / dy1), 256);
+    for (y = dy1; y < H; y++)
+        hspan(0, W, y, lerpc(FLR[hr][0], FLR[hr][1], (y - dy1) * 256 / (H - dy1)), 256);
+    if (hr == 2)                                 /* morning: a window's light on our wall, from the right */
+        for (y = 30; y < 150; y++)
+            hspan(176 + (y - 30) / 4, 232 + (y - 30) / 4, y, 0xfff6e8u, 40);
+    rect(172, 72, 36, 46, lerpc(WALL[hr][0], 0x000000u, 60), 256);   /* a frame on our wall, its picture dark */
+    rect(175, 75, 30, 40, lerpc(WALL[hr][1], 0xffffffu, 30), 256);
+    rect(dx0 - 5, dy0 - 5, dx1 - dx0 + 10, 5, lerpc(DOOR[hr], 0xffffffu, 40), 256);   /* the door's frame */
+    rect(dx0 - 5, dy0, 5, dy1 - dy0, lerpc(DOOR[hr], 0xffffffu, 40), 256);
+    rect(dx1, dy0, 5, dy1 - dy0, lerpc(DOOR[hr], 0xffffffu, 40), 256);
+    sl = dx0 + (int32_t)((float)(dx1 - dx0) * 0.82f * dr);   /* the door: hinged on the right, swinging away */
+    if (sl > dx0) {                              /* the room beyond, through the gap: its light */
+        rect(dx0, dy0, sl - dx0, dy1 - dy0, lerpc(lc, 0x000000u, 70), 256);
+        rect(dx0, dy0, sl - dx0, dy1 - dy0, 0xffffffu, 40);
+        for (y = dy1; y < H; y++) {              /* and fallen across our floor, widening */
+            int32_t d = y - dy1;
+            hspan(dx0 - d * 2 / 3, sl + d / 4, y, lc, (int32_t)(170.0f * dr) - d);
+        }
+    }
+    rect(sl, dy0, dx1 - sl, dy1 - dy0, DOOR[hr], 256);
+    if (dx1 - sl > 24) {                         /* its panels, its handle, its keyhole (shut, the light in it) */
+        int32_t w = dx1 - sl;
+        rect(sl + w / 6, dy0 + 10, w * 2 / 3, 44, lerpc(DOOR[hr], 0x000000u, 40), 256);
+        rect(sl + w / 6, dy0 + 64, w * 2 / 3, 44, lerpc(DOOR[hr], 0x000000u, 40), 256);
+        rect(sl + 6, 120, 6, 3, lerpc(DOOR[hr], 0xffffffu, 90), 256);
+        a = (int32_t)(lv * 256.0f * (1.0f - dr));
+        rect(sl + 8, 126, 2, 4, lc, a);
+    }
+    a = (int32_t)(lv * 256.0f * (1.0f - dr));    /* under it, the light beyond (round its edges a little), and on
+                                                  * our floor */
+    rect(dx0, dy1 - 3, dx1 - dx0, 3, lc, a);
+    rect(dx0, dy1 - 3, dx1 - dx0, 1, 0xffffffu, a / 3);
+    rect(sl - 1, dy0, 1, dy1 - dy0, lc, a / 4);
+    rect(dx1, dy0, 1, dy1 - dy0, lc, a / 4);
+    for (i = 0; i < 16; i++)
+        hspan(dx0 - i * 2, dx1 + i * 2, dy1 + i, lc, a * (16 - i) / 40);
 }
 
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the

@@ -1059,22 +1059,22 @@ typedef struct {
 } style_t;
 enum { ST_SONG, ST_WATER, ST_DISC, ST_HAZE, ST_DIALOGS, ST_DESKTOP, ST_MALL, ST_ESCALATOR, ST_ELEVATOR, ST_CORP,
        ST_CHART, ST_SLIDE, ST_ECHO_SUNG, ST_ECHO_SAX, ST_ECHO_KEYS,
-       ST_END_CHORD, ST_END_CHOIR, ST_END_RADIO, ST_DRIVE, ST_SAVER, ST_ROOF, ST_HOLD, ST_REV, ST_BOX, ST_DREAM, ST_LOAD, ST_FOUNT, ST_DESK, ST_N };
+       ST_END_CHORD, ST_END_CHOIR, ST_END_RADIO, ST_DRIVE, ST_SAVER, ST_ROOF, ST_HOLD, ST_REV, ST_BOX, ST_DREAM, ST_LOAD, ST_FOUNT, ST_DESK, ST_WALL, ST_N };
 /* a table a kind a row, written whole (a short one would be filled with nothing, and say nothing) */
 #define ST_ROWS(a) typedef char a##_rows[sizeof a / sizeof a[0] == ST_N ? 1 : -1]
 typedef char st_chans[ST_N == NC_NKIND ? 1 : -1];
 /* the channels' kinds (a kind added to a channel later goes at its end: the others keep their places, their songs) */
-const uint8_t nc_kn[NC_NCH] = {5, 5, 5, 5, 4, 4};
+const uint8_t nc_kn[NC_NCH] = {5, 5, 5, 5, 5, 4};
 const uint8_t nc_kind_of[NC_NCH][NC_KMAX] = {{ST_SONG, ST_WATER, ST_DISC, ST_DRIVE, ST_DREAM},
                                              {ST_HAZE, ST_DIALOGS, ST_DESKTOP, ST_SAVER, ST_LOAD},
                                              {ST_MALL, ST_ESCALATOR, ST_ELEVATOR, ST_ROOF, ST_FOUNT},
                                              {ST_CORP, ST_CHART, ST_SLIDE, ST_HOLD, ST_DESK},
-                                             {ST_ECHO_SUNG, ST_ECHO_SAX, ST_ECHO_KEYS, ST_REV},
+                                             {ST_ECHO_SUNG, ST_ECHO_SAX, ST_ECHO_KEYS, ST_REV, ST_WALL},
                                              {ST_END_CHORD, ST_END_CHOIR, ST_END_RADIO, ST_BOX}};
 /* a kind's chorus on its chords (the electric piano, the pad): its share (0: none). The song that stays, the slow jam
  * by the water, the mall's three: as much */
 static const float ENS_KG[] = {0.7f, 0.7f, 0, 0, 0, 0, 0.7f, 0.7f, 0.7f, 0, 0, 0, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.5f,
-                               0.7f, 0, 0.7f, 0, 0.7f, 0.5f, 0.7f, 0, 0.7f, 0};
+                               0.7f, 0, 0.7f, 0, 0.7f, 0.5f, 0.7f, 0, 0.7f, 0, 0};
 ST_ROWS(ENS_KG);
 static float ens_amt;
 static const style_t STYLE[] = {
@@ -1149,13 +1149,16 @@ static const style_t STYLE[] = {
     /* CH 12 (5): the reception in an afternoon nobody comes (a lobby's bossa, lightly swung) */
     {108, 116, 3, {4, 4, 4}, {{0, 3, 1, 4}, {0, 5, 3, 4}, {3, 2, 1, 4}}, .72f, .82f, .22f, 8500, 0, 0, .8f, .08f, 1, 2,
      {2, 4}, 0},
+    /* CH 02 (5): the song in the room beyond the wall (a party's: our room small around it) */
+    {112, 120, 3, {4, 4, 4}, {{0, 5, 3, 4}, {5, 3, 0, 4}, {3, 4, 5, 0}}, .76f, .86f, .25f, 8000, .25f, 0, .8f, .05f,
+     1.5f, 2, {2, 4}, 0},
 };
 ST_ROWS(STYLE);
 /* the source's level a programme (those without drums a little up, to sit near the others) */
 /* the record's air: a second lift above ~3.5 kHz (the hats, the breath: an old record's top, slowed) */
-static const float AIR[] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .4f, 0, 0, 0, 0, 0, .4f, 0, 0, 0};
+static const float AIR[] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .4f, 0, 0, 0, 0, 0, .4f, 0, 0, 0, 0};
 ST_ROWS(AIR);
-static const float LVL[] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f, 1.35f, 2, 2, 2.4f, .85f, 1.2f, 1.6f, 1.5f, 1.8f, 3.2f, 2, 2.3f, .62f, 2, 1.95f, 1.5f};
+static const float LVL[] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f, 1.35f, 2, 2, 2.4f, .85f, 1.2f, 1.6f, 1.5f, 1.8f, 3.2f, 2, 2.3f, .62f, 2, 1.95f, 1.5f, 1.15f};
 ST_ROWS(LVL);
 /* and each programme's own (a kind at its hour), on the whole of it (its dust and air too, as it was mixed; not the
  * set's sounds): all as loud as the song that stays at the same hour (BS.1770, gated, ten minutes of each from
@@ -1189,6 +1192,7 @@ static const float LVT[][4] = {
     {1.371f, 1.316f, 1.186f, 1.364f},
     {1.321f, 1.259f, 1.207f, 1.073f},
     {1.531f, 1.501f, 1.488f, 1.566f},
+    {0.819f, 0.799f, 0.789f, 0.873f},
 };
 ST_ROWS(LVT);
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
@@ -1219,6 +1223,7 @@ static const prod_t PROD[] = {
     {.04f, {4, 8}, 0, .2f, 0, .4f, .2f},
     {.04f, {4, 8}, .1f, .3f, .05f, .25f, .3f},
     {.05f, {4, 8}, .1f, .3f, .1f, .25f, .25f},
+    {.03f, {4, 8}, 0, .1f, 0, .5f, .2f},
 };
 ST_ROWS(PROD);
 /* the programmes' hours: 4-12 are the same three kinds at another hour (1-3 as written). Night: slower, a bigger and
@@ -1259,7 +1264,7 @@ volatile uint32_t nc_weaks;
  * chords; not the vamp, the dialogs' or the climbing graph's): falling, the turnaround, the fifties', from the sixth,
  * from the fourth, rising */
 static const int8_t PX[6][4] = {{3, 2, 1, 0}, {1, 4, 2, 5}, {0, 5, 3, 4}, {5, 3, 0, 4}, {3, 0, 4, 5}, {1, 2, 3, 4}};
-#define PX_KINDS (1u << 0 | 1u << 1 | 1u << 3 | 1u << 6 | 1u << 7 | 1u << 8 | 1u << 9 | 7u << ST_ECHO_SUNG | 3u << ST_END_CHOIR | 1u << ST_DRIVE | 1u << ST_ROOF | 1u << ST_REV | 1u << ST_DREAM | 1u << ST_FOUNT | 1u << ST_DESK)
+#define PX_KINDS (1u << 0 | 1u << 1 | 1u << 3 | 1u << 6 | 1u << 7 | 1u << 8 | 1u << 9 | 7u << ST_ECHO_SUNG | 3u << ST_END_CHOIR | 1u << ST_DRIVE | 1u << ST_ROOF | 1u << ST_REV | 1u << ST_DREAM | 1u << ST_FOUNT | 1u << ST_DESK | 1u << ST_WALL)
                                                   /* song, water, haze, mall, escalator, elevator, the company, the
                                                   * echoes, the choir, the radio, the highway, the roof, the
                                                   * reversed echoes */
@@ -1405,13 +1410,13 @@ static float echo_t = 0.5f;
 /* the tape's echo, a kind's: its delay (beats), how much comes round again, how much is heard. The same for all but
  * the room of echoes' (a moment's echoes are what it is) and the roof's (the wall across: a slap, off the beat) */
 static const float ECHO_B[] = {1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1, 1.5f, .75f,
-                               1.5f, 1.5f, 1.5f, 1.5f, 1.5f, .4f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f};
+                               1.5f, 1.5f, 1.5f, 1.5f, 1.5f, .4f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f};
 ST_ROWS(ECHO_B);
 static const float ECHO_FB[] = {.28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .55f, .5f, .6f,
-                                .28f, .28f, .28f, .28f, .28f, .18f, .28f, .2f, .28f, .35f, .28f, .28f, .28f};
+                                .28f, .28f, .28f, .28f, .28f, .18f, .28f, .2f, .28f, .35f, .28f, .28f, .28f, .3f};
 ST_ROWS(ECHO_FB);
 static const float ECHO_RD[] = {.2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .55f, .5f, .55f,
-                                .2f, .2f, .2f, .2f, .2f, .3f, .2f, .1f, .2f, .3f, .2f, .2f, .2f};
+                                .2f, .2f, .2f, .2f, .2f, .3f, .2f, .1f, .2f, .3f, .2f, .2f, .2f, .2f};
 ST_ROWS(ECHO_RD);
 static float echo_fb = 0.28f, echo_rd = 0.2f;
 
@@ -2048,6 +2053,35 @@ static void arr_dream(void)                      /* a song you cannot recall, in
         }
 }
 
+volatile uint8_t nc_door;                        /* (the picture's door) */
+static int wl_open;                              /* the door: bars it stays open */
+static void arr_wall(void)                       /* the song in the room beyond the wall: a party's pop song (a kick,
+                                                  * a snare, the bass in eighths, the piano on the off beats, the
+                                                  * singer: the verse eight bars, the hook eight), heard through the
+                                                  * wall, its highs gone; now and then the door opens a bar or two and
+                                                  * it is all there, then it shuts */
+{
+    int i, b, deg = c.deg, key = c.key, root = fold(key - 12 + tone(deg, 0), 33, 45), h = (bar % 2) * 8;
+    for (i = 0; i < 8; i++)
+        note(0.5f * (float)i, P_BASS2, root + (i == 7 ? 7 : 0), 0.4f, i & 1 ? 0.6f : 0.85f);
+    for (i = 0; i < 4; i++)
+        for (b = 0; b < 3; b++)
+            note(sw(0.5f + (float)i), P_EP, fold(key + 12 + tone(deg, 2 + 2 * b), 57, 72), 0.3f, 0.5f);
+    drum(0, K_KICK, 0, 0.9f, 0);
+    drum(1.5f, K_KICK, 0, 0.6f, 0);
+    drum(2, K_KICK, 0, 0.9f, 0);
+    drum(1, K_SNARE, 0, 0.8f, 0);
+    drum(3, K_SNARE, 0, 0.8f, 0);
+    for (i = 0; i < 8; i++)
+        drum(0.5f * (float)i, K_HIT, H_HAT, i & 1 ? 0.5f : 0.7f, 0);
+    dream_line((bar / 8) % 2 ? 0 : 1, h, h + 8, h, 0, (bar / 8) % 2 ? 0.9f : 0.8f);
+    if (wl_open > 0)
+        wl_open--;
+    else if (bar % 4 == 0 && irand(3) == 0)
+        wl_open = 1 + irand(2);
+    nc_door = (uint8_t)(wl_open > 0);
+}
+
 volatile uint8_t nc_load;                        /* (the picture's bar) */
 static int ld_p, ld_hang, ld_hn;                 /* the loading: how far up (a step a bar); bars hung at the top, and
                                                   * how many it will */
@@ -2473,6 +2507,7 @@ static uint32_t bar_next(uint32_t t0)
     case ST_LOAD: arr_load(); break;
     case ST_FOUNT: arr_fount(); break;
     case ST_DESK: arr_desk(); break;
+    case ST_WALL: arr_wall(); break;
     default: arr_end(); break;
     }
     if (pr_mode == PR_PLAY && !rec_ending && (int32_t)(t0 - rec_end) < 0) {   /* a fragment may catch: on a beat,
@@ -2544,6 +2579,7 @@ static float g_src, t_src;                       /* the source's gate (off betwe
 static svf_t st_bp, jb_bp, mur_bp, wd_bp, ft_bp;
 static float g_mur, mur_ph, wd_ph[2];        /* (the roof's wind: its two swells) */
 static float g_ft, ft_e;                     /* (the fountain: how high its water, as heard; its splash's flicker) */
+static float g_wl, wl_k = 1.0f, wl_l[2], wl_r[2];   /* (the wall: the door, as heard; its lowpass; its state) */
 static float g_drop = 1.0f, t_drop = 1.0f;
 static uint32_t drop_end;
 static uint32_t linger_end;
@@ -2597,10 +2633,10 @@ static void linger_stop(void)
  * left to ring), the radio's a small room. Its lengths are the same for all (slowed deeper,
  * they would not fit) */
 static const float RM_KG[] = {0.27f, 0.25f, 0.2f, 0, 0, 0, 0.2f, 0.18f, 0.15f, 0.2f, 0.18f, 0.22f, 0.3f, 0.25f, 0.25f,
-                              0.35f, 0.35f, 0.15f, 0.22f, 0, 0.18f, 0, 0.25f, 0.35f, 0.3f, 0, 0.22f, 0.2f};
+                              0.35f, 0.35f, 0.15f, 0.22f, 0, 0.18f, 0, 0.25f, 0.35f, 0.3f, 0, 0.22f, 0.2f, 0.18f};
 ST_ROWS(RM_KG);
 static const float RM_KT[] = {1.6f, 2.0f, 1.2f, 0, 0, 0, 2.4f, 2.0f, 1.0f, 1.8f, 1.5f, 2.2f, 2.4f, 2.0f, 2.4f, 2.4f, 2.4f,
-                              1.0f, 1.8f, 0, 2.0f, 0, 2.0f, 2.4f, 2.2f, 0, 2.6f, 2.0f};
+                              1.0f, 1.8f, 0, 2.0f, 0, 2.0f, 2.4f, 2.2f, 0, 2.6f, 2.0f, 1.0f};
 ST_ROWS(RM_KT);
 static float rm_amt, rm_rt;
 #define RM_MOD 6.0f                              /* the lines' sway (samples): its modes smeared, not a ringing */
@@ -2878,7 +2914,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     st_kind = nc_kind(ch, prog);
     vox_even = st_kind == ST_SONG;
     vox_hum = st_kind == ST_SONG || st_kind == ST_DISC || st_kind == ST_ECHO_SUNG || st_kind == ST_END_CHOIR ||
-              st_kind == ST_DREAM;
+              st_kind == ST_DREAM || st_kind == ST_WALL;
     rf_ph[0] = rf_ph[1] = 0.0f;
     echo_fb = t_fb = ECHO_FB[st_kind];
     echo_rd = t_rd = ECHO_RD[st_kind];
@@ -3649,6 +3685,9 @@ static void chunk(float *l, float *r, uint32_t n)
         if (wd_ph[1] >= 1.0f)
             wd_ph[1] -= 1.0f;
         mur = g_mur * (0.3f + 2.4f * (0.5f + 0.5f * sine(wd_ph[0])) * (0.5f + 0.5f * sine(wd_ph[1])));
+    } else if (st_kind == ST_WALL) {             /* the wall: its lowpass, ~500 Hz; through the door ~8 kHz */
+        g_wl += ((nc_door ? 1.0f : 0.0f) - g_wl) * 0.02f;
+        wl_k = 1.0f - fm_expf(-FM_TWO_PI * 500.0f * fm_expf(2.77f * g_wl) / SR);
     } else if (st_kind == ST_FOUNT) {            /* the fountain's water, not a crowd: as high as its jets */
         g_ft += (ft_lv - g_ft) * 0.01f;
         mur = g_mur * g_ft;
@@ -3772,6 +3811,14 @@ static void chunk(float *l, float *r, uint32_t n)
             mf_r[1] += mk * (mf_r[0] - mf_r[1]);
             ol = mf_l[1] * mf_g;
             or_ = mf_r[1] * mf_g;
+        }
+        if (st_kind == ST_WALL) {                /* the wall (two poles) */
+            wl_l[0] += wl_k * (ol - wl_l[0]);
+            wl_l[1] += wl_k * (wl_l[0] - wl_l[1]);
+            wl_r[0] += wl_k * (or_ - wl_r[0]);
+            wl_r[1] += wl_k * (wl_r[0] - wl_r[1]);
+            ol = wl_l[1];
+            or_ = wl_r[1];
         }
         {   /* the record: a click now and then (a little ringing), a low rumble; the hiss */
             float nz = noise();
