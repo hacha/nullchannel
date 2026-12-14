@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# CH 62's fifth programme (the seats after the end credits): notes, neither silent nor clipped, nothing not finite,
+# few notes cut
+wait 500
+turn ALGO -2
+wait 1500
+turn PRESET 4
+wait 1500
+expect ch 5
+expect prog 4
+mark
+wait 40000
+expect notes >20
+expect nonfinite 0
+expect peak_pm >150
+expect peak_pm <930
+expect rms_pm >20
+expect steals <40
+shot seats.png

@@ -247,6 +247,7 @@ typedef struct {
     int load;                                    /* CH 06's loading: how far it has got (0..6) */
     int jet;                                     /* CH 09's fountain: how high its jets (0..5) */
     int door;                                    /* CH 02's wall: its door open */
+    int roll;                                    /* CH 62's seats: the credits rolling */
     const float *s;
 } pic_t;
 
@@ -2431,6 +2432,61 @@ static void pic_wall(const pic_t *p)
     rect(dx1, dy0, 1, dy1 - dy0, lc, a / 4);
     for (i = 0; i < 16; i++)
         hspan(dx0 - i * 2, dx1 + i * 2, dy1 + i, lc, a * (16 - i) / 40);
+}
+
+/* CH 62 (5): the seats after the end credits. A cinema from the back rows: the seats empty, the screen far off; on
+ * it the credits rolling up while the music plays; when it ends the screen goes blank in the projector's light, the
+ * house lights come up a little, and the credits begin again */
+static void pic_seats(const pic_t *p)
+{
+    static const uint32_t ROOM[4][2] = {{0x2a0e1cu, 0x48182eu}, {0x0a0a1cu, 0x14142eu}, {0x5a4450u, 0x7a5c64u},
+                                        {0x16121au, 0x221a24u}};   /* the walls: top, bottom (house lights down) */
+    static const uint32_t SEAT[4] = {0x6a1a34u, 0x1e1a40u, 0x8a4a5au, 0x2e2230u};
+    static const uint32_t BLANK[4] = {0xe8e4f0u, 0xb8c0e8u, 0xf4f0f0u, 0x8a8494u};   /* the screen, lit, nothing on it */
+    static float lit;                            /* the house lights, eased (0 down, 1 up) */
+    static uint32_t lt;
+    const int hr = p->hour;
+    const int32_t sx0 = 40, sx1 = 200, sy0 = 22, sy1 = 102;
+    float dt = fm_clampf((float)(p->t - lt), 0.0f, 200.0f), up = hr == 3 ? 0.4f : 1.0f;
+    int32_t y, i, r, k, off;
+    lt = p->t;
+    lit += ((p->roll ? 0.0f : up) - lit) * dt / (dt + 2500.0f);
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, lerpc(lerpc(ROOM[hr][0], ROOM[hr][1], y * 256 / H), 0xffe8d0u, (int32_t)(lit * 50.0f)), 256);
+    rect(sx0 - 3, sy0 - 3, sx1 - sx0 + 6, sy1 - sy0 + 6, 0x000000u, 160);   /* the screen's black border */
+    if (p->roll) {                               /* the credits: lines of names rolling up, a gap between groups */
+        rect(sx0, sy0, sx1 - sx0, sy1 - sy0, 0x08080cu, 256);
+        off = (int32_t)((p->t / 90u) % 1200u);
+        for (k = 0; k < 12; k++) {
+            int32_t n = off / 10 + k, yy = sy1 - (off % 10) - k * 10 + 4;
+            uint32_t h = (uint32_t)n * 2654435761u;
+            int32_t w = 12 + (int32_t)(h >> 28) * 3;
+            if (n % 7 == 6 || yy < sy0 + 2 || yy > sy1 - 4)
+                continue;
+            if (h >> 26 & 1u) {                  /* a role and a name, apart */
+                rect(116 - w, yy, w, 2, 0xd8d4e0u, 190);
+                rect(124, yy, w * 3 / 4, 2, 0xf4f0f8u, 230);
+            } else
+                rect(120 - w / 2, yy, w, 2, 0xf4f0f8u, 230);
+        }
+    } else
+        rect(sx0, sy0, sx1 - sx0, sy1 - sy0, lerpc(0x08080cu, BLANK[hr], (int32_t)(256.0f * lit / up)),
+             256);
+    for (y = 0; y < 60; y++) {                   /* the projector's light over us, its dust */
+        int32_t w = 6 + y * 3;
+        hspan(120 - w / 2, 120 + w / 2, H - 1 - y * 2 - 8, 0xfff8f0u, p->roll ? 6 : 10);
+    }
+    for (r = 0; r < 4; r++) {                    /* the seats: rows of backs, nearer and bigger as they come down */
+        int32_t yy = 128 + r * r * 8 + r * 14, sw = 16 + r * 6, sh = 12 + r * 5, n = W / sw + 2;
+        uint32_t c = lerpc(SEAT[hr], 0x000000u, 120 - r * 30), rim = lerpc(SEAT[hr], 0xffffffu, 140);
+        for (i = 0; i < n; i++) {
+            int32_t x = i * sw - (r & 1) * sw / 2;
+            ellipse_fill(x + sw / 2, yy, sw / 2 - 1, sh / 3, c, 256);
+            rect(x + 1, yy, sw - 2, sh, c, 256);
+            rect(x + 3, yy - sh / 3, sw - 6, 1, rim, 90 - r * 15);   /* (the screen's light on its top) */
+        }
+        rect(0, yy + sh, W, 2, lerpc(c, 0x000000u, 100), 256);
+    }
 }
 
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
