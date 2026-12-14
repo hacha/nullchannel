@@ -1584,6 +1584,91 @@ static void pic_end_radio(const pic_t *p)
     }
 }
 
+/* CH 03 (4): the highway at night: the road to where it meets the sky, the lamps coming by on both sides, the city
+ * far off; at a section's turn (its bell) a car's lights come the other way and pass */
+static void pic_drive(const pic_t *p)
+{
+    static const uint32_t SKY[4][3] = {{0x140c34u, 0x4a2068u, 0xe86a88u}, {0x02030cu, 0x070a22u, 0x161c44u},
+                                       {0x8aa8e0u, 0xe8bcd8u, 0xffe0c4u}, {0x0e1216u, 0x1a2228u, 0x2e383eu}};
+    static const uint32_t CITY[4] = {0x1e1030u, 0x0a0c1cu, 0xa898b4u, 0x151a20u};
+    static const uint32_t GROUND[4][2] = {{0x1a0e2au, 0x0a0612u}, {0x05060eu, 0x020206u}, {0x9a8ca8u, 0x6a6078u},
+                                          {0x12161au, 0x080a0cu}};   /* far, near */
+    static const uint32_t ROAD[4][2] = {{0x34224au, 0x1a1026u}, {0x10101eu, 0x08080eu}, {0x8c80a0u, 0x625a72u},
+                                        {0x1e2428u, 0x101416u}};
+    static const uint32_t PAINT[4] = {0xd8b8e8u, 0x9890b0u, 0xf4ecf4u, 0x8a9296u};
+    static const uint32_t LAMP[4] = {0xffb868u, 0xffa848u, 0xfff4e0u, 0xc0ac80u};
+    static const uint32_t POLE[4] = {0x281a38u, 0x1c1c30u, 0x6a6078u, 0x2a3236u};
+    static const int32_t GLOW[4] = {256, 256, 30, 150};   /* (morning: the lamps out) */
+    const int32_t hz = 140, cx = 120, F = 50;
+    const uint32_t *sk = SKY[p->hour];
+    float t = (float)p->t * 0.001f, run = t * 0.55f, fr = run - (float)(int32_t)run;   /* (lamp spacings gone) */
+    int32_t y, k, s;
+    for (y = 0; y < hz; y++)
+        hspan(0, W, y, grad3(y, 0, hz, sk[0], sk[1], sk[2]), 256);
+    for (k = 0; k < 14; k++) {                   /* the city, far: low blocks, a few windows lit */
+        uint32_t h = (uint32_t)(k + 11) * 2654435761u;
+        int32_t w = 10 + (int32_t)(h >> 28), x0 = k * 18 - 6 + (int32_t)(h >> 25 & 7u),
+                ht = 4 + (int32_t)(h >> 20 & 15u) + (k % 5 == 2 ? 10 : 0), i;
+        rect(x0, hz - ht, w, ht, CITY[p->hour], 256);
+        if (p->hour != 2)
+            for (i = 0; i < 6; i++) {
+                uint32_t g = (h >> (i * 3)) * 2246822519u;
+                if (g >> 29 < 3u)
+                    pblend(x0 + 2 + (int32_t)(g >> 16 & 7u) % (w - 3), hz - 2 - (int32_t)(g >> 8 & 31u) % (ht - 2),
+                           LAMP[p->hour], p->hour == 3 ? 90 : 170);
+            }
+    }
+    for (y = hz; y < H; y++) {                   /* the ground, the road, its edges, the lane's dashes */
+        int32_t d = y - hz + 1, w = d * 5 / 4, u = d * 256 / (H - hz);
+        float z = (float)F / (float)d + run;
+        hspan(0, W, y, lerpc(GROUND[p->hour][0], GROUND[p->hour][1], u), 256);
+        hspan(cx - w, cx + w + 1, y, lerpc(ROAD[p->hour][0], ROAD[p->hour][1], u), 256);
+        hspan(cx - w, cx - w + 1 + d / 40, y, PAINT[p->hour], 70 + d);
+        hspan(cx + w - d / 40, cx + w + 1, y, PAINT[p->hour], 70 + d);
+        if (z * 2.0f - (float)(int32_t)(z * 2.0f) < 0.45f)
+            hspan(cx - d / 50, cx + d / 50 + 1, y, PAINT[p->hour], d < 30 ? d * 5 : 150);
+    }
+    for (k = 9; k >= 1; k--)                     /* the lamps, both sides (the left's half a spacing on), far first */
+        for (s = 0; s < 2; s++) {
+            float z = (float)k - fr + 0.5f * (float)s, d = (float)F / z, w = d * 1.25f, px, top, hx, hy;
+            int32_t a, i, yb = hz - 1 + (int32_t)d, sg = s ? -1 : 1;
+            if (z < 0.5f)
+                continue;
+            a = (int32_t)(fm_clampf((z - 0.5f) * 5.0f, 0, 1) * fm_clampf((9.0f - z) * 0.45f, 0, 1) * 256.0f);
+            px = (float)cx + (float)sg * (w + d * 0.5f);   /* (off the side, the nearest, before it fades) */
+            top = (float)yb - d * 1.3f;
+            hx = px - (float)sg * d * 0.3f;
+            hy = top + d * 0.05f;
+            line_a(px, (float)yb, px, top, POLE[p->hour], a);
+            if (d > 30.0f)
+                line_a(px + (float)sg, (float)yb, px + (float)sg, top, POLE[p->hour], a);
+            line_a(px, top, hx, hy, POLE[p->hour], a);
+            for (i = 0; i < 4; i++) {            /* its light, soft: four rings, each smaller and more */
+                float g = 1.0f - 0.22f * (float)i;
+                ellipse_fill((int32_t)hx, (int32_t)hy + (int32_t)(d * 0.02f), 2 + (int32_t)(g * (2.0f + d / 4.5f)),
+                             1 + (int32_t)(g * (2.0f + d / 6.5f)), LAMP[p->hour],
+                             a * GLOW[p->hour] / 256 * (14 + 6 * i + (int32_t)(p->lv * 10.0f)) / 256);
+            }
+            ellipse_fill((int32_t)hx, (int32_t)hy, 1 + (int32_t)(d / 12.0f), 1 + (int32_t)(d / 40.0f),
+                         lerpc(LAMP[p->hour], 0xffffffu, 90), a);
+        }
+    if (p->ring_ms < 2400u) {                    /* a car the other way: its two lights, near and nearer, gone by */
+        float q = (float)p->ring_ms * (1.0f / 2400.0f), z = 12.0f - 11.3f * q, d = (float)F / z, w = d * 1.25f,
+              x0 = (float)cx - w * 0.45f, yy = (float)hz - 1.0f + d - d * 0.1f;
+        int32_t a = (int32_t)(fm_clampf((1.0f - q) * 10.0f, 0, 1) * fm_clampf(q * 8.0f, 0, 1) * 256.0f), i;
+        for (i = -1; i <= 1; i += 2) {
+            ellipse_fill((int32_t)(x0 + (float)i * d * 0.16f), (int32_t)yy, 4 + (int32_t)(d / 5.0f),
+                         2 + (int32_t)(d / 12.0f), 0xfff8e8u, a * 45 / 256);
+            ellipse_fill((int32_t)(x0 + (float)i * d * 0.16f), (int32_t)yy, 2 + (int32_t)(d / 9.0f),
+                         1 + (int32_t)(d / 20.0f), 0xfff8e8u, a * 70 / 256);
+            ellipse_fill((int32_t)(x0 + (float)i * d * 0.16f), (int32_t)yy, 1 + (int32_t)(d / 26.0f),
+                         1 + (int32_t)(d / 50.0f), 0xfffcf4u, a);
+        }
+        ellipse_fill((int32_t)x0, (int32_t)(yy + d * 0.2f), (int32_t)(d * 0.4f) + 1, (int32_t)(d * 0.07f) + 1,
+                     0xfff4e0u, a * 30 / 256);
+    }
+}
+
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
  * picture's own), the pages' settings as the picture's (the grain: fewer colours, bigger dots; the drive: more colour;
  * the band: the colour smeared along the row; the dust: specks; the wow, the flutter, the drift: the rows swaying; a

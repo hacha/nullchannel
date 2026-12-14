@@ -10,7 +10,7 @@
 #define NC_KMAX 5                        /* kinds a channel, at most; each is heard at the four hours (as written,
                                           * night, morning, the broadcast's end): a channel's programmes, hour by hour */
 #define NC_PROGS_MAX (4 * NC_KMAX)
-#define NC_NKIND 18                      /* kinds in all (a picture each) */
+#define NC_NKIND 19                      /* kinds in all (a picture each) */
 extern const uint8_t nc_kn[NC_NCH];      /* a channel's kinds */
 extern const uint8_t nc_kind_of[NC_NCH][NC_KMAX];   /* and which, in PRESET's order within an hour */
 static inline int nc_progs(int ch) { return 4 * nc_kn[ch]; }

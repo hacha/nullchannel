@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# the night (CH03 programmes 4, 5): tuned in, now and then the station's name first, then the record. (Measured
-# when this was written: from programme 4 to 5 at 3.5 s, the name; if the chances change, sample "expect id <0".)
+# the night (CH03 programmes 5, 6): tuned in, now and then the station's name first, then the record. (Measured
+# when this was written: from programme 5 to 6 at 3.5 s, the name; if the chances change, sample "expect id <0". The
+# detent more than CH 03's three kinds took goes at once: the last falls where it did, the chances with it.)
 wait 500
 tap GLO
 turn K1 -3
 tap GLO
+turn PRESET 1 0
 turn PRESET 3
 wait 3000
 turn PRESET 1
-expect prog 4
+expect prog 5
 wait 1500
 expect id 1
 expect ids 1
