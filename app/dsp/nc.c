@@ -1975,10 +1975,12 @@ static void linger_stop(void)
 #define RM_SC 4096.0f
 /* a kind's room: its share (0: none) and its fall (s, on the record). A song that stays: its tail ~7.5 dB under the
  * record; the slow jam's as much and longer (slowed, ~3 s heard); the skipping record's a funk's tight room (cut with
- * each skip). CH 09's (under the mall's own air, which was there already): the shop's hall, the escalator's a little
- * smaller, the lift's a short box. Its lengths are the same for all (slowed deeper, they would not fit) */
-static const float RM_KG[ST_N] = {0.27f, 0.25f, 0.2f, 0, 0, 0, 0.2f, 0.18f, 0.15f, 0, 0, 0};
-static const float RM_KT[ST_N] = {1.6f, 2.0f, 1.2f, 0, 0, 0, 2.4f, 2.0f, 1.0f, 0, 0, 0};
+ * each skip). CH 06's none (inside a computer, it was never in a room). CH 09's (under the mall's own air, which was
+ * there already): the shop's hall, the escalator's a little smaller, the lift's a short box. CH 12's a corporate
+ * video's bright hall: the graph's shorter (it hurries), the empty slide's longer (its chords and bells in an empty
+ * hall). Its lengths are the same for all (slowed deeper, they would not fit) */
+static const float RM_KG[ST_N] = {0.27f, 0.25f, 0.2f, 0, 0, 0, 0.2f, 0.18f, 0.15f, 0.2f, 0.18f, 0.22f};
+static const float RM_KT[ST_N] = {1.6f, 2.0f, 1.2f, 0, 0, 0, 2.4f, 2.0f, 1.0f, 1.8f, 1.5f, 2.2f};
 static float rm_amt, rm_rt;
 #define RM_MOD 6.0f                              /* the lines' sway (samples): its modes smeared, not a ringing */
 static const float RM_MS[7] = {8.0f, 4.3f, 6.7f, 29.3f, 34.7f, 41.0f, 45.7f};   /* the pre-delay, the diffusers,
