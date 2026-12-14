@@ -1075,6 +1075,22 @@ static const style_t STYLE[ST_N] = {
 /* the record's air: a second lift above ~3.5 kHz (the hats, the breath: an old record's top, slowed) */
 static const float AIR[ST_N] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static const float LVL[ST_N] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f};
+/* and each programme's own (a kind at its hour, by the hours): all as loud as the face (BS.1770, gated, ten minutes of
+ * each from power-on; the face as it was). Ten minutes more, other records: within about a decibel */
+static const float LVT[ST_N][4] = {
+    {1, 1.040f, 1.067f, 0.986f},
+    {1.025f, 1.007f, 1.137f, 1.252f},
+    {0.902f, 0.874f, 0.888f, 0.920f},
+    {1.384f, 1.484f, 1.612f, 1.306f},
+    {1.390f, 1.294f, 1.549f, 1.432f},
+    {1.563f, 1.307f, 1.659f, 1.405f},
+    {1.278f, 1.349f, 1.284f, 1.229f},
+    {1.219f, 1.233f, 1.343f, 1.275f},
+    {1.292f, 1.349f, 1.284f, 1.208f},
+    {1.351f, 1.215f, 1.452f, 1.489f},
+    {1.456f, 1.448f, 1.462f, 1.740f},
+    {1.491f, 1.736f, 1.576f, 1.596f},
+};
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
  * chance), how many bars (two choices), how often such a loop is cut off the beat; and of the fragments the tape
  * catches, how many are bursts (the window and its first half by turns), how many leave gaps, how many are stretched */
@@ -2312,7 +2328,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
         pd_cur = &pd_x;
     }
     g_haze = st_cur->heads;
-    g_lvl = LVL[st_kind] * HOUR[hour].lvl;
+    g_lvl = LVL[st_kind] * HOUR[hour].lvl * LVT[st_kind][hour];
     g_air = AIR[st_kind];
     rec_slot = (ch & 3) * 12 + (prog % 12 + 12) % 12;
     song_make((uint32_t)(ch * 100 + prog + 1) + 7919u * trk[rec_slot], st_cur);
