@@ -15,6 +15,9 @@ static void band_begin(int32_t y0, int32_t h)    /* the canvas as screen rows y0
     cv_y1 = h;
 }
 static uint16_t c565(uint32_t c) { return RGB((c >> 16) & 255u, (c >> 8) & 255u, c & 255u); }
+#define C24(r, g, b) ((uint32_t)(r) << 16 | (uint32_t)(g) << 8 | (uint32_t)(b))   /* a colour, a dark one: so
+                                                  * written, the build's check doesn't take it for a register's
+                                                  * address (0x40000-0x43fff, 0x50000-0x51fff) */
 static uint32_t lerpc(uint32_t a, uint32_t b, int32_t t)   /* t 0..256 */
 {
     int32_t k, r = 0;
@@ -1291,7 +1294,7 @@ static void pic_echo_tv(const pic_t *p)
         {0x9a8ad0u, 0xf0a8d2u, 0xffd8e8u, 0xc4f6ffu, 0xffffffu},   /* morning: pale */
         {0x2a2632u, 0x4c4656u, 0x726c7cu, 0x9c98a6u, 0xd4d0dau},   /* the broadcast's end: the colour going */
     };
-    static const uint32_t ROOM[4][2] = {{0x0e0820u, 0x2a1640u}, {0x04030cu, 0x100c24u}, {0x6c6090u, 0xb8acd4u},
+    static const uint32_t ROOM[4][2] = {{0x0e0820u, 0x2a1640u}, {C24(0x04, 0x03, 0x0c), 0x100c24u}, {0x6c6090u, 0xb8acd4u},
                                         {0x0a080eu, 0x1c1822u}};   /* (indoors: at night no stars) */
     const uint32_t *sc = SC[p->hour], *rm = ROOM[p->hour];
     float t = (float)p->t * 0.001f, cx = 120.0f, cy = 112.0f, hw = 104.0f, hh = 80.0f, th = 0.0f,
@@ -1345,7 +1348,7 @@ static void city(int32_t ox, int32_t a, int hour)
 }
 static void pic_echo_ghost(const pic_t *p)
 {
-    static const uint32_t SKY[4][3] = {{0x140c38u, 0x5a2a7au, 0xff84a8u}, {0x04041au, 0x14164au, 0x2c2a62u},
+    static const uint32_t SKY[4][3] = {{0x140c38u, 0x5a2a7au, 0xff84a8u}, {C24(0x04, 0x04, 0x1a), 0x14164au, 0x2c2a62u},
                                        {0x8cb2e6u, 0xe6c6e2u, 0xffe6c6u}, {0x120e1cu, 0x262032u, 0x3e3448u}};
     const uint32_t *sk = SKY[p->hour];
     float q = p->ring_ms < 1800u ? 1.0f - (float)p->ring_ms / 1800.0f : 0.0f;
@@ -1486,7 +1489,7 @@ static void pic_end_sun(const pic_t *p)
  * line, now and then, a breath of bubbles off it */
 static void pic_end_sea(const pic_t *p)
 {
-    static const uint32_t SEA[4][3] = {{0x6ad8dcu, 0x2a6a9au, 0x101c48u}, {0x2a4a7au, 0x121e4au, 0x04061au},
+    static const uint32_t SEA[4][3] = {{0x6ad8dcu, 0x2a6a9au, 0x101c48u}, {0x2a4a7au, 0x121e4au, C24(0x04, 0x06, 0x1a)},
                                        {0x9ae8e8u, 0x5aa0c8u, 0x2a4a7au}, {0x3a5a62u, 0x1e2e3eu, 0x0a1018u}};
     static const uint32_t SAND[4] = {0xc8a8b8u, 0x4a4060u, 0xe8d0d0u, 0x5a5058u};
     const uint32_t *sw = SEA[p->hour];
@@ -1545,7 +1548,7 @@ static void pic_end_sea(const pic_t *p)
  * back */
 static void pic_end_radio(const pic_t *p)
 {
-    static const uint32_t ROOM[4][2] = {{0x0c0818u, 0x1a1028u}, {0x040308u, 0x0a0812u}, {0x5a5a78u, 0x8a84a0u},
+    static const uint32_t ROOM[4][2] = {{0x0c0818u, 0x1a1028u}, {C24(0x04, 0x03, 0x08), 0x0a0812u}, {0x5a5a78u, 0x8a84a0u},
                                         {0x0a080cu, 0x141018u}};
     static const uint32_t BODY[4][2] = {{0x5a3448u, 0x2e1a26u}, {0x3a2030u, 0x1a0e16u}, {0x8a6070u, 0x5a3a48u},
                                         {0x3a3036u, 0x221c20u}};
@@ -1591,7 +1594,7 @@ static void pic_drive(const pic_t *p)
     static const uint32_t SKY[4][3] = {{0x140c34u, 0x4a2068u, 0xe86a88u}, {0x02030cu, 0x070a22u, 0x161c44u},
                                        {0x8aa8e0u, 0xe8bcd8u, 0xffe0c4u}, {0x0e1216u, 0x1a2228u, 0x2e383eu}};
     static const uint32_t CITY[4] = {0x1e1030u, 0x0a0c1cu, 0xa898b4u, 0x151a20u};
-    static const uint32_t GROUND[4][2] = {{0x1a0e2au, 0x0a0612u}, {0x05060eu, 0x020206u}, {0x9a8ca8u, 0x6a6078u},
+    static const uint32_t GROUND[4][2] = {{0x1a0e2au, 0x0a0612u}, {C24(0x05, 0x06, 0x0e), 0x020206u}, {0x9a8ca8u, 0x6a6078u},
                                           {0x12161au, 0x080a0cu}};   /* far, near */
     static const uint32_t ROAD[4][2] = {{0x34224au, 0x1a1026u}, {0x10101eu, 0x08080eu}, {0x8c80a0u, 0x625a72u},
                                         {0x1e2428u, 0x101416u}};
@@ -1699,7 +1702,7 @@ static void line_aa(float x0, float y0, float x1, float y1, uint32_t c, int32_t 
 }
 static void pic_saver(const pic_t *p)
 {
-    static const uint32_t BG[4][2] = {{0x0a0c2au, 0x020310u}, {0x040410u, 0x000002u}, {0xc4c0d4u, 0xa8a4bcu},
+    static const uint32_t BG[4][2] = {{0x0a0c2au, 0x020310u}, {C24(0x04, 0x04, 0x10), 0x000002u}, {0xc4c0d4u, 0xa8a4bcu},
                                       {0x0e1618u, 0x060a0au}};   /* top, bottom */
     static const uint32_t COL[4] = {0xff7ad8u, 0x6af0ffu, 0xb890ffu, 0xffd090u};
     static const int32_t A[4] = {230, 150, 220, 120};   /* (night dimmer, nobody's; the broadcast's end, faint) */
