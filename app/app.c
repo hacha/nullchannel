@@ -681,7 +681,7 @@ static void draw(uint32_t now)
             static void (*const PIC[])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide, pic_echo_tv,
                 pic_echo_ghost, pic_echo_arches, pic_end_sun, pic_end_sea, pic_end_radio,
-                                 pic_drive, pic_saver};
+                                 pic_drive, pic_saver, pic_roof};
             (void)sizeof(char[sizeof PIC / sizeof PIC[0] == NC_NKIND ? 1 : -1]);   /* (all of them) */
             if (pc.card >= 1.0f)                 /* the test card, whole: nothing under it drawn */
                 testcard(256, (int)((pc.card_seq + 1u) & 1u));

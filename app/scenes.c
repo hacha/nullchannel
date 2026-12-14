@@ -1734,6 +1734,139 @@ static void pic_saver(const pic_t *p)
     }
 }
 
+/* CH 09 (4): the car park on the roof, after closing. Seen from the aisle: the bays' lines meeting far off, the
+ * parapet, the city beyond it; three lamps and their pools, one car left, the stair house's lit door; a horn on the
+ * near lamp's post (the shop's music). At the chime a plane's light goes over, slowly (nothing blinks) */
+static void roof_pt(float X, float z, float *x, float *y)   /* the deck: a point across, how far (eye heights) */
+{
+    *x = 120.0f + X * 400.0f / z;
+    *y = 128.0f + 400.0f / z;
+}
+static void pic_roof(const pic_t *p)
+{
+    static const uint32_t SKY[4][3] = {{0x1a1040u, 0x5a2a78u, 0xf08a9au}, {0x02030cu, 0x080a24u, 0x221c4au},
+                                       {0x9ab4e4u, 0xe4c4dcu, 0xffe6ccu}, {0x0c1014u, 0x182026u, 0x2a343au}};
+    static const uint32_t CITY[4] = {0x26163au, 0x0c0e20u, 0xa49cb8u, 0x161c22u};
+    static const uint32_t WIN[4] = {0xffc878u, 0xffb860u, 0, 0xc8b488u};
+    static const uint32_t PAR[4][2] = {{0x4a3a5eu, 0x6a5680u}, {0x14142au, 0x22223eu}, {0xb8b0c4u, 0xd8d2e0u},
+                                       {0x22292eu, 0x323a40u}};   /* the wall, its top */
+    static const uint32_t DECK[4][2] = {{0x3a2a50u, 0x1e142cu}, {0x10101eu, 0x06060cu}, {0x9a92a8u, 0x787088u},
+                                        {0x1c2226u, 0x0e1214u}};   /* far, near */
+    static const uint32_t PAINT[4] = {0xd8c0e8u, 0x8a88a8u, 0xf6f0f6u, 0x7a8488u};
+    static const uint32_t LAMP[4] = {0xffc070u, 0xffa848u, 0xfff4e0u, 0xc0ac80u};
+    static const uint32_t POLE[4] = {0x24183au, 0x1a1a2eu, 0x5a5268u, 0x262e32u};
+    static const uint32_t CAR[4][2] = {{0x2a1e40u, 0x5a4a78u}, {0x0c0c18u, 0x2a2a44u}, {0x6a6280u, 0xb4b0c8u},
+                                       {0x161c20u, 0x34404au}};   /* its body, the glass (the sky in it) */
+    static const float LX[3][2] = {{-2.0f, 20.0f}, {2.6f, 13.0f}, {-1.5f, 8.4f}};   /* the lamps: across, how far */
+    static const int32_t GLOW[4][3] = {{256, 256, 256}, {256, 256, 256}, {0, 0, 0}, {0, 0, 150}};   /* (morning:
+                                                  * out; the broadcast's end: the near one only, low) */
+    const int32_t hz = 140, hr = p->hour;
+    const uint32_t *sk = SKY[hr];
+    int32_t y, k, i;
+    float x0, y0, x1, y1;
+    for (y = 0; y < hz; y++)
+        hspan(0, W, y, grad3(y, 0, hz, sk[0], sk[1], sk[2]), 256);
+    if (p->ring_ms < 16000u && hr != 2) {        /* a plane's light, high and slow, right to left */
+        float q = (float)p->ring_ms * (1.0f / 16000.0f), px = 250.0f - 262.0f * q, py = 34.0f + 6.0f * q;
+        int32_t a = (int32_t)(fm_clampf((1.0f - q) * 6.0f, 0, 1) * fm_clampf(q * 6.0f, 0, 1) * 256.0f);
+        ellipse_fill((int32_t)px + 1, (int32_t)py, 6, 2, 0xfff4f0u, a * 36 / 256);
+        ellipse_fill((int32_t)px + 1, (int32_t)py, 3, 1, 0xfff4f0u, a * 90 / 256);
+        hspan((int32_t)px, (int32_t)px + 3, (int32_t)py, 0xfffcf8u, a);
+    }
+    for (k = 0; k < 13; k++) {                   /* the city beyond: towers, a few windows lit */
+        uint32_t h = (uint32_t)(k + 29) * 2654435761u;
+        int32_t w = 12 + (int32_t)(h >> 28), xs = k * 19 - 8 + (int32_t)(h >> 25 & 7u),
+                ht = 8 + (int32_t)(h >> 20 & 15u) + (k % 4 == 1 ? 22 : 0) + (k == 7 ? 14 : 0), j;
+        rect(xs, hz - ht, w, ht, CITY[hr], 256);
+        if (hr != 2)
+            for (j = 0; j < 9; j++) {
+                uint32_t g = (h >> (j * 3)) * 2246822519u;
+                if (g >> 29 < (hr == 3 ? 1u : 3u))
+                    hspan(xs + 2 + (int32_t)(g >> 16 & 15u) % (w - 4), xs + 3 + (int32_t)(g >> 16 & 15u) % (w - 4),
+                          hz - 3 - (int32_t)(g >> 8 & 63u) % (ht - 3), WIN[hr], hr == 3 ? 80 : 160);
+            }
+    }
+    rect(0, hz, W, 6, PAR[hr][0], 256);          /* the parapet */
+    hspan(0, W, hz, PAR[hr][1], 256);
+    for (y = hz + 6; y < H; y++)                 /* the deck */
+        hspan(0, W, y, lerpc(DECK[hr][0], DECK[hr][1], (y - hz - 6) * 256 / (H - hz - 6)), 256);
+    for (k = -7; k <= 7; k++) {                  /* the bays: the far row's lines, the near row's, their ends */
+        roof_pt(1.56f * (float)k, 21.0f, &x0, &y0);
+        roof_pt(1.56f * (float)k, 15.0f, &x1, &y1);
+        line_aa(x0, y0, x1, y1, PAINT[hr], 150);
+        roof_pt(1.56f * (float)k + 0.78f, 10.0f, &x0, &y0);
+        roof_pt(1.56f * (float)k + 0.78f, 4.6f, &x1, &y1);
+        line_aa(x0, y0, x1, y1, PAINT[hr], 190);
+        line_aa(x0 + 1.0f, y0, x1 + 1.0f, y1, PAINT[hr], 110);
+    }
+    roof_pt(0, 15.0f, &x0, &y0);
+    hspan(0, W, (int32_t)y0, PAINT[hr], 130);
+    roof_pt(0, 10.0f, &x0, &y0);
+    hspan(0, W, (int32_t)y0, PAINT[hr], 160);
+    {                                            /* the stair house, far left, its door lit */
+        float bx, by, tx, ty;
+        roof_pt(-6.4f, 20.5f, &bx, &by);
+        roof_pt(-4.4f, 20.5f, &tx, &ty);
+        ty = 128.0f - 0.8f * 400.0f / 20.5f;
+        rect((int32_t)bx, (int32_t)ty, (int32_t)(tx - bx), (int32_t)(by - ty), PAR[hr][0], 256);
+        hspan((int32_t)bx, (int32_t)tx, (int32_t)ty, PAR[hr][1], 256);
+        rect((int32_t)bx + 15, (int32_t)by - 18, 10, 18, hr == 2 ? 0x8a8298u : LAMP[hr], hr == 3 ? 120 : 220);
+        if (hr != 2)
+            ellipse_fill((int32_t)bx + 20, (int32_t)by + 2, 16, 3, LAMP[hr], hr == 3 ? 16 : 34);
+    }
+    for (k = 0; k < 3; k++) {                    /* the lamps: the post, the arm, the light and its pool (far first) */
+        float bx, by, top, d = 400.0f / LX[k][1];
+        int32_t g = GLOW[hr][k];
+        roof_pt(LX[k][0], LX[k][1], &bx, &by);
+        top = 128.0f - 1.6f * d;
+        if (g)
+            for (i = 0; i < 4; i++)              /* (the pool: four rings, each smaller and more) */
+                ellipse_fill((int32_t)bx, (int32_t)by, (int32_t)((1.0f - 0.2f * (float)i) * 1.5f * d),
+                             1 + (int32_t)((1.0f - 0.2f * (float)i) * 0.3f * d), LAMP[hr], g * (8 + 4 * i) / 256);
+        line_aa(bx, by, bx, top, POLE[hr], 256);
+        if (d > 30.0f)
+            line_aa(bx + 1.0f, by, bx + 1.0f, top, POLE[hr], 256);
+        line_aa(bx, top, bx + 0.25f * d, top + 0.04f * d, POLE[hr], 256);
+        if (k == 2) {                            /* the horn, on the near post, turned to the deck */
+            int32_t hx = (int32_t)bx + 2, hy = (int32_t)(top + 0.45f * (by - top));
+            for (i = 0; i < 6; i++)
+                rect(hx + i, hy - i / 2, 1, 2 + i, POLE[hr], 256);
+        }
+        if (g) {
+            float lx = bx + 0.25f * d, ly = top + 0.06f * d;
+            for (i = 0; i < 4; i++) {
+                float s = 1.0f - 0.22f * (float)i;
+                ellipse_fill((int32_t)lx, (int32_t)ly, 2 + (int32_t)(s * (2.0f + d / 4.5f)),
+                             1 + (int32_t)(s * (2.0f + d / 6.5f)), LAMP[hr],
+                             g * (14 + 6 * i + (int32_t)(p->lv * 10.0f)) / 256);
+            }
+            ellipse_fill((int32_t)lx, (int32_t)ly, 1 + (int32_t)(d / 12.0f), 1 + (int32_t)(d / 40.0f),
+                         lerpc(LAMP[hr], 0xffffffu, 90), g);
+        }
+    }
+    {                                            /* the car left behind, from the back: the body, the cabin, its glass */
+        float cx, cy, d = 400.0f / 8.4f;
+        int32_t bw, bh, x, ww;
+        roof_pt(1.3f, 8.4f, &cx, &cy);
+        bw = (int32_t)(0.56f * d);
+        bh = (int32_t)(0.42f * d);
+        ellipse_fill((int32_t)cx, (int32_t)cy, bw + 4, 3, 0x000000u, 90);   /* (its shadow) */
+        rect((int32_t)cx - bw, (int32_t)cy - bh, 2 * bw, bh - 2, CAR[hr][0], 256);
+        rect((int32_t)cx - bw + 3, (int32_t)cy - 2, 6, 2, CAR[hr][0], 256);   /* (the wheels' bottoms) */
+        rect((int32_t)cx + bw - 9, (int32_t)cy - 2, 6, 2, CAR[hr][0], 256);
+        for (y = 0; y < (int32_t)(0.36f * d); y++) {   /* the cabin, narrowing */
+            ww = bw - 5 - y * 7 / (int32_t)(0.36f * d);
+            x = (int32_t)cy - bh - y;
+            hspan((int32_t)cx - ww, (int32_t)cx + ww, x, CAR[hr][0], 256);
+            if (y > 2 && y < (int32_t)(0.36f * d) - 3)
+                hspan((int32_t)cx - ww + 3, (int32_t)cx + ww - 3, x, CAR[hr][1], 150);
+        }
+        hspan((int32_t)cx - bw, (int32_t)cx + bw, (int32_t)cy - bh, lerpc(CAR[hr][0], CAR[hr][1], 120), 256);
+        rect((int32_t)cx - bw + 2, (int32_t)cy - bh + 4, 6, 3, 0x6a1a2au, hr == 2 ? 200 : 140);   /* its lamps, unlit */
+        rect((int32_t)cx + bw - 8, (int32_t)cy - bh + 4, 6, 3, 0x6a1a2au, hr == 2 ? 200 : 140);
+    }
+}
+
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
  * picture's own), the pages' settings as the picture's (the grain: fewer colours, bigger dots; the drive: more colour;
  * the band: the colour smeared along the row; the dust: specks; the wow, the flutter, the drift: the rows swaying; a
