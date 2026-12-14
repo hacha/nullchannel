@@ -15,7 +15,17 @@
 #endif
 
 #define NPROG 12                                 /* programmes a channel (three kinds, each again at three hours) */
-static const uint8_t CH_NUM[NC_NCH] = {3, 6, 9, 12};
+static const uint8_t CH_NUM[] = {3, 6, 9, 12};    /* a channel's number (by its index: its kinds, its seeds) */
+/* the channels as ALGO meets them, low to high (not their indices': a channel added later keeps the others') */
+static const uint8_t CH_ORD[] = {0, 1, 2, 3};
+typedef char ch_rows[sizeof CH_NUM == NC_NCH && sizeof CH_ORD == NC_NCH ? 1 : -1];
+static int ch_turn(int ch, int32_t d)           /* the channel d along the dial from ch (round) */
+{
+    int i = 0;
+    while (i < NC_NCH - 1 && CH_ORD[i] != ch)
+        i++;
+    return CH_ORD[((i + d) % NC_NCH + NC_NCH) % NC_NCH];
+}
 
 /* -------------------------------------------------------------- settings --- */
 #define SET_MAGIC 0x4E434832u                    /* "NCH2" (NCH1 had a level: MASTER's, not the set's) */
@@ -229,7 +239,7 @@ static void input(uint32_t now)
     ui.btn = b;
     ui.keys = k;
     if ((d = plat_enc(EN_ALGO)) != 0) {
-        tune((int)(((ui.ch + d) % NC_NCH + NC_NCH) % NC_NCH), ui.prog, now);
+        tune(ch_turn(ui.ch, d), ui.prog, now);
         ui.touched = now;
     }
     if ((d = plat_enc(EN_PRESET)) != 0) {
@@ -460,8 +470,8 @@ static void picture_time(uint32_t now)
                                                   * the desktop: its keys; the rest, bells) */
         uint32_t heard = pic == 1 ? (ui.prog / 3 == 1 ? nc_bars / 4u : nc_crashes) : pic == 5 ? nc_keys : nc_bells,
                  apart = pic == 5 ? 200u : 1500u;
-        if (pic + 12 * (ui.prog / 3) != pc.src) {   /* (another picture, or hour: its own sounds from now) */
-            pc.src = pic + 12 * (ui.prog / 3);
+        if (pic + NC_NCH * 3 * (ui.prog / 3) != pc.src) {   /* (another picture, or hour: its own sounds from now) */
+            pc.src = pic + NC_NCH * 3 * (ui.prog / 3);
             pc.bells = heard;
             pc.ring_at = 0;
             pc.in_bar = 0;
@@ -653,8 +663,9 @@ static void draw(uint32_t now)
             pic_bars();
         else {
             cv_oy = -((y0 + roll) % 240);        /* rolling: the picture slides up, black where it has run out */
-            static void (*const PIC[NC_NCH * 3])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
+            static void (*const PIC[])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide};
+            (void)sizeof(char[sizeof PIC / sizeof PIC[0] == NC_NCH * 3 ? 1 : -1]);   /* (all of them) */
             if (pc.card >= 1.0f)                 /* the test card, whole: nothing under it drawn */
                 testcard(256, (int)((pc.card_seq + 1u) & 1u));
             else {

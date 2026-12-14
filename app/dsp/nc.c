@@ -1043,11 +1043,15 @@ typedef struct {
 } style_t;
 enum { ST_SONG, ST_WATER, ST_DISC, ST_HAZE, ST_DIALOGS, ST_DESKTOP, ST_MALL, ST_ESCALATOR, ST_ELEVATOR, ST_CORP,
        ST_CHART, ST_SLIDE, ST_N };
+/* a table a kind a row, written whole (a short one would be filled with nothing, and say nothing) */
+#define ST_ROWS(a) typedef char a##_rows[sizeof a / sizeof a[0] == ST_N ? 1 : -1]
+typedef char st_chans[ST_N == NC_NCH * 3 ? 1 : -1];
 /* a kind's chorus on its chords (the electric piano, the pad): its share (0: none). The song that stays, the slow jam
  * by the water, the mall's three: as much */
-static const float ENS_KG[ST_N] = {0.7f, 0.7f, 0, 0, 0, 0, 0.7f, 0.7f, 0.7f, 0, 0, 0};
+static const float ENS_KG[] = {0.7f, 0.7f, 0, 0, 0, 0, 0.7f, 0.7f, 0.7f, 0, 0, 0};
+ST_ROWS(ENS_KG);
 static float ens_amt;
-static const style_t STYLE[ST_N] = {
+static const style_t STYLE[] = {
     /* CH 03: a song that stays; a slow jam by the water; a record that skips */
     {114, 128, 4, {4, 4, 4, 8}, {{3, 4, 2, 5}, {1, 4, 0, 5}, {0, 3, 2, 5}, {3, 4, 2, 5, 1, 4, 0, 0}},
      .62f, .78f, .25f, 12000, 0, 0, 1, .09f, 1, 4, {1, 2, 4, 8}, 0},   /* (a quick song slowed deep: heard 70-100) */
@@ -1075,14 +1079,17 @@ static const style_t STYLE[ST_N] = {
     {120, 128, 2, {4, 4}, {{0, 4, 5, 3}, {0, 3, 4, 4}}, .72f, .82f, .2f, 9500, 0, 0, 1.5f, 0, .6f, 2, {1, 2}, 1},
     {92, 100, 2, {4, 4}, {{0, 4, 0, 4}, {3, 4, 0, 0}}, .7f, .8f, .3f, 9000, 0, 0, .8f, 0, 1, 2, {2, 4}, 0},
 };
+ST_ROWS(STYLE);
 /* the source's level a programme (those without drums a little up, to sit near the others) */
 /* the record's air: a second lift above ~3.5 kHz (the hats, the breath: an old record's top, slowed) */
-static const float AIR[ST_N] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-static const float LVL[ST_N] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f};
+static const float AIR[] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+ST_ROWS(AIR);
+static const float LVL[] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f};
+ST_ROWS(LVL);
 /* and each programme's own (a kind at its hour), on the whole of it (its dust and air too, as it was mixed; not the
  * set's sounds): all as loud as the song that stays at the same hour (BS.1770, gated, ten minutes of each from
  * power-on; the song's own as they were) */
-static const float LVT[ST_N][4] = {
+static const float LVT[][4] = {
     {1, 1, 1, 1},
     {1.015f, 0.965f, 1.049f, 1.232f},
     {0.910f, 0.851f, 0.846f, 0.939f},
@@ -1096,6 +1103,7 @@ static const float LVT[ST_N][4] = {
     {1.415f, 1.367f, 1.339f, 1.714f},
     {1.457f, 1.632f, 1.441f, 1.581f},
 };
+ST_ROWS(LVT);
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
  * chance), how many bars (two choices), how often such a loop is cut off the beat; and of the fragments the tape
  * catches, how many are bursts (the window and its first half by turns), how many leave gaps, how many are stretched */
@@ -1105,7 +1113,7 @@ typedef struct {
     float odd, chop, gap, stretch, muf;          /* muf: how often a loop starts muffled (as if through a wall),
                                                   * opening later */
 } prod_t;
-static const prod_t PROD[ST_N] = {
+static const prod_t PROD[] = {
     {.07f, {4, 8}, .2f, .5f, .15f, .15f, .3f}, {.06f, {4, 8}, .1f, .3f, .1f, .45f, .35f},
     {.08f, {2, 4}, .3f, .8f, .45f, .1f, .2f},  {.04f, {4, 8}, .1f, .2f, .05f, .5f, .3f},
     {.05f, {2, 4}, .1f, .3f, .1f, .2f, .2f},   {.04f, {4, 8}, 0, .2f, 0, .5f, .2f},
@@ -1113,6 +1121,7 @@ static const prod_t PROD[ST_N] = {
     {.04f, {4, 8}, 0, .2f, 0, .3f, .2f},       {.06f, {2, 4}, .2f, .6f, .2f, .1f, .2f},
     {.05f, {2, 4}, .1f, .4f, .1f, .1f, .15f},  {.05f, {4, 8}, .1f, .3f, .1f, .3f, .25f},
 };
+ST_ROWS(PROD);
 /* the programmes' hours: 4-12 are the same three kinds at another hour (1-3 as written). Night: slower, a bigger and
  * darker room, the haze's heads, half time, the chords moved (the tonic to the sixth, most others a third below;
  * the second up to the fourth, so none lands on the seventh's), the brass and marimba softer; morning: a little less slowed, a smaller and brighter room, the tonic
@@ -2001,8 +2010,10 @@ static void linger_stop(void)
  * there already): the shop's hall, the escalator's a little smaller, the lift's a short box. CH 12's a corporate
  * video's bright hall: the graph's shorter (it hurries), the empty slide's longer (its chords and bells in an empty
  * hall). Its lengths are the same for all (slowed deeper, they would not fit) */
-static const float RM_KG[ST_N] = {0.27f, 0.25f, 0.2f, 0, 0, 0, 0.2f, 0.18f, 0.15f, 0.2f, 0.18f, 0.22f};
-static const float RM_KT[ST_N] = {1.6f, 2.0f, 1.2f, 0, 0, 0, 2.4f, 2.0f, 1.0f, 1.8f, 1.5f, 2.2f};
+static const float RM_KG[] = {0.27f, 0.25f, 0.2f, 0, 0, 0, 0.2f, 0.18f, 0.15f, 0.2f, 0.18f, 0.22f};
+ST_ROWS(RM_KG);
+static const float RM_KT[] = {1.6f, 2.0f, 1.2f, 0, 0, 0, 2.4f, 2.0f, 1.0f, 1.8f, 1.5f, 2.2f};
+ST_ROWS(RM_KT);
 static float rm_amt, rm_rt;
 #define RM_MOD 6.0f                              /* the lines' sway (samples): its modes smeared, not a ringing */
 static const float RM_MS[7] = {8.0f, 4.3f, 6.7f, 29.3f, 34.7f, 41.0f, 45.7f};   /* the pre-delay, the diffusers,
@@ -2275,7 +2286,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     muf_t = 0.0f;
     linger_plan = when;
     key_req = 0;
-    st_kind = (ch & 3) * 3 + prog % 3;
+    st_kind = ch * 3 + prog % 3;
     vox_even = st_kind == ST_SONG;
     vox_hum = st_kind == ST_SONG || st_kind == ST_DISC;
     if (rm_on && !(RM_KG[st_kind] > 0.0f))       /* (the record's own room: rings out) */
@@ -2338,7 +2349,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     g_lvl = LVL[st_kind] * HOUR[hour].lvl;
     t_trim = LVT[st_kind][hour];
     g_air = AIR[st_kind];
-    rec_slot = (ch & 3) * 12 + (prog % 12 + 12) % 12;
+    rec_slot = ch * 12 + (prog % 12 + 12) % 12;
     song_make((uint32_t)(ch * 100 + prog + 1) + 7919u * trk[rec_slot], st_cur);
     intro_bar = st_kind == ST_SONG ? 8 : 0;      /* a song that stays: its first verse heard as it is, the hand in
                                                   * from the chorus (a loop may start on it; a key still catches) */
