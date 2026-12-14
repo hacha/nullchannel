@@ -1043,8 +1043,9 @@ typedef struct {
 } style_t;
 enum { ST_SONG, ST_WATER, ST_DISC, ST_HAZE, ST_DIALOGS, ST_DESKTOP, ST_MALL, ST_ESCALATOR, ST_ELEVATOR, ST_CORP,
        ST_CHART, ST_SLIDE, ST_N };
-/* a kind's chorus on its chords (the electric piano, the pad): its share (0: none) */
-static const float ENS_KG[ST_N] = {0.7f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+/* a kind's chorus on its chords (the electric piano, the pad): its share (0: none). The song that stays, the slow jam
+ * by the water, the mall's three: as much */
+static const float ENS_KG[ST_N] = {0.7f, 0.7f, 0, 0, 0, 0, 0.7f, 0.7f, 0.7f, 0, 0, 0};
 static float ens_amt;
 static const style_t STYLE[ST_N] = {
     /* CH 03: a song that stays; a slow jam by the water; a record that skips */
@@ -1083,14 +1084,14 @@ static const float LVL[ST_N] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f
  * power-on; the song's own as they were) */
 static const float LVT[ST_N][4] = {
     {1, 1, 1, 1},
-    {1.023f, 0.970f, 1.059f, 1.251f},
+    {1.015f, 0.965f, 1.049f, 1.232f},
     {0.910f, 0.851f, 0.846f, 0.939f},
     {1.365f, 1.408f, 1.483f, 1.309f},
     {1.372f, 1.238f, 1.431f, 1.432f},
     {1.543f, 1.254f, 1.539f, 1.415f},
-    {1.265f, 1.290f, 1.200f, 1.238f},
-    {1.209f, 1.181f, 1.247f, 1.278f},
-    {1.275f, 1.281f, 1.194f, 1.214f},
+    {1.255f, 1.274f, 1.185f, 1.220f},
+    {1.180f, 1.146f, 1.205f, 1.250f},
+    {1.244f, 1.252f, 1.167f, 1.192f},
     {1.317f, 1.158f, 1.327f, 1.477f},
     {1.415f, 1.367f, 1.339f, 1.714f},
     {1.457f, 1.632f, 1.441f, 1.581f},
