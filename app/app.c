@@ -248,6 +248,10 @@ static void pick(int far, int *ch, int *prog)   /* by chance: another channel an
         *prog = (ui.prog + 1 + (int)(urnd() % (uint32_t)(nc_progs(ui.ch) - 1))) % nc_progs(ui.ch);
     }
 }
+static int osd_on(uint32_t now)                  /* the channel and the programme shown (not over an eye-catch) */
+{
+    return (now < ui.osd_until || nc_static) && now >= ui.ec_until;
+}
 static void tune(int ch, int prog, uint32_t now)
 {
     if (ch != ui.ch)
@@ -868,8 +872,9 @@ static void draw(uint32_t now)
                     stars(p.t);
                 else if (p.hour == 2) {
                     rays(p.t);
-                    if (!pc.cm_at)               /* (the morning's programmes keep a clock in the corner; the
-                                                  * commercials don't) */
+                    if (!pc.cm_at && !osd_on(now))   /* (the morning's programmes keep a clock in the corner;
+                                                  * the commercials don't; the channel's number takes the corner
+                                                  * while it shows) */
                         morning_clock(nc_place(ui.ch, ui.prog), now);
                 }
                 if (pc.card > 0.0f)
@@ -892,25 +897,26 @@ static void draw(uint32_t now)
             }
         }
         glass(y0, 120, &lk);
-        if (band == 0 && (now < ui.osd_until || nc_static) && now >= ui.ec_until) {   /* the channel, green, top
-                                                  * left (after an eye-catch) */
-            int32_t x = jp(JP_CH, 15, 27, 0x000000u, 154);
-            jp_num(JP_N14_0, CH_NUM[ui.ch], 2, x, 27, 0x000000u, 154);
-            x = jp(JP_CH, 14, 26, 0x6dff8au, 256);
-            jp_num(JP_N14_0, CH_NUM[ui.ch], 2, x, 26, 0x6dff8au, 256);
+        if (band == 0 && osd_on(now)) {          /* green: the programme top left, as PRESET is the left knob (its
+                                                  * name under it), the channel top right, as ALGO the right */
+            uint32_t cn = CH_NUM[ui.ch];
+            int32_t x = 226 - JP[JP_CH].w - (JP[JP_N14_0 + (int)(cn / 10u % 10u)].w + 1) -
+                        (JP[JP_N14_0 + (int)(cn % 10u)].w + 1);
+            jp_num(JP_N14_0, cn, 2, jp(JP_CH, x + 1, 27, 0x000000u, 154), 27, 0x000000u, 154);
+            jp_num(JP_N14_0, cn, 2, jp(JP_CH, x, 26, 0x6dff8au, 256), 26, 0x6dff8au, 256);
             if (nc_static || ui.osd_until - now > 1200u) {
-                x = jp(JP_PROG, 15, 45, 0x000000u, 154);
-                jp_num(JP_N11_0, (uint32_t)(ui.prog + 1), 2, x, 45, 0x000000u, 154);
-                x = jp(JP_PROG, 14, 44, 0x6dff8au, 256);
-                jp_num(JP_N11_0, (uint32_t)(ui.prog + 1), 2, x, 44, 0x6dff8au, 256);
+                x = jp(JP_PROG, 15, 27, 0x000000u, 154);
+                jp_num(JP_N11_0, (uint32_t)(ui.prog + 1), 2, x, 27, 0x000000u, 154);
+                x = jp(JP_PROG, 14, 26, 0x6dff8au, 256);
+                jp_num(JP_N11_0, (uint32_t)(ui.prog + 1), 2, x, 26, 0x6dff8au, 256);
             }
             if (now < ui.name_until) {           /* SEL: the programme's name */
                 int nm = JP_KIND_0 + nc_kind(ui.ch, ui.prog);
-                jp(nm, 15, 63, 0x000000u, 154);
-                jp(nm, 14, 62, 0x6dff8au, 256);
+                jp(nm, 15, 45, 0x000000u, 154);
+                jp(nm, 14, 44, 0x6dff8au, 256);
             }
             if (now < ui.saved_until) {          /* SAVE: kept (or forgotten) */
-                int32_t y = now < ui.name_until ? 80 : 62;
+                int32_t y = now < ui.name_until ? 62 : 44;
                 int wd = ui.saved_word == 2 ? JP_CLEARED : JP_SAVED;
                 jp(wd, 15, y + 1, 0x000000u, 154);
                 jp(wd, 14, y, 0x6dff8au, 256);

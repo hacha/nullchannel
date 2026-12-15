@@ -59,7 +59,7 @@ The controls keep the same habits everywhere.
 1. Switch it on and listen. Press nothing for a while, and watch the picture.
 2. Turn ALGORITHM. After a moment of snow, you are on another channel (see [Channels and programmes](#5-channels-and-programmes)).
 3. Turn PRESETS. You are on another programme of the same channel.
-4. Press SEL. The programme's name shows under the number for about 3 seconds.
+4. Press SEL. The programme's name shows under the programme's number for about 3 seconds.
 5. Press FX to open the page and turn K1. You hear the sound change (see [Pages](#7-pages)). Press HOME and the page is gone.
 6. Press OCT+. After a short eye-catch, a programme on another channel begins (see [OCT and the eye-catch](#9-oct-and-the-eye-catch)).
 7. Press SAVE where you like it. Next time you switch on, it starts there (see [SAVE](#10-save)).
@@ -70,16 +70,16 @@ The controls keep the same habits everywhere.
 
 The picture fills the screen. It moves with the music, and goes dark when a song ends.
 
-![The picture of CH 03, programme 1: a bust in profile, a banded setting sun, a glowing grid floor; at the top left, in green, CH03 and 番組01](img/screen-channel.png "CH 03, programme 1")
+![The picture of CH 03, programme 1: a bust in profile, a banded setting sun, a glowing grid floor; in green, 番組01 at the top left and CH03 at the top right](img/screen-channel.png "CH 03, programme 1")
 
 - **The picture.** It is different for each programme (see [Channels and programmes](#5-channels-and-programmes)).
-- **The green number, top left.** The channel and the programme (CH03 / 番組01). It shows for a few seconds each time the channel or the programme changes.
+- **The green numbers, at the top.** The programme at the top left (番組01), the channel at the top right (CH03), as the PRESETS and ALGORITHM knobs sit. They show for a few seconds each time the channel or the programme changes.
 - **The page, along the bottom.** When you open a page such as FX, it appears at the bottom (see [Pages](#7-pages)).
-- **Messages.** Words such as 保存しました (saved) show under the number.
+- **Messages.** Words such as 保存しました (saved) show under the programme's number.
 
-SEL shows the programme's name under the number.
+SEL shows the programme's name under the programme's number.
 
-![The screen after SEL: the programme's name under the number](img/screen-name.png "The programme's name")
+![The screen after SEL: the programme's name under its number, at the top left](img/screen-name.png "The programme's name")
 
 When you turn K1 to K4 with no page open, a short bar shows at the bottom of the screen.
 
@@ -99,7 +99,7 @@ HOME clears everything drawn over the picture (the page, the number, the bar, a 
 | PLAY | Switches the set off and on. Off, the picture shrinks to a line, then a dot, and goes dark, like an old CRT, and the sound stops. Press again to turn it back on. |
 | FX, LFO, ENV, SEQ, ARP, EDIT, GLO | Open a page along the bottom of the screen. The same button again closes it (see [Pages](#7-pages)). |
 | SELECT (the knob) | Turns through the pages. With none open, it opens the last one you used. |
-| SEL (the button) | Shows the programme's name under the number for about 3 seconds. Not the same as SELECT. |
+| SEL (the button) | Shows the programme's name under the programme's number for about 3 seconds. Not the same as SELECT. |
 | HOME | Clears what is drawn over the picture at once: the open page, the number, a knob's bar, a message. What belongs to the broadcast itself (a commercial, the station ident, the test card, the eye-catch) stays. |
 | SAVE | A tap keeps the set as it is. Held for 0.7 seconds, it clears what was kept (see [SAVE](#10-save)). |
 | REC | Catches the music and repeats it (see [Catching (REC)](#8-catching-rec)). |
@@ -130,7 +130,7 @@ A programme plays one song for some minutes. The song ends by fading, by the tap
 
 - **Programmes 1 to 5.** Each kind as it is.
 - **Programmes 6 to 10: night.** Slower, darker, with more echo. The drums go half-time, and the picture has a moon and stars.
-- **Programmes 11 to 15: morning.** A little brighter. Warm light comes from the upper left, and a clock sits at the upper right, like a morning show.
+- **Programmes 11 to 15: morning.** A little brighter. Warm light comes from the upper left, and a clock sits at the upper right, like a morning show (hidden while the channel's number shows).
 - **Programmes 16 to 20: the broadcast's end.** Far and dull. Thin snow lies over the picture, and now and then the signal weakens for a moment. The shops are closed, and the office has finished for the day.
 
 At night, in the morning and at the broadcast's end, something comes on between songs, depending on the hour. It may also come on as you arrive at a programme.
@@ -375,9 +375,9 @@ SAVE does two things, depending on how you press it.
 
 **Tap.** As you let go, it keeps the set as it is: the channel, the programme, the pages' values, and what K1 to K4 moved with no page open. It replaces what was kept before.
 
-保存しました (saved) shows under the number, and SAVE lights for a moment. Next time you switch on, it starts there.
+保存しました (saved) shows under the programme's number, and SAVE lights for a moment. Next time you switch on, it starts there.
 
-![The screen after saving: 保存しました under the number](img/screen-saved.png "保存しました")
+![The screen after saving: 保存しました under the programme's number](img/screen-saved.png "保存しました")
 
 **Hold for 0.7 seconds.** What was kept is cleared at that moment (保存を消しました, "the save was cleared", shows). The next power-on starts at CH 03, programme 1.
 
