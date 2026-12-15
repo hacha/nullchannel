@@ -1,0 +1,109 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 hacha
+ * NULL CHANNEL's site, as its screen late at night: a dark violet ground, the boot's pink name and cyan line, the
+ * channel's green number, a sunset's band from pink to cyan; pale type. Put last in every page's <head> by
+ * app/site/theme.py, over fm1-base's paper (whatever the system's light or dark). */
+:root, :root:not([data-theme="light"]), :root[data-theme="dark"], :root[data-theme="light"] {
+  --nc-ground: #07060b; --nc-sheet: #14111d; --nc-rule: #2f2940; --nc-ink: #ece6f2; --nc-muted: #a9a1b8;
+  --nc-violet: #9a7ce0; --nc-pink: #ff9ad5; --nc-cyan: #7ef0ff; --nc-green: #6dff8a;
+  --nc-pink-t: rgba(255, 154, 213, .13); --nc-on-pink: #1c0614;
+  --nc-band: linear-gradient(90deg, var(--nc-pink), var(--nc-violet) 50%, var(--nc-cyan));
+  /* the manual and the front page */
+  --paper: var(--nc-ground) !important; --sheet: var(--nc-sheet) !important; --rule: var(--nc-rule) !important;
+  --ink: var(--nc-ink) !important; --muted: var(--nc-muted) !important;
+  --hot: var(--nc-pink) !important; --hot-t: var(--nc-pink-t) !important; --hot-ink: var(--nc-pink) !important;
+  --cool: var(--nc-cyan) !important; --cool-t: var(--nc-sheet) !important;
+  /* the installer */
+  --bg: var(--nc-ground) !important; --fg: var(--nc-ink) !important; --dim: var(--nc-muted) !important;
+  --accent: var(--nc-pink) !important; --on-accent: var(--nc-on-pink) !important; --focus: var(--nc-cyan) !important;
+  --bad: #ff7d6b !important;
+  /* the emulator */
+  --ground: var(--nc-ground) !important; --card: var(--nc-sheet) !important; --teal: var(--nc-pink) !important;
+  color-scheme: dark !important;
+}
+html { background: var(--nc-ground); }
+body { font-family: "IBM Plex Sans", "Noto Sans JP", "Helvetica Neue", Arial, sans-serif; }
+:lang(ja) body, body:lang(ja) { font-family: "IBM Plex Sans", "Noto Sans JP", "Hiragino Sans", sans-serif; line-height: 1.8; }
+h1, h2, h3, .site .home, th { font-family: "Barlow Semi Condensed", "Noto Sans JP", "Helvetica Neue", Arial, sans-serif; }
+h2 .num { font-family: "Barlow Semi Condensed", ui-monospace, monospace; }
+
+/* the width follows the window; the contents beside the text when there is room */
+main, .page > .site { max-width: 60rem; }
+/* the text: a little larger on a wider window, but a line no longer than the eye takes in one sweep (about 80
+   letters, 38 Japanese characters); pictures and tables keep the column's whole width. Short paragraphs, air
+   between them. */
+main { font-size: clamp(1rem, .86rem + .32vw, 1.18rem); }
+p, li { max-width: 40em; }
+:lang(ja) p, :lang(ja) li { max-width: 38em; }
+main p { margin: 0 0 1.15em; }
+main li { margin: .55em 0; }
+main li > p { margin: 0 0 .55em; }
+main li > p:last-child { margin-bottom: 0; }
+main li > ul, main li > ol { margin: .4em 0 .2em; }
+.page { max-width: 72rem; margin: 0 auto; }
+
+/* the band: the title, the rules, the header's line; the first words larger */
+main > p.lede { font-size: 1.14em; line-height: 1.7; color: #fff; max-width: 38em; }
+:lang(ja) main > p.lede { font-size: 1.07em; line-height: 1.9; max-width: 36em; }
+h1 { background: var(--nc-band); -webkit-background-clip: text; background-clip: text; color: transparent;
+     font-size: clamp(2.2rem, 5vw, 3.2rem); letter-spacing: .04em; }
+.site { border-bottom: 2px solid transparent !important; border-image: var(--nc-band) 1; }
+.site .home { letter-spacing: .1em; text-transform: uppercase; }
+h2 { border-top: 1px solid var(--nc-rule) !important; position: relative; letter-spacing: .03em; }
+h2::before { content: ""; position: absolute; left: 0; top: -1px; width: 4.5rem; height: 2px; background: var(--nc-band); }
+h2 .num { color: var(--nc-cyan); margin-right: .55em; }
+main > h2 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); margin-top: 3.2rem; padding-top: 1.1rem; }
+main > h3 { font-size: 1.2rem; margin-top: 2.2rem; }
+h3 { color: var(--nc-pink); letter-spacing: .03em; }
+h4 { color: var(--nc-cyan); letter-spacing: .03em; margin: 1.6rem 0 .4rem; }
+li::marker { color: var(--nc-violet); }
+strong { color: #fff; }
+em { color: var(--nc-cyan); font-style: normal; font-weight: 600; }
+a { color: var(--nc-ink); text-decoration-color: var(--nc-pink); }
+main a, header nav a { color: var(--nc-pink); }
+a:hover { background: var(--nc-pink-t); }
+.site nav a[aria-current] { color: var(--nc-cyan); }
+.site nav a[hreflang] { border: 1px solid var(--nc-rule); border-radius: 3px; padding: 0 .45em; text-decoration: none; }
+.site nav a[hreflang]:hover { border-color: var(--nc-pink); }
+code { color: var(--nc-green); background: var(--nc-sheet); }
+th { color: var(--nc-muted); border-bottom: 1px solid var(--nc-violet) !important; letter-spacing: .08em; }
+td:first-child { color: #fff; font-weight: 600; }
+tbody tr:hover td { background: rgba(255, 255, 255, .03); }
+
+/* the screen as it shows on the FM-1: its pixels, a thin frame */
+figure.shot img { width: 480px; image-rendering: pixelated; border-radius: 2px;
+                  box-shadow: 0 0 0 1px var(--nc-rule), 0 0 28px rgba(154, 124, 224, .16); }
+figcaption { max-width: 480px; color: var(--nc-muted); }
+.figs { gap: 24px; }
+img { max-width: 100%; height: auto; }
+
+/* the contents: in the text on a narrow window, beside it on a wide one */
+nav.contents { background: var(--nc-sheet); border-radius: 6px; padding: .2rem 1.2rem .4rem; margin: 1rem 0 0; }
+nav.contents h2 { border: 0 !important; margin-top: .8rem; padding-top: 0; font-size: 1rem; color: var(--nc-muted); }
+nav.contents h2::before { display: none; }
+nav.contents li::marker { color: var(--nc-cyan); }
+nav.contents a { text-decoration: none; color: var(--nc-ink); }
+nav.contents a:hover { color: var(--nc-pink); }
+aside.toc { display: none; }
+@media (min-width: 1180px) {
+  .page.has-toc { display: grid; grid-template-columns: 14rem minmax(0, 1fr); column-gap: 3rem; }
+  .page.has-toc > .site { grid-column: 1 / -1; max-width: none; width: 100%; }
+  .page.has-toc > main { grid-column: 2; margin: 0; }
+  .page.has-toc main nav.contents { display: none; }
+  aside.toc { display: block; grid-column: 1; grid-row: 2; position: sticky; top: 1.5rem; align-self: start;
+              max-height: calc(100vh - 3rem); overflow-y: auto; font-size: .9rem; }
+  aside.toc h2 { font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--nc-muted); margin: 0 0 .6rem; }
+  aside.toc ol { list-style: none; padding: 0; margin: 0; border-left: 1px solid var(--nc-rule); }
+  aside.toc li { margin: 0; }
+  aside.toc a { display: block; padding: .28rem 0 .28rem .9rem; margin-left: -1px; border-left: 2px solid transparent;
+                color: var(--nc-muted); text-decoration: none; line-height: 1.35; }
+  aside.toc a:hover { color: var(--nc-ink); background: none; }
+  aside.toc a.here { color: var(--nc-ink); border-left-color: var(--nc-pink); }
+  aside.toc .n { color: var(--nc-cyan); font-family: "Barlow Semi Condensed", monospace; margin-right: .5em; }
+}
+
+/* the emulator's own colours */
+.start button { background: var(--nc-pink) !important; color: var(--nc-on-pink) !important; }
+.held .btnface, .held .keyface { stroke: var(--nc-pink) !important; }
+.latched .btnface, .latched .keyface { stroke: var(--nc-violet) !important; }
+.hit:focus-visible { outline-color: var(--nc-cyan) !important; box-shadow: 0 0 0 6px var(--nc-ground) !important; }

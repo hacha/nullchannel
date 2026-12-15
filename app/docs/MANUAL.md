@@ -1,0 +1,402 @@
+# NULL CHANNEL
+
+[日本語](MANUAL.ja.md)
+
+NULL CHANNEL is firmware that turns the M-VAVE FM-1 into a television that is always on. Slow, washed-out music you seem to have heard somewhere plays without end, with pictures on the small screen. A late-night vaporwave station.
+
+You never need to play the keys. Everything you hear is made on the device itself; no recordings are used.
+
+## Contents
+
+1. Installation
+2. Power-on
+3. The screen
+4. Controls
+5. Channels and programmes
+6. What the set does by itself
+7. Pages
+8. Catching (REC)
+9. OCT and the eye-catch
+10. SAVE
+11. The screen on a computer
+12. Licence
+
+---
+
+## 1. Installation
+
+This is a development build. Build it from the source and write it to the FM-1: connect the FM-1 by USB and run `./install.sh`. It builds, then writes.
+
+`./install.sh --info` shows the identity of the connected FM-1.
+
+NULL CHANNEL keeps only its own settings and one saved state. It doesn't read what the stock firmware saved, so back that up first.
+
+You install it at your own risk. To go back to the stock firmware, use M-VAVE's own firmware file through fm1-base's installer.
+
+---
+
+## 2. Power-on
+
+Switch the FM-1 on. For about 3 seconds the screen shows snow with NULL CHANNEL and うつろみ専門放送 (a station for drifting minds). Then the channel appears and the sound starts by itself. You don't need to press PLAY.
+
+![The start-up screen: snow, with NULL CHANNEL in pink letters and うつろみ専門放送 in pale blue over it](img/screen-start.png "Power-on")
+
+It starts where you last kept it with [SAVE](#10-save). If nothing is kept, it starts at CH 03, programme 1.
+
+### A few things to know
+
+The controls keep the same habits everywhere.
+
+- **Each button does what is printed on it.** Press FX and the FX page opens; press SAVE and it saves.
+- **When a page is open, K1 to K4 turn four plain values.** Their names and values show along the bottom of the screen. With no page open, K1 to K4 move something you can't see (see [Controls](#4-controls)).
+- **SELECT (the knob) turns through the pages. SEL (the button) shows the programme's name.** The names are alike, but they are different controls.
+- **HOME clears whatever is drawn over the picture.**
+- **No button needs to be held with another.**
+- **MASTER is the volume.** There is no volume in the settings.
+
+### Your first five minutes
+
+1. Switch it on and listen. Press nothing for a while, and watch the picture.
+2. Turn ALGORITHM. After a moment of snow, you are on another channel (see [Channels and programmes](#5-channels-and-programmes)).
+3. Turn PRESETS. You are on another programme of the same channel.
+4. Press SEL. The programme's name shows under the number for about 3 seconds.
+5. Press FX to open the page and turn K1. You hear the sound change (see [Pages](#7-pages)). Press HOME and the page is gone.
+6. Press OCT+. After a short eye-catch, a programme on another channel begins (see [OCT and the eye-catch](#9-oct-and-the-eye-catch)).
+7. Press SAVE where you like it. Next time you switch on, it starts there (see [SAVE](#10-save)).
+
+---
+
+## 3. The screen
+
+The picture fills the screen. It moves with the music, and goes dark when a song ends.
+
+![The picture of CH 03, programme 1: a bust in profile, a banded setting sun, a glowing grid floor; at the top left, in green, CH03 and 番組01](img/screen-channel.png "CH 03, programme 1")
+
+- **The picture.** It is different for each programme (see [Channels and programmes](#5-channels-and-programmes)).
+- **The green number, top left.** The channel and the programme (CH03 / 番組01). It shows for a few seconds each time the channel or the programme changes.
+- **The page, along the bottom.** When you open a page such as FX, it appears at the bottom (see [Pages](#7-pages)).
+- **Messages.** Words such as 保存しました (saved) show under the number.
+
+SEL shows the programme's name under the number.
+
+![The screen after SEL: the programme's name under the number](img/screen-name.png "The programme's name")
+
+When you turn K1 to K4 with no page open, a short bar shows at the bottom of the screen.
+
+HOME clears everything drawn over the picture (the page, the number, the bar, a message) at once.
+
+---
+
+## 4. Controls
+
+| Control | What it does |
+| --- | --- |
+| MASTER | The volume, as on the stock firmware. There is no volume in the settings. |
+| ALGORITHM | Turns the channel. Between channels there is a moment of snow (see [Channels and programmes](#5-channels-and-programmes)). |
+| PRESETS | Turns the programme within the channel. No snow. |
+| K1 to K4 | With no page open, they move something in the sound that you can't see. Each turn shows a short bar at the bottom. A knob has no fixed meaning, and what it does drifts slowly over time. It may make the sound sink, linger, go far or wear. With a page open, they are that page's four values (see [Pages](#7-pages)). |
+| The keys | A key may make the tape catch somewhere, or do nothing at all. The picture slips for a moment. They don't play notes. |
+| PLAY | Switches the set off and on. Off, the picture shrinks to a line, then a dot, and goes dark, like an old CRT, and the sound stops. Press again to turn it back on. |
+| FX, LFO, ENV, SEQ, ARP, EDIT, GLO | Open a page along the bottom of the screen. The same button again closes it (see [Pages](#7-pages)). |
+| SELECT (the knob) | Turns through the pages. With none open, it opens the last one you used. |
+| SEL (the button) | Shows the programme's name under the number for about 3 seconds. Not the same as SELECT. |
+| HOME | Clears what is drawn over the picture at once: the open page, the number, a knob's bar, a message. What belongs to the broadcast itself (a commercial, the station ident, the test card, the eye-catch) stays. |
+| SAVE | A tap keeps the set as it is. Held for 0.7 seconds, it clears what was kept (see [SAVE](#10-save)). |
+| REC | Catches the music and repeats it (see [Catching (REC)](#8-catching-rec)). |
+| OCT+ | Jumps to a random programme on another channel (see [OCT and the eye-catch](#9-oct-and-the-eye-catch)). |
+| OCT- | Jumps to another programme on this channel. |
+
+No control is held together with another. The only hold is SAVE.
+
+Now and then a key's light comes on faintly, stays a while and goes (you can turn this off with 明かり on [GLO](#glo)). A page's button is lit while its page is open. REC is lit while it catches, and SAVE for a moment after saving.
+
+---
+
+## 5. Channels and programmes
+
+ALGORITHM is the dial. From low to high it goes CH 02, CH 03, CH 06, CH 09, CH 12, CH 62, and after the last it wraps to the first.
+
+When you change channel, a moment of snow shows, like an old TV, and then the programme. The programme number stays as it was (the same hour and the same place in the channel).
+
+PRESETS turns the programme within a channel, without snow. Each channel has 20 programmes (番組01 to 番組20).
+
+A channel's five kinds of programme come back at four [hours](#the-four-hours). Programmes 1 to 5 are the kinds as they are; 6 to 10, 11 to 15 and 16 to 20 are the same kinds at other hours.
+
+A programme plays one song for some minutes. The song ends by fading, by the tape stopping, or by melting, and then the next song of the same kind begins. The songs are made by the set; it isn't playing recordings.
+
+### The four hours
+
+- **Programmes 1 to 5: daytime.** Each kind as it is.
+- **Programmes 6 to 10: night.** Slower, darker, with more echo. The drums go half-time, and the picture has a moon and stars.
+- **Programmes 11 to 15: morning.** A little brighter. Warm light comes from the upper left, and a clock sits at the upper right, like a morning show.
+- **Programmes 16 to 20: the broadcast's end.** Far and dull. Thin snow lies over the picture, and now and then the signal weakens for a moment. The shops are closed, and the office has finished for the day.
+
+At night, in the morning and at the broadcast's end, something comes on between songs, depending on the hour. It may also come on as you arrive at a programme.
+
+- **Night.** A station ident. Bells rise slowly, and a chord stays. The picture is an orbit around nothing, or a radio tower, with the station's name.
+- **Morning.** A short commercial. The picture is an empty pedestal (with a NEW badge), a floating sphere or a morning window, and it ends with a little sung "la la la laa".
+
+  Instead of a commercial, there may be a weather forecast: きょうの天気 (today's weather) for 朝・昼・夜 (morning, noon, night). Only the night's weather is one of しずか (quiet), なつかしい (nostalgic) or とおい (far).
+- **The broadcast's end.** In the silence, a test card (colour bars or a circle pattern) with 本日の放送は終了しました (today's broadcast has ended).
+
+![CH 03, programme 6, at night: a thin moon instead of the sun, stars in the dark sky, the bust pale blue](img/screen-night.png "Night")
+
+![CH 03, programme 11, in the morning: light slanting in from the upper left, the bust rose-coloured, a clock reading 6:52 at the upper right](img/screen-morning.png "Morning")
+
+![CH 03, programme 16, at the broadcast's end: blue-green colours, the sun sunk to a trace on the horizon, thin snow over everything](img/screen-end.png "The broadcast's end")
+
+### The channels
+
+Each channel has five kinds. The numbers below are the daytime programmes. The same kind at night is +5, in the morning +10, and at the broadcast's end +15.
+
+Some pictures answer the sound. Bells sparkle, and the elevator rises floor by floor with its chime.
+
+**CH 02.** A big room that echoes.
+
+1. こだまの部屋・歌 (The echoing room: voice)
+2. こだまの部屋・サックス (The echoing room: sax)
+3. こだまの部屋・エレピ (The echoing room: electric piano)
+4. 逆回しのこだま (The echo reversed)
+5. 壁の向こうの部屋の歌 (The song in the room beyond the wall)
+
+**CH 03.** NULL CHANNEL's face, mostly slowed songs.
+
+1. ずっといる歌 (The song that stays)
+2. 水面とイルカ (Water and dolphins)
+3. 回る円盤 (The turning disc)
+4. 夜の高速道路 (The highway at night)
+5. 夢の中で思い出せない歌 (The song you can't recall in a dream)
+
+**CH 06.** Computer screens, and haze.
+
+1. もやの中の層 (Layers in the haze)
+2. 連なるダイアログ (Dialogs in a row)
+3. 雲のデスクトップ (A desktop of clouds)
+4. 誰も見ていないスクリーンセーバー (A screensaver no one watches)
+5. 終わらない読み込み (A loading that never ends)
+
+**CH 09.** A shopping mall with no one in it.
+
+1. 遠くの店 (The distant shop)
+2. エスカレーター (Escalator)
+3. エレベーター (Elevator)
+4. 閉店後の駐車場の屋上 (The roof of the car park after closing)
+5. 噴水だけが動いている吹き抜け (An atrium where only the fountain moves)
+
+**CH 12.** A company, an office.
+
+1. ありもしない会社 (A company that isn't there)
+2. 上がり続けるグラフ (The chart that keeps rising)
+3. 中身のないスライド (Slides with nothing in them)
+4. いつまでも続く電話の保留音 (A phone's hold music, forever)
+5. 誰も来ない受付の午後 (Reception, an afternoon no one comes)
+
+**CH 62.** Endings that don't end.
+
+1. 終わらない最後の和音 (The last chord that won't end)
+2. 水の底の合唱 (A choir under the water)
+3. 眠りかけのラジオ (A radio falling asleep)
+4. 止まりかけのオルゴール (A music box nearly stopping)
+5. エンドロールのあとの客席 (The seats after the end credits)
+
+---
+
+## 6. What the set does by itself
+
+The music is slowed and worn like an old tape. It wavers, and sometimes it catches.
+
+Without your touching anything, the set does the following. How often depends on the programme and on the [SEQ](#seq) page.
+
+- **Loops.** A few bars are played again, several times.
+- **Chops.** Two bars, cut and repeated over and over.
+- **Fragments.** The tape stays on one piece: a stutter, silence, reversed, slower still, or stretched.
+- **Muffling.** A loop begins muffled, as if through a wall, and opens up.
+- **Songs ending.** After some minutes a song ends, and the next song of the same kind begins.
+
+The picture follows the music. It runs at the music's speed, and when a loop repeats bars, the picture goes back too (a line of noise runs up the screen). It darkens when a song ends, and slips sideways when the tape catches.
+
+Left alone, the set also changes channel or programme now and then (ひとりでに on [GLO](#glo)). You can also let it move the pages' values by itself (気まぐれ on [GLO](#glo)).
+
+---
+
+## 7. Pages
+
+Seven pages open along the bottom of the screen: FX, LFO, ENV, SEQ, ARP, EDIT and GLO.
+
+![The FX page open along the bottom: four columns, each with a name and a bar](img/screen-fx.png "FX 質感")
+
+A page opens with its button or with SELECT. Its title shows at the top (for example FX 質感 (texture)). Each of K1 to K4 has one column, with a name and a bar.
+
+The small mark on a bar shows where that value starts (its default). Turn the value back to the mark and it stops there exactly.
+
+A page closes when you press the same button again, press HOME, or leave it untouched for 8 seconds. While a page is open, the set doesn't change channel by itself.
+
+A row of small dots shows which of the 7 pages is open.
+
+The pages' values are kept only by SAVE. Otherwise each power-on starts with the defaults. The values apply to every channel.
+
+Sound values act at once and smoothly. ループ (loops), 刻み (chops) and 断片 (fragments) act from the next loop, and 遅さ (slowness) from the next bar.
+
+Most values also show in the picture, mostly as you raise them above the default. Each page below says how, after its table.
+
+### FX
+
+FX 質感 (texture) is the texture of the tape.
+
+| Knob | Name | What it does |
+| --- | --- | --- |
+| K1 | ざらつき (grit) | Makes the sound coarser. It starts a little lo-fi. |
+| K2 | 歪み (drive) | Saturation, as if from tape. |
+| K3 | 狭さ (narrowness) | Cuts the lows and highs, like a cassette. |
+| K4 | ちり (dust) | Crackle and hiss. |
+
+In the picture, ざらつき gives fewer colours and bigger pixels, 歪み stronger colour, 狭さ makes colour smear sideways, and ちり scatters white specks.
+
+### LFO
+
+LFO ゆれ (wavering) is the sound's wavering.
+
+| Knob | Name | What it does |
+| --- | --- | --- |
+| K1 | 深さ (depth) | The slow wow. |
+| K2 | 細かさ (fineness) | The fast flutter. |
+| K3 | 漂い (drift) | A very slow drift. |
+| K4 | 引っかかり (catch) | How often the tape catches (also at a loop's seam). |
+
+In the picture, 深さ makes the rows wave, 細かさ gives a fine trembling, and 漂い makes the whole picture drift left and right. 引っかかり sets how far the picture tears when the tape catches.
+
+### ENV
+
+ENV 部屋 (room) is the room the sound is in.
+
+| Knob | Name | What it does |
+| --- | --- | --- |
+| K1 | 響き (reverb) | The reverb. |
+| K2 | 遠さ (distance) | How far the sound is. The farther, the darker. |
+| K3 | 広がり (width) | How wide the sound is. At 0 it is mono. |
+| K4 | 霞 (haze) | The tape's hazy echo. |
+
+In the picture, 響き leaves a trail to the right. Raise 遠さ for fog, lower it for a little sharper picture. Raise 広がり and red and blue part; lower it and the picture goes grey (at 0, black and white, and the sound mono). 霞 makes the dark parts float up in pale violet.
+
+### SEQ
+
+SEQ 流れ (flow) sets how often the three things in [What the set does by itself](#6-what-the-set-does-by-itself) happen, and the slowness.
+
+| Knob | Name | What it does |
+| --- | --- | --- |
+| K1 | ループ (loop) | How often loops happen. |
+| K2 | 刻み (chop) | How often chops happen. |
+| K3 | 断片 (fragment) | How often fragments happen. |
+| K4 | 遅さ (slowness) | The playing speed, within about ±20 %. |
+
+### ARP
+
+ARP こぼれ (spill) lets the bar's chord spill out as a broken chord.
+
+| Knob | Name | What it does |
+| --- | --- | --- |
+| K1 | こぼれ (spill) | How often the chord spills. It starts at 0: never. |
+| K2 | 速さ (speed) | How fast it spills, from one note a beat to very fast. |
+| K3 | 高さ (height) | The register of the spilled notes. |
+| K4 | 余韻 (tail) | How long the notes ring. |
+
+The spilled notes use the programme's own instrument (electric piano, vibraphone, bells, marimba or music box, depending on the programme). They go up, down, or up and back. The song itself isn't changed; the spill is only added, and it never pushes the song's own notes out. It goes into a [REC](#8-catching-rec) loop too.
+
+### EDIT
+
+EDIT 画面 (picture) changes only the picture. The sound doesn't change.
+
+| Knob | Name | What it does |
+| --- | --- | --- |
+| K1 | 明るさ (brightness) | The picture's brightness. |
+| K2 | 色 (colour) | How strong the colour is. At 0 it is grey. |
+| K3 | にじみ (smear) | Colours bleed sideways. It starts at 0. |
+| K4 | 走査線 (scan lines) | The scan lines. |
+
+At the start marks the picture is as it always was.
+
+### GLO
+
+GLO is the page of settings.
+
+![The GLO page open](img/screen-glo.png "GLO")
+
+| Knob | Name | Choices | Default |
+| --- | --- | --- | --- |
+| K1 | ひとりでに (by itself) | しない / まれに / ときどき / よく (never / rarely / sometimes / often) | ときどき |
+| K2 | 気まぐれ (whim) | しない / まれに / ときどき / よく | しない |
+| K3 | 明かり (lights) | する / しない (on / off) | する |
+
+These settings are kept when the GLO page closes, with no need for SAVE, and they stay after you switch off.
+
+**ひとりでに.** How often the set changes channel or programme when left alone. Touching anything delays the next change. It never changes while a page is open or while REC is holding, and in the middle of a loop or a fragment it waits for it to finish.
+
+**気まぐれ.** How often the set slowly moves one or two of the pages' values by itself. Every value moves near its default, and often back to it.
+
+It doesn't begin until 20 seconds after you last touched anything, and it stops when you open a page. It leaves alone a value you have turned far.
+
+**明かり.** Whether the keys' lights come on faintly now and then.
+
+Above the settings, 負荷 (load) shows numbers for how busy the set is. They are for checking; you can ignore them.
+
+---
+
+## 8. Catching (REC)
+
+REC catches the music that is playing.
+
+Press it, and from the next bar it records 2 to 8 bars (from a few seconds to about 16) and plays them over and over until you press REC again. After the second press, the pass now playing is the last. REC is lit while it waits and while it holds.
+
+It catches the music as it sounds: without chops, catches or muffling. If the set is already looping, REC keeps that loop going.
+
+Changing channel or programme lets the catch go. While it is held, the set doesn't change channel by itself.
+
+---
+
+## 9. OCT and the eye-catch
+
+OCT+ jumps to a random programme on another channel. OCT- jumps to another programme on this channel.
+
+Either way, an eye-catch comes first: a short card, like the one between TV programmes, with a short jingle. Then the programme begins. There is no snow.
+
+![One of the eye-catch cards: a cassette tape on pale rose, NULL CHANNEL below](img/screen-eyecatch.png "An eye-catch")
+
+The previous programme's sound stops for the card. Press again during the eye-catch and it picks again and starts over.
+
+There are 8 cards: a banded sun, turning shapes, a loading window, a cassette tape, a set showing itself in its own screen, a flower in a vase with しばらくお待ちください (please wait a moment), a moon with clouds drifting by, and a turning globe of lines. The same card never comes twice running. There are 6 jingles.
+
+---
+
+## 10. SAVE
+
+SAVE does two things, depending on how you press it.
+
+**Tap.** As you let go, it keeps the set as it is: the channel, the programme, the pages' values, and what K1 to K4 moved with no page open. It replaces what was kept before.
+
+保存しました (saved) shows under the number, and SAVE lights for a moment. Next time you switch on, it starts there.
+
+![The screen after saving: 保存しました under the number](img/screen-saved.png "保存しました")
+
+**Hold for 0.7 seconds.** What was kept is cleared at that moment (保存を消しました, "the save was cleared", shows). The next power-on starts at CH 03, programme 1.
+
+The settings on GLO are kept without SAVE (see [GLO](#glo)).
+
+---
+
+## 11. The screen on a computer
+
+You can show the FM-1's screen and panel in a browser on a computer. Connect the FM-1 by USB and, in NULL CHANNEL's folder, run `./mirror.sh`. It opens in Chrome or Edge (it uses Web MIDI).
+
+You can also run it in the browser alone. Run `./build.sh --web`, then `./serve.sh`, and open http://localhost:8000/.
+
+---
+
+## 12. Licence
+
+NULL CHANNEL is GPL-3.0-only as a whole.
+
+The plate reverb (`app/dsp/plate.c`) and `build.sh` come from AMB-1 by Charles Vestal, under MPL-2.0. `base/` is fm1-base by Charles Vestal, built on felucca-bsp from Felucca by Leo Kuroshita, under MPL-2.0.
+
+The fonts are Barlow Semi Condensed and Terminus (OFL 1.1). The Japanese lines are drawn from Noto Sans JP (OFL 1.1) into bitmaps. JieLi SDK files are read at build time (Apache-2.0) and none are kept in the source.
+
+M-VAVE and FM-1 are trademarks of their owners. NULL CHANNEL is independent firmware. It never enables Bluetooth or Wi-Fi. See LICENSING.md.
