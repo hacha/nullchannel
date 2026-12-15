@@ -1079,8 +1079,9 @@ static void pv_set(int id, float v)
 static void tweak(uint32_t now)
 {
     static const float GAP[4] = {0, 240, 90, 35};   /* seconds between, about */
-    static const float SPAN[NPV] = {.3f, .25f, .3f, .3f, .3f, .3f, .3f, .3f, .3f, .25f, .3f, .3f, .3f, .3f, .3f, .2f,
-                                    .5f, .3f, .25f, .3f, .12f, .25f, .35f, .2f};   /* how far from where it starts */
+    static const float SPAN[NPV] = {.3f, .25f, .3f, .3f, .3f, .3f, .3f, .3f, .3f, .25f, .3f, .3f, .3f, .3f, .3f, .12f,
+                                    .5f, .3f, .25f, .3f, .12f, .25f, .35f, .2f};   /* how far from where it starts
+                                                  * (the slowness least: the engine takes it a bar at a time) */
     int i;
     if (!set.tweak || !ui.on || ui.boot_until || ui.page >= 0) {   /* (what moves stops where it is) */
         for (i = 0; i < TW_N; i++)
@@ -1129,6 +1130,8 @@ static void tweak(uint32_t now)
             tw.to[i] = fm_clampf(to, lo, hi);
             tw.t0[i] = now;
             tw.len[i] = 20000u + urnd() % 25000u;
+            if (id == NC_P_SLOW)                 /* (and slowest: a step a bar under a tenth of a semitone) */
+                tw.len[i] *= 2u;
             tw.begun++;
         }
     }
