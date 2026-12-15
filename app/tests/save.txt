@@ -81,7 +81,7 @@ expect saved_word 1
 power
 wait 500
 expect ch 2
-# SAVE held also puts GLO's settings back as they start (kept at once: after a power-on too)
+# SAVE held forgets GLO's settings too, but changes nothing now: they start as they start at the next power-on
 tap GLO
 turn K1 -20 12
 turn K2 -20 12
@@ -93,17 +93,32 @@ expect lights 0
 press SAVE
 wait 800
 expect saved_word 2
-expect autozap 4
-expect tweak 4
-expect lights 4
+expect autozap 0
+expect tweak 0
+expect lights 0
 release SAVE
 tap GLO
 wait 50
-expect autozap 4
-expect tweak 4
-expect lights 4
+expect autozap 0
+expect tweak 0
+expect lights 0
 power
 wait 500
 expect autozap 4
 expect tweak 4
 expect lights 4
+# a GLO value changed after the long press is kept as shown
+tap GLO
+turn K1 -20 12
+tap GLO
+press SAVE
+wait 800
+release SAVE
+tap GLO
+turn K3 -20 12
+tap GLO
+power
+wait 500
+expect autozap 0
+expect tweak 4
+expect lights 0

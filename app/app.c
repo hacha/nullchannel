@@ -9,10 +9,10 @@
  * settings (and the load): while one is open, K1..K4 set its four things plainly, SELECT turns through the pages, and
  * the page's button is lit; left a while, it closes. HOME takes away at once what is drawn over the picture, or
  * (nothing there) shows the programme and the channel, as a change of either does: the programme's number and name top
- * left, the channel's top right. SAVE keeps the set as it is, and a power-on starts there; SAVE held forgets it (a
- * power-on at CH 03 again) and puts GLO's settings back as they start. REC catches the bars from the next and plays
- * them over till pressed again. OCT+ goes to a channel and a programme by chance, OCT- to another programme of this
- * channel, an eye-catch between.
+ * left, the channel's top right. SAVE keeps the set as it is, and a power-on starts there; SAVE held forgets it, GLO's
+ * settings with it: a power-on at CH 03 again, GLO's settings as they start; nothing changes now. REC catches the
+ * bars from the next and plays them over till pressed again. OCT+ goes to a channel and a programme by chance, OCT- to
+ * another programme of this channel, an eye-catch between.
  * Left alone, the set changes channel by itself (GLO, K1: how often); touched, less often; never while a page is
  * open. On a whim (GLO, K2: how much) it moves the pages' settings too, a few at a time, slowly, not far from where
  * each starts. The keys light now and then, each channel its own way (GLO, K3: how much). */
@@ -443,11 +443,13 @@ static void input(uint32_t now)
     }
     if (ui.save_wait && (b >> B_SAVE & 1u) && now - ui.save_at >= 700u) {   /* held: what was kept, forgotten (a
                                                   * power-on at CH 03), at once */
+        settings_t keep = set;
         ui.save_wait = 0;
-        settings_defaults();                     /* (GLO's settings back as they start, kept at once: so a closing GLO
-                                                  * has nothing old to write back) */
+        settings_defaults();                     /* (GLO's settings as they start, stored for the next power-on only:
+                                                  * what is set now stays; a closing GLO has nothing old to save) */
         ui.set_dirty = 0;
         plat_store_save(OBJ_SETTINGS, &set, sizeof set);
+        set = keep;
         if (plat_store_save(OBJ_SAVED, &ui, 0) == 0)   /* (an empty object: none) */
             save_said(2, now);
     }

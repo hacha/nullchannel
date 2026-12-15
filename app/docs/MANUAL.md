@@ -360,7 +360,7 @@ GLO is the page of settings.
 
 On screen, 0 shows as しない. Otherwise a row of 8 notches rising from left to right is lit up to the setting, with a small mark under the default.
 
-These settings are kept when the GLO page closes, with no need for SAVE, and they stay after you switch off. Holding SAVE puts them all back to their starting values (see [SAVE](#10-save)).
+These settings are kept when the GLO page closes, with no need for SAVE, and they stay after you switch off. Holding SAVE makes them all start at their starting values from the next power-on (see [SAVE](#10-save)).
 
 **ひとりでに.** How often the set changes channel or programme when left alone. 1 is about once in five minutes; 8 is every ten-odd seconds.
 
@@ -423,7 +423,7 @@ SAVE does two things, depending on how you press it.
 
 **Hold for 0.7 seconds.** What was kept is cleared at that moment (保存を消しました, "the save was cleared", shows). The next power-on starts at CH 03, programme 1.
 
-GLO's settings go back to their starting values too. They apply at once, and they are the same at the next power-on.
+GLO's settings too start at their starting values from the next power-on. Until then they stay as they are.
 
 The settings on GLO are kept without SAVE (see [GLO](#glo)).
 
