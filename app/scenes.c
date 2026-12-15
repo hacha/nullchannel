@@ -2489,6 +2489,78 @@ static void pic_seats(const pic_t *p)
     }
 }
 
+/* the eye-catch (OCT): a card between, then the programme. Flat shapes, near, nothing far off: not a programme */
+static void ec_sun(uint32_t ms)                  /* a sun of bands on a pink sky, its bands rising */
+{
+    const int32_t R = 62, CY = 106;
+    int32_t y, a, off = (int32_t)(ms / 90u % 12u);
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0xffa8d8u, 0xffd2ecu, 0xc6b4ffu), 256);
+    for (y = -R; y <= R; y++) {
+        int32_t hw = 0;
+        while ((hw + 1) * (hw + 1) + y * y <= R * R)
+            hw++;
+        if (y > -8 && (y + 8 + off) % 12 < 1 + (y + 8) / 12)   /* (below its middle the gaps, wider down) */
+            continue;
+        hspan(120 - hw, 120 + hw + 1, CY + y, lerpc(0xffe14au, 0xff4fa0u, (y + R) * 256 / (2 * R)), 256);
+    }
+    a = cm_in(ms, 250u, 400u);
+    if (a) {
+        jp_mid(JP_TITLE, 121, 207, 0xffffffu, a);
+        jp_mid(JP_TITLE, 120, 206, 0x7a2f8au, a);
+    }
+}
+static void ec_shapes(uint32_t ms)               /* a teal ground; a square turning, a disc, a line of zigzags */
+{
+    int32_t y, i, a;
+    float t = (float)ms * 0.001f, z = (float)(ms % 1000u) * 0.016f;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0x1fa6b0u, 0x4cd3d6u, 0x8ef2f0u), 256);
+    turned(88.0f, 96.0f, 44.0f, 44.0f, 0.3f + t * 0.35f, 0xff8ac4u, 0xff4fa0u);
+    ellipse_fill(152, 122, 36, 36, 0xffe14au, 256);
+    for (i = -1; i < 16; i++) {                  /* (drifting left, a step a second) */
+        float x0 = (float)i * 16.0f - z, x1 = x0 + 8.0f;
+        thick(x0, 176.0f, x1, 166.0f, 0x2a1a5au, 256);
+        thick(x1, 166.0f, x0 + 16.0f, 176.0f, 0x2a1a5au, 256);
+    }
+    a = cm_in(ms, 250u, 400u);
+    if (a) {
+        jp_mid(JP_TITLE, 121, 215, 0x0f5a60u, a);
+        jp_mid(JP_TITLE, 120, 214, 0xffffffu, a);
+    }
+}
+static void ec_window(uint32_t ms)               /* a window on a violet ground: the next one loading */
+{
+    int32_t y, i, n;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0x2a1f6bu, 0x4a3a9au, 0x7a5ac8u), 256);
+    for (i = 0; i < W; i += 24)                  /* (a faint grid) */
+        rect(i, 0, 1, H, 0xb9a4ffu, 26);
+    for (y = 12; y < H; y += 24)
+        hspan(0, W, y, 0xb9a4ffu, 26);
+    rect(12, 80, 216, 82, 0xc9c3d6u, 256);       /* the window, its title bar, its words, its bar */
+    rect(12, 80, 216, 1, 0xffffffu, 256);
+    rect(12, 80, 1, 82, 0xffffffu, 256);
+    rect(12, 161, 216, 1, 0x6e6680u, 256);
+    rect(227, 80, 1, 82, 0x6e6680u, 256);
+    rect_hgrad(14, 82, 212, 12, 0x3a2a8cu, 0xd47ad8u, 256);
+    jp_mid(JP_TITLE, 120, 124, 0x2a1f6bu, 256);
+    rect(40, 136, 160, 14, 0x8f86a8u, 256);
+    rect(41, 137, 158, 12, 0xf4f0ffu, 256);
+    n = (int32_t)(ms * 16u / (NC_EC_MS - 300u));
+    for (i = 0; i < 16 && i < n; i++)
+        rect(43 + i * 10, 139, 8, 8, 0x3a2a8cu, 256);
+}
+static void pic_catch(uint32_t ms, int kind)
+{
+    if (kind == 0)
+        ec_sun(ms);
+    else if (kind == 1)
+        ec_shapes(ms);
+    else
+        ec_window(ms);
+}
+
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
  * picture's own), the pages' settings as the picture's (the grain: fewer colours, bigger dots; the drive: more colour;
  * the band: the colour smeared along the row; the dust: specks; the wow, the flutter, the drift: the rows swaying; a

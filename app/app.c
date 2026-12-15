@@ -9,7 +9,8 @@
  * set its four things plainly, SELECT turns through the pages, and the page's button is lit; left a while, it closes.
  * HOME takes away at once what is drawn over the picture. SAVE keeps the set as it is, and a power-on starts there;
  * SAVE held forgets it (a power-on at CH 03 again). SEL shows the programme's name; REC catches the bars from the next
- * and plays them over till pressed again. The octaves are a remote's stray buttons: a small thing, or nothing.
+ * and plays them over till pressed again. OCT+ goes to a channel and a programme by chance, OCT- to another programme
+ * of this channel, an eye-catch between.
  * Left alone, the set changes channel by itself; touched, less often; never while a page is open. */
 #include <stddef.h>
 #include "fastmath.h"
@@ -150,6 +151,8 @@ static struct {
     uint8_t save_wait;                           /* SAVE down: kept on its release, forgotten once held */
     uint32_t save_at;
     uint32_t name_until;                         /* SEL: the programme's name shown till then */
+    uint32_t ec_at, ec_until;                    /* OCT: the eye-catch's card, from, till */
+    int ec_kind;
 } ui;
 static uint32_t ui_rng = 0x1234567u;
 static uint32_t urnd(void)
@@ -220,6 +223,17 @@ static int prog_on(int ch, int from, int prog)   /* the programme on ch at the s
 {
     int k = nc_place(from, prog);
     return nc_hour(from, prog) * nc_kn[ch] + (k < nc_kn[ch] ? k : nc_kn[ch] - 1);
+}
+static void pick(int far, int *ch, int *prog)   /* by chance: another channel and any of its programmes (far), or
+                                                  * another programme of this one */
+{
+    if (far) {
+        *ch = (ui.ch + 1 + (int)(urnd() % (NC_NCH - 1))) % NC_NCH;   /* (one draw a statement: in order) */
+        *prog = (int)(urnd() % (uint32_t)nc_progs(*ch));
+    } else {
+        *ch = ui.ch;
+        *prog = (ui.prog + 1 + (int)(urnd() % (uint32_t)(nc_progs(ui.ch) - 1))) % nc_progs(ui.ch);
+    }
 }
 static void tune(int ch, int prog, uint32_t now)
 {
@@ -411,21 +425,19 @@ static void input(uint32_t now)
         nc_rec(!nc_held);
         ui.touched = now;
     }
-    if (down & ((1u << B_OCTDN) | (1u << B_OCTUP))) {   /* the octaves: a remote's stray buttons; a small thing, or
-                                                  * nothing */
-        uint32_t r = urnd() % 10u;
-        if (r < 4u) {
-            ui.slip = (int32_t)(urnd() % 30u) - 15;
-            ui.slip = ui.slip ? ui.slip : 9;
-            ui.slip_y = (int32_t)(urnd() % 230u);
-            ui.slip_h = 2 + (int32_t)(urnd() % 30u);
-            ui.slip_until = now + 120u;
-        } else if (r < 6u) {
-            int i2 = (int)(urnd() % 4u);
-            ui.s[i2] = fm_clampf(ui.s[i2] + (ufrand() - 0.5f) * 0.3f, 0.0f, 1.0f);
-            nc_state(ui.s);
-        } else if (r < 7u)
-            ui.osd_until = now + 1200u;
+    if (down & ((1u << B_OCTDN) | (1u << B_OCTUP))) {   /* the octaves: OCT+ a channel and a programme by chance,
+                                                  * OCT- another programme here; an eye-catch first (again during
+                                                  * it: from its start) */
+        int ch, pr;
+        pick(!!(down & (1u << B_OCTUP)), &ch, &pr);
+        ui.ch = ch;
+        ui.prog = pr;
+        ui.ec_at = now;
+        ui.ec_until = now + NC_EC_MS;
+        ui.ec_kind = (int)(urnd() % 3u);
+        ui.bars_until = ui.roll_until = 0;
+        ui.osd_until = ui.ec_until + 2500u;
+        nc_catch(ch, pr);
         ui.touched = now;
     }
     if (b | k)
@@ -648,7 +660,7 @@ static void look_make(look_t *lk, uint32_t now)
     int v = nc_hour(ui.ch, ui.prog);
     float u, w = ui.s[3];
     look_clear(lk);
-    if (v) {                                     /* the programme's hour */
+    if (v && now >= ui.ec_until) {               /* the programme's hour (not over an eye-catch) */
         grade_make(v);
         lk->gk = 176;
         if (v == 3) {                            /* (more while the signal is weak; the hour's tint goes with its
@@ -799,7 +811,9 @@ static void draw(uint32_t now)
                 pic_echo_ghost, pic_echo_arches, pic_end_sun, pic_end_sea, pic_end_radio,
                                  pic_drive, pic_saver, pic_roof, pic_hold, pic_rev, pic_box, pic_dream, pic_load, pic_fount, pic_desk, pic_wall, pic_seats};
             (void)sizeof(char[sizeof PIC / sizeof PIC[0] == NC_NKIND ? 1 : -1]);   /* (all of them) */
-            if (pc.card >= 1.0f)                 /* the test card, whole: nothing under it drawn */
+            if (now < ui.ec_until)               /* OCT: the eye-catch's card */
+                pic_catch(now - ui.ec_at, ui.ec_kind);
+            else if (pc.card >= 1.0f)            /* the test card, whole: nothing under it drawn */
                 testcard(256, (int)((pc.card_seq + 1u) & 1u));
             else {
                 if (pc.cm_at)                    /* the morning's commercial: a cut to it, and back */
@@ -837,7 +851,8 @@ static void draw(uint32_t now)
             }
         }
         glass(y0, 120, &lk);
-        if (band == 0 && (now < ui.osd_until || nc_static)) {   /* the channel, green, top left */
+        if (band == 0 && (now < ui.osd_until || nc_static) && now >= ui.ec_until) {   /* the channel, green, top
+                                                  * left (after an eye-catch) */
             int32_t x = jp(JP_CH, 15, 27, 0x000000u, 154);
             jp_num(JP_N14_0, CH_NUM[ui.ch], 2, x, 27, 0x000000u, 154);
             x = jp(JP_CH, 14, 26, 0x6dff8au, 256);
@@ -1027,12 +1042,9 @@ void app_frame(void)
         ui.next_zap = now + 5000u;
     if (ui.on && !ui.boot_until && (int32_t)(now - ui.next_zap) >= 0 &&   /* left alone, it changes by itself, */
         (!nc_busy || (int32_t)(now - ui.next_zap) >= 120000)) {   /* between things (a loop's end; two minutes at most) */
-        if (ufrand() < 0.6f)
-        {
-            int ch = (ui.ch + 1 + (int)(urnd() % (NC_NCH - 1))) % NC_NCH;   /* (one draw a statement: in order) */
-            tune(ch, (int)(urnd() % (uint32_t)nc_progs(ch)), now);
-        } else
-            tune(ui.ch, (ui.prog + 1 + (int)(urnd() % (uint32_t)(nc_progs(ui.ch) - 1))) % nc_progs(ui.ch), now);
+        int ch, pr;
+        pick(ufrand() < 0.6f, &ch, &pr);
+        tune(ch, pr, now);
         zap_next(now);
     }
     if (now - ui.last_draw >= 40u) {
@@ -1136,7 +1148,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "on"))
         *got = ui.on;
     else if (!strcmp(what, "osd"))               /* the channel's number shown */
-        *got = plat_ms() < ui.osd_until;
+        *got = plat_ms() < ui.osd_until && plat_ms() >= ui.ec_until;
     else if (!strcmp(what, "bar"))               /* a knob's bar shown */
         *got = plat_ms() < ui.bar_until;
     else if (!strcmp(what, "saved"))             /* SAVE's word shown */
@@ -1147,6 +1159,12 @@ int app_expect(const char *what, int *got)
         *got = plat_ms() >= ui.saved_until ? 0 : ui.saved_word;
     else if (!strcmp(what, "name"))              /* SEL's name shown: the kind's (-1: none) */
         *got = plat_ms() < ui.name_until ? nc_kind(ui.ch, ui.prog) : -1;
+    else if (!strcmp(what, "ec"))                /* the eye-catch: its card shown; its sting heard */
+        *got = plat_ms() < ui.ec_until;
+    else if (!strcmp(what, "ec_sting"))
+        *got = nc_ec;
+    else if (!strcmp(what, "ecs"))
+        *got = (int)nc_ecs;
     else if (!strcmp(what, "held"))
         *got = nc_held;
     else if (!strcmp(what, "lit_rec"))

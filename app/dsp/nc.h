@@ -23,6 +23,9 @@ void nc_init(void);
 void nc_render(float *l, float *r, uint32_t n);   /* the mix, about -1..1 before the soft clip (done here) */
 
 void nc_channel(int ch, int prog);       /* change channel (static between) or programme (no static) */
+#define NC_EC_MS 2600u                   /* the eye-catch: its card and its sting, then the programme (ms) */
+void nc_catch(int ch, int prog);         /* the eye-catch, then ch's programme (no static; nothing of the hour's
+                                          * before it) */
 void nc_state(const float s[4]);         /* the hidden state, 0..1 each: sink, linger, distance, wear */
 void nc_key(int k);                      /* a key: something may catch, or not */
 void nc_rec(int on);                     /* REC: 1 the bars from the next kept and played over till let go (a loop
@@ -70,6 +73,8 @@ extern volatile uint8_t nc_fc;           /* (it is the day's weather) */
 extern volatile uint32_t nc_cms;         /* such commercials, since boot */
 extern volatile uint8_t nc_id;           /* the night: the station's name on now */
 extern volatile uint32_t nc_ids;         /* such, since boot */
+extern volatile uint8_t nc_ec;           /* the eye-catch's sting on now */
+extern volatile uint32_t nc_ecs;         /* such, since boot */
 extern volatile uint32_t nc_bells;       /* the records' bells struck (chimes, floors, transitions), since boot */
 extern volatile uint32_t nc_keys;        /* their electric piano's notes */
 extern volatile uint32_t nc_sung, nc_leads;   /* their singer's syllables (the first voice); their saxophone's notes

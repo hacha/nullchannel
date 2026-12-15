@@ -1254,7 +1254,8 @@ static int hour;                                 /* the programme's (0: as writt
 static uint32_t cm_end;                          /* the morning: a commercial plays until (0: none) */
 static uint8_t cm_had;                           /* (this gap has had one) */
 static uint32_t card_until;                      /* the broadcast's end, tuned in: the test card until (0: none) */
-static uint8_t cm_id;                            /* (what plays is the night's station name, not a commercial) */
+static uint8_t cm_id;                            /* (what plays: 0 a commercial, 1 the night's station name, 2 the
+                                                  * eye-catch's sting) */
 static float jb_g = 0.9f;                        /* the set's sounds' level (a commercial's: as a record's) */
 static float cm_g;                               /* (the level it takes when the commercial begins) */
 static uint32_t cm_from;                         /* when it begins: the set's speaker widens then, not before (a
@@ -2657,6 +2658,7 @@ static uint32_t bar_next(uint32_t t0)
 
 /* --------------------------------------------------------- the channels --- */
 static volatile int req_ch = 0, req_prog = 0, req_n;   /* the UI's request (req_n counts them) */
+static volatile int req_ec;                      /* (with the eye-catch first) */
 static int cur_ch = -1, cur_prog = -1, seen_n = -1;
 static uint32_t static_end, gate_open_at;
 static float g_src, t_src;                       /* the source's gate (off between channels, and where nothing plays) */
@@ -3097,6 +3099,8 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
 volatile uint8_t nc_cm;
 volatile uint32_t nc_cms, nc_ids;
 volatile uint8_t nc_id;
+volatile uint32_t nc_ecs;
+volatile uint8_t nc_ec;
 
 static uint32_t cm_r;                            /* the commercial's own chance (not the record's: a record after
                                                   * one is as it would be without) */
@@ -3254,6 +3258,46 @@ static void id_play(uint32_t t0, uint32_t seed)  /* the night: the station's nam
     cm_g = 14.0f;
     ev_sd = sd;
     nc_ids++;
+}
+
+static void ec_play(uint32_t t0, uint32_t seed)  /* the eye-catch: a sting through the set, two seconds or so (a run
+                                                  * of bells up to a chord; two notes down and a chord; a chord
+                                                  * struck twice, a bell over it) */
+{
+    static const int8_t UP[6] = {0, 4, 7, 11, 14, 19}, CH[4] = {0, 7, 11, 16}, CH2[4] = {0, 4, 9, 14};
+    int i, q, key;
+    uint32_t sd = ev_sd, h = (uint32_t)(0.42f * SR);
+    cm_r = seed;
+    q = cm_irand(3);
+    key = 53 + cm_irand(7);
+    if (q == 0) {
+        for (i = 0; i < 6; i++)
+            ev_add(t0 + (uint32_t)(0.065f * SR * (float)i), K_SET, P_BELL, key + 24 + UP[i], (uint32_t)(0.3f * SR), 0.45f,
+                   1, 0);
+        for (i = 0; i < 4; i++)
+            ev_add(t0 + h, K_SET, P_PAD, fold(key + CH[i], 58, 76), (uint32_t)(1.5f * SR), 0.7f, 1, 0);
+        ev_add(t0 + h, K_SET, P_VIB, key + 24 + 14, (uint32_t)(1.2f * SR), 0.5f, 1, 0);
+    } else if (q == 1) {
+        h = (uint32_t)(0.8f * SR);
+        ev_add(t0, K_SET, P_VIB, key + 28, (uint32_t)(0.5f * SR), 0.6f, 1, 0);
+        ev_add(t0 + (uint32_t)(0.36f * SR), K_SET, P_VIB, key + 21, (uint32_t)(0.5f * SR), 0.55f, 1, 0);
+        for (i = 0; i < 5; i++)
+            ev_add(t0 + h + (uint32_t)(0.02f * SR * (float)i), K_SET, P_EP, fold(key + UP[i], 55, 74), (uint32_t)(1.2f * SR),
+                   0.5f, 1, 0);
+    } else {
+        for (i = 0; i < 4; i++) {
+            ev_add(t0, K_SET, P_EP, fold(key + CH2[i], 55, 74), (uint32_t)(0.2f * SR), 0.55f, 1, 0);
+            ev_add(t0 + (uint32_t)(0.3f * SR), K_SET, P_EP, fold(key + CH2[i], 55, 74), (uint32_t)(1.3f * SR), 0.5f, 1, 0);
+        }
+        ev_add(t0 + (uint32_t)(0.9f * SR), K_SET, P_BELL, key + 36, (uint32_t)(0.8f * SR), 0.4f, 1, 0);
+    }
+    ev_add(t0 + h, K_SET, P_BASS2, fold(key - 12, 36, 48), (uint32_t)(1.3f * SR), 0.8f, 1, 0);
+    cm_end = t0 + (uint32_t)(2.3f * SR);
+    cm_id = 2;
+    cm_from = t0;
+    cm_g = 9.0f;
+    ev_sd = sd;
+    nc_ecs++;
 }
 
 static void zap(int ch, int prog, uint32_t late) /* the static, a jingle's fragment, then the next channel (its
@@ -3429,6 +3473,14 @@ void nc_init(void)
 
 void nc_channel(int ch, int prog)
 {
+    req_ec = 0;
+    req_ch = ch;
+    req_prog = prog;
+    req_n++;
+}
+void nc_catch(int ch, int prog)
+{
+    req_ec = 1;
     req_ch = ch;
     req_prog = prog;
     req_n++;
@@ -3497,12 +3549,15 @@ static void chunk(float *l, float *r, uint32_t n)
     }
     if (seen_n != req_n) {                       /* the UI asked for a channel or a programme */
         int ch = req_ch, pr = (req_prog % nc_progs(req_ch) + nc_progs(req_ch)) % nc_progs(req_ch), hr = nc_hour(ch, pr),
-            tempo = 0, zapped = ch != cur_ch && cur_ch >= 0;
+            tempo = 0, ec = req_ec, zapped = ch != cur_ch && cur_ch >= 0 && !ec;
         uint32_t late = 0, at0 = zapped ? now + (uint32_t)(0.7f * SR) : now + 64u;   /* (the gate's opening: zap's) */
         uint32_t u = (now ^ now >> 13) * 2654435761u;   /* (the moment's chance: not the record's, which is the
                                                   * same each time it is tuned in) */
         seen_n = req_n;
-        if (hr == 2 && u >> 31) {                /* tuned in at the morning: half the time a commercial first */
+        if (ec)                                  /* the eye-catch: its sting, then the programme (nothing of the
+                                                  * hour's first) */
+            late = (uint32_t)((float)NC_EC_MS * 0.001f * SR) - 64u;
+        else if (hr == 2 && u >> 31) {                /* tuned in at the morning: half the time a commercial first */
             tempo = 120 + (int)(u >> 8 & 15u);
             late = (uint32_t)((cm_secs(u, tempo) + 0.5f) * SR);
         } else if (hr == 1 && (u >> 8 & 255u) < 77u) {   /* at night: three in ten, the station's name first */
@@ -3516,7 +3571,9 @@ static void chunk(float *l, float *r, uint32_t n)
             tune_in(ch, pr, now + 64u + late);
             t_src = playable(ch, pr) ? 1.0f : 0.0f;
         }
-        if (tempo > 0)
+        if (ec)
+            ec_play(at0, u);
+        else if (tempo > 0)
             cm_play(at0, tempo, u);
         else if (tempo < 0)
             id_play(at0, u);
@@ -3667,7 +3724,8 @@ static void chunk(float *l, float *r, uint32_t n)
     }
     nc_cm = cm_on && !cm_id;
     nc_fc = nc_cm && cm_fc;
-    nc_id = cm_on && cm_id;
+    nc_id = cm_on && cm_id == 1;
+    nc_ec = cm_on && cm_id == 2;
     if (rec_next && (int32_t)(now - rec_next) >= 0 && (hour == 2 || hour == 1) && !cm_had) {   /* the morning: a
                                                   * commercial first, now and then; the night: the station's name */
         cm_had = 1;
