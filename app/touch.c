@@ -49,6 +49,8 @@ static void kf_press(int key, uint32_t now)
 {
     int i, s = 0, tries;
     uint32_t k;
+    kf.rng ^= now * 2654435761u;                 /* (the moment of the press stirred in: not the same kinds in the same
+                                                  * order after each power-on) */
     for (i = 0; i < KF_N; i++) {                 /* a slot free, else the oldest */
         if (!kf.kind[i]) {
             s = i;
