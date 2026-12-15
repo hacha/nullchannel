@@ -207,6 +207,20 @@ def wide_title(html, name):
                   if name in m.group(1) else m.group(0), html, count=1)
 
 
+def describe(page, md):
+    """a front page's description (search results, a shared link's card): its first two sentences, in its language
+    (base writes one line for every page: "NAME, TAGLINE for NAME, a firmware ..." on a front page)"""
+    first = next((b.strip() for b in md.split("\n\n") if b.strip() and b.strip()[0] not in "#!<|"), "")
+    if not first:
+        return page
+    if re.search(r"[。]", first):
+        said = "".join(s + "。" for s in first.split("。")[:2] if s)
+    else:
+        said = " ".join(re.split(r"(?<=[.!?])\s+", first)[:2])
+    said = said.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+    return re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{said}">', page, count=1)
+
+
 def main(site, version="preview", pkg=None):
     site = Path(site)
     conf = read_conf(APP / "fm1.toml")
@@ -221,14 +235,14 @@ def main(site, version="preview", pkg=None):
     if landing is not None:
         landing = landing.replace("{{VERSION}}", version).replace("{{PKG}}", pkg)
         landing = re.sub(r"^# .+$", f"# {name}", landing, count=1, flags=re.M)
-        page = wide_title(render(landing, site / "index.html", name, conf, home=True), name)
+        page = describe(wide_title(render(landing, site / "index.html", name, conf, home=True), name), landing)
     if landing is not None and landing_ja.exists():                    # the front page in Japanese, at ja/ (its own links written for there)
         page = page.replace("</nav></header>", '<a href="ja/" lang="ja" hreflang="ja">日本語</a></nav></header>', 1)
         (site / "index.html").write_text(page, encoding="utf-8")
         (site / "ja").mkdir(parents=True, exist_ok=True)
         ja = landing_ja.read_text(encoding="utf-8").replace("{{VERSION}}", version).replace("{{PKG}}", pkg)
         ja = re.sub(r"^# .+$", f"# {name}", ja, count=1, flags=re.M)
-        page = wide_title(render(join_cjk(ja), site / "ja" / "index.html", name, conf, home=True), name)
+        page = describe(wide_title(render(join_cjk(ja), site / "ja" / "index.html", name, conf, home=True), name), ja)
         for a, b in JA_WORDS:
             page = page.replace(a, b)
         head, sep, rest = page.partition("</header>")   # the header's links: from ja/
