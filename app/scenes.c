@@ -1127,36 +1127,81 @@ static void pic_desktop(const pic_t *p)
                256);
 }
 
-/* CH 09 (2): an escalator nobody rides, two of them, going */
+/* CH 09 (2): an escalator nobody rides, two of them, going (one up, the other down), seen from the side: the steps,
+ * the glass beside them, the handrail over it, turning round at the top, the upper floor they reach */
+enum { ES_XF = 190, ES_T = 36, ES_YU = 112, ES_XC = 208, ES_XE = 214, ES_G = 34, ES_P = 12 };
+static float esc_y(float x)                      /* the line along the steps' edges: up to the right, then level */
+{
+    const float k = 0.72f, xf = (float)ES_XF, T = (float)ES_T;
+    if (x >= xf)
+        return (float)ES_YU;
+    if (x >= xf - T)
+        return (float)ES_YU + k * (xf - x) * (xf - x) / (2.0f * T);
+    return (float)ES_YU + k * T * 0.5f + k * (xf - T - x);
+}
+static void esc_draw(int32_t up, int dir, float t, int32_t fade)   /* up: drawn higher (the far one, px); dir: the
+                                                  * steps going up (1) or down (-1); fade: into the hall's air */
+{
+    const uint32_t AIR = 0xffd8e8u;
+    const uint32_t STEP = lerpc(0x56467au, AIR, fade), EDGE = lerpc(0xffe58fu, AIR, fade),
+                   RISE = lerpc(0x3d2b55u, AIR, fade), SKIRT = lerpc(0xf4eefau, AIR, fade),
+                   SIDE = lerpc(0xb8acd0u, AIR, fade), SIDE2 = lerpc(0x7c6e9cu, AIR, fade),
+                   GLASS = lerpc(0xf2fcffu, AIR, fade), DECK = lerpc(0xbfb3d4u, AIR, fade),
+                   RAIL = lerpc(0x2e2340u, AIR, fade), RAIL2 = lerpc(0x7a6a96u, AIR, fade);
+    const float P = (float)ES_P, hs = 0.72f * P + 2.0f;
+    float ph = t * 10.0f;                        /* (10 px a second) */
+    int32_t x, y, yu = ES_YU - up, b0 = cv_y0 - cv_oy, b1 = cv_y1 - cv_oy;   /* b0 .. b1: this band's rows */
+    ph -= (float)(int32_t)(ph / P) * P;
+    if (dir < 0)
+        ph = P - ph;
+    for (x = 0; x < ES_XC; x++) {                /* the steps (each its edge lit, its riser dark), the side under */
+        float yn = esc_y((float)x) - (float)up, xi = ph + P * (float)((int32_t)(((float)x - ph) / P + 64.0f) - 64);
+        int32_t yt = (int32_t)(esc_y(xi) - (float)up + 0.5f), yb = (int32_t)(yn + hs + 0.5f);
+        int32_t ye = (int32_t)(yn + hs + 22.0f + 0.5f);
+        if (yt >= b1 || ye <= b0)
+            continue;
+        rect(x, yt, 1, yb - yt, (float)x - xi < 1.0f ? RISE : STEP, 256);
+        pblend(x, yt, EDGE, 256);
+        pblend(x, yb, SKIRT, 256);
+        rect(x, yb + 1, 1, ye - yb - 3, SIDE, 256);
+        rect(x, ye - 2, 1, 2, SIDE2, 256);
+    }
+    for (x = 0; x <= ES_XE; x++) {               /* the glass (its panels' joints), the handrail */
+        int32_t n = (int32_t)(esc_y((float)x) - (float)up + 0.5f);
+        if (n - ES_G - 4 >= b1 || n <= b0)
+            continue;
+        rect(x, n - ES_G, 1, ES_G / 2, GLASS, x % 46 == 30 ? 150 : 84);
+        rect(x, n - ES_G / 2, 1, ES_G / 2 - 3, GLASS, x % 46 == 30 ? 130 : 52);
+        pblend(x, n - 3, DECK, 256);
+        rect(x, n - ES_G - 4, 1, 4, RAIL, 256);
+        pblend(x, n - ES_G - 4, RAIL2, 256);
+    }
+    {                                            /* the handrail turning round at the top, the glass's end in it */
+        const int32_t ro = 19, ri = 15, cy = yu - 19;
+        for (y = -ro; y <= ro && cy - ro < b1 && cy + ro >= b0; y++)
+            for (x = 1; x <= ro; x++) {
+                int32_t r2 = x * x + y * y;
+                if (r2 <= ro * ro)
+                    pblend(ES_XE + x, cy + y, r2 >= ri * ri ? RAIL : GLASS, r2 >= ri * ri ? 256 : 70);
+            }
+    }
+}
 static void pic_escalator(const pic_t *p)
 {
     const int shut = p->hour == 3;               /* (at the broadcast's end, closed: the steps stopped, the
                                                   * windows dark, the lights low) */
     float t = shut ? 1.15f : (float)p->t * 0.001f, d = p->s[2];
-    int32_t y, i, e;
+    int32_t y, i;
     for (y = 0; y < 240; y++)
         hspan(0, 240, y, grad3(y, 0, 240, 0xfff4eau, 0xffd0e4u, 0xe6c6f0u), 256);
     for (i = 0; i < 4; i++)                      /* the tall windows, behind (at night, the dark) */
         rect(22 + i * 20, 0, 12, 240, p->hour & 1 ? 0x1a1a40u : 0xffffffu, p->hour & 1 ? 180 : 128);
-    for (e = 0; e < 2; e++) {                    /* (corner to corner) */
-        float ox = 2.0f + (float)(e * 50), oy = 250.0f, rot = -0.76f, cr = fm_cosf(rot), sr = fm_sinf(rot), st;
-        float ph = t * 10.0f - (float)(int32_t)(t * 10.0f / 12.0f) * 12.0f;   /* the steps: up one, down the other */
-        float R1[4][2] = {{0, -6}, {310, -6}, {310, 34}, {0, 34}}, R2[4][2] = {{0, 2}, {310, 2}, {310, 28}, {0, 28}};
-        float R3[4][2] = {{0, -8}, {310, -8}, {310, -4}, {0, -4}}, R4[4][2] = {{0, 32}, {310, 32}, {310, 36}, {0, 36}};
-        shape((const float(*)[2])R1, 4, ox, oy, rot, 0xb9a4c9u, 256);
-        shape((const float(*)[2])R2, 4, ox, oy, rot, 0xece4f4u, 256);
-        if (e)
-            ph = 12.0f - ph;
-        for (st = -12.0f; st < 322.0f; st += 12.0f) {   /* the steps, moving */
-            float sx = st + ph;
-            if (sx < 0.0f || sx > 310.0f)
-                continue;
-            line_a(ox + sx * cr - 2.0f * sr, oy + sx * sr + 2.0f * cr, ox + sx * cr - 28.0f * sr, oy + sx * sr + 28.0f * cr,
-                   0x785a96u, 154);
-        }
-        shape((const float(*)[2])R3, 4, ox, oy, rot, 0x3d2b55u, 256);
-        shape((const float(*)[2])R4, 4, ox, oy, rot, 0x3d2b55u, 256);
-    }
+    esc_draw(22, -1, t, 80);                    /* the far one, down */
+    rect(ES_XC, ES_YU - 22, 240 - ES_XC, 22, 0xf6eef6u, 256);   /* the upper floor: its top, its edge */
+    rect(ES_XC, ES_YU, 240 - ES_XC, 33, 0xb8acd0u, 256);
+    hspan(ES_XC, 240, ES_YU, 0xf4eefau, 256);
+    rect(ES_XC, ES_YU + 31, 240 - ES_XC, 2, 0x7c6e9cu, 256);
+    esc_draw(0, 1, t, 0);                        /* the near one, up */
     palm(205, 230);
     rect(0, 0, 240, 240, 0xfff0fau, (int32_t)((0.2f + d * 0.35f) * 256.0f));
     if (shut)
