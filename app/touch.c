@@ -123,8 +123,8 @@ static float kf_wave(uint32_t ms, float sp, uint32_t period, uint32_t seed)   /*
 static void kf_look(look_t *lk, uint32_t now)    /* the marks, on the picture's look */
 {
     static const uint32_t TINT[4] = {0xff9ad5u, 0x7ef0ffu, 0xb9a4ffu, 0xffc8a8u};
-    const float depth = 0.25f + 1.5f * ui.pv[PV_KEY], sp = fm_expf((ui.pv[PV_KEY + 1] - 0.5f) * 2.77f);   /* (x 1/4 ..
-                                                  * 4) */
+    const float depth = 0.4f + 1.2f * ui.pv[PV_KEY], sp = fm_expf((ui.pv[PV_KEY + 1] - 0.5f) * 2.77f);   /* (濃さ: x .4
+                                                  * .. 1.6, at 0 still seen; 速さ: x 1/4 .. 4) */
     int i;
     kf.roll = 0;
     for (i = 0; i < KF_N; i++) {

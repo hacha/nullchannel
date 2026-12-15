@@ -331,7 +331,7 @@ SEL 指あと (fingerprints) sets the marks a key leaves on the picture.
 
 | Knob | Name | What it does |
 | --- | --- | --- |
-| K1 | 濃さ (strength) | How strong the marks are. It starts in the middle. |
+| K1 | 濃さ (strength) | How strong the marks are. Even at 0 they show faintly. It starts in the middle. |
 | K2 | 速さ (speed) | How fast the moving marks move, from a quarter to four times. It starts in the middle. |
 | K3 | 音にも (on the sound too) | How much the marks touch the sound. At 0 the sound is not touched. It starts at about a third. |
 | K4 | 余韻 (tail) | How long a mark lingers after the key is let go, from a moment to about 3 seconds. It starts a little under half a second. |
