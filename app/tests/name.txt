@@ -1,14 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# SEL shows the programme's name under its number for three seconds (HOME takes it away)
+# the programme's name shows under its number whenever the programme does (at the start, at a change); HOME takes
+# them away, and with nothing over the picture shows them again; SEL does nothing
+wait 1000
+expect osd 1
+expect name 0
 wait 3000
 expect osd 0
-expect osd 0
 expect name -1
-tap SEL
+tap HOME
 wait 50
-expect name 0
 expect osd 1
+expect name 0
 shot name.png
 turn PRESET 4
 wait 50
@@ -18,6 +21,15 @@ tap HOME
 wait 50
 expect name -1
 expect osd 0
+tap HOME
+wait 2900
+expect name 24
+wait 200
+expect name -1
+expect osd 1
+wait 1200
+expect osd 0
 tap SEL
-wait 3100
+wait 50
+expect osd 0
 expect name -1

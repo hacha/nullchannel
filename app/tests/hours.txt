@@ -4,7 +4,7 @@
 # one of each hour, each kind once: notes come, nothing not finite, nothing clipped, the picture's time going
 wait 500
 tap GLO
-turn K1 -3
+turn K1 -20 12
 tap GLO
 turn PRESET 5
 wait 300

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# the keys light now and then, each channel its own way, more the higher GLO's K3: none at none, a few where it
+# starts, more at 8 (on CH 03 and CH 06, a minute each)
+wait 500
+tap GLO
+turn K1 -20 12
+turn K3 -20
+tap GLO
+wait 20000
+expect keys_lit 0
+tap GLO
+turn K3 4
+tap GLO
+wait 1000
+mark
+wait 30000
+expect keys_lit_max >0
+expect keys_lit_max <5
+tap GLO
+turn K3 4
+tap GLO
+mark
+wait 30000
+expect keys_lit_max >3
+turn ALGO 1
+wait 3000
+mark
+wait 30000
+expect keys_lit_max >3

@@ -8,12 +8,14 @@
  * and off. FX, LFO, ENV, SEQ, ARP and EDIT open a page along the bottom (EDIT's the picture's), GLO the settings (and
  * the load): while one is open, K1..K4 set its four things plainly, SELECT turns through the pages, and the page's
  * button is lit; left a while, it closes.
- * HOME takes away at once what is drawn over the picture. SAVE keeps the set as it is, and a power-on starts there;
- * SAVE held forgets it (a power-on at CH 03 again). SEL shows the programme's name; REC catches the bars from the next
+ * HOME takes away at once what is drawn over the picture, or (nothing there) shows the programme and the channel, as
+ * a change of either does: the programme's number and name top left, the channel's top right. SAVE keeps the set as it is, and a power-on starts there;
+ * SAVE held forgets it (a power-on at CH 03 again). REC catches the bars from the next
  * and plays them over till pressed again. OCT+ goes to a channel and a programme by chance, OCT- to another programme
  * of this channel, an eye-catch between.
- * Left alone, the set changes channel by itself; touched, less often; never while a page is open. On a whim (GLO, K2)
- * it moves the pages' settings too, one or two at a time, slowly, never far from where each starts. */
+ * Left alone, the set changes channel by itself (GLO, K1: how often); touched, less often; never while a page is
+ * open. On a whim (GLO, K2: how much) it moves the pages' settings too, a few at a time, slowly, not far from where
+ * each starts. The keys light now and then, each channel its own way (GLO, K3: how much). */
 #include <stddef.h>
 #include "fastmath.h"
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
@@ -39,23 +41,23 @@ static int ch_turn(int ch, int32_t d)           /* the channel d along the dial 
 }
 
 /* -------------------------------------------------------------- settings --- */
-#define SET_MAGIC 0x4E434833u                    /* "NCH3" (NCH1 had a level: MASTER's, not the set's; NCH2 where a
-                                                  * power-on started) */
+#define SET_MAGIC 0x4E434834u                    /* "NCH4" (NCH1 had a level: MASTER's, not the set's; NCH2 where a
+                                                  * power-on started; NCH3 four steps, the lights on or off) */
+#define SET_MAGIC3 0x4E434833u
+#define GLO_MAX 8                                /* GLO's settings: 0 none, 1 .. 8 */
 typedef struct {
     uint32_t magic;
-    uint8_t autozap;                             /* how often it changes by itself: 0 never, 1 rarely, 2 now and then,
-                                                  * 3 often */
-    uint8_t lights;                              /* the keys' lights flicker */
-    uint8_t tweak;                               /* how often it moves the pages' settings by itself: 0 never .. 3
-                                                  * often */
+    uint8_t autozap;                             /* how often it changes by itself: 0 never .. 8 (4 where it starts) */
+    uint8_t lights;                              /* how much the keys' lights come on: 0 never .. 8 (4) */
+    uint8_t tweak;                               /* how much it moves the pages' settings by itself: 0 never .. 8 */
     uint8_t rsv;
 } settings_t;
 static settings_t set;
 static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
-    set.autozap = 2;
-    set.lights = 1;
+    set.autozap = 4;
+    set.lights = 4;
     set.tweak = 0;
     set.rsv = 0;
 }
@@ -160,7 +162,6 @@ static struct {
     int saved_word;                              /* (which: 1 kept, 2 forgotten) */
     uint8_t save_wait;                           /* SAVE down: kept on its release, forgotten once held */
     uint32_t save_at;
-    uint32_t name_until;                         /* SEL: the programme's name shown till then */
     uint32_t ec_at, ec_until;                    /* OCT: the eye-catch's card, from, till */
     int ec_kind;                                 /* (which card: never the last one again) */
 } ui;
@@ -180,8 +181,15 @@ void app_init(void)
     int i;
     nc_init();
     saved_t sv;
-    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC ||
-        set.autozap > 3u || set.lights > 1u || set.tweak > 3u)
+    int got = plat_store_load(OBJ_SETTINGS, &set, sizeof set) == (int)sizeof set;
+    if (got && set.magic == SET_MAGIC3 && set.autozap <= 3u && set.lights <= 1u && set.tweak <= 3u) {   /* (kept as
+                                                  * four steps: the same steps among eight) */
+        set.magic = SET_MAGIC;
+        set.autozap = (uint8_t)(set.autozap * 2u);
+        set.tweak = (uint8_t)(set.tweak * 2u);
+        set.lights = set.lights ? 4u : 0u;
+    }
+    if (!got || set.magic != SET_MAGIC || set.autozap > GLO_MAX || set.lights > GLO_MAX || set.tweak > GLO_MAX)
         settings_defaults();
     nc_snow(1);
     ui.ch = 0;
@@ -224,8 +232,9 @@ void app_say(const char *a, const char *b)
 
 static void zap_next(uint32_t now)               /* the next change by itself: later while a hand is near */
 {
-    static const float OFTEN[4] = {1, 2.5f, 1, 0.4f};   /* (0: never; app_frame) */
-    float secs = (40.0f + 70.0f * ufrand()) * OFTEN[set.autozap & 3u];
+    static const float OFTEN[GLO_MAX + 1] = {1, 3.9f, 2.5f, 1.6f, 1, 0.63f, 0.4f, 0.27f, 0.18f};   /* (0: never;
+                                                  * app_frame. 2, 4, 6: the four steps' rarely, now and then, often) */
+    float secs = (40.0f + 70.0f * ufrand()) * OFTEN[set.autozap > GLO_MAX ? 0 : set.autozap];
     if (now - ui.touched < 20000u)
         secs *= 2.5f;
     ui.next_zap = now + (uint32_t)(secs * 1000.0f);
@@ -248,9 +257,15 @@ static void pick(int far, int *ch, int *prog)   /* by chance: another channel an
         *prog = (ui.prog + 1 + (int)(urnd() % (uint32_t)(nc_progs(ui.ch) - 1))) % nc_progs(ui.ch);
     }
 }
+#define OSD_MS 3500u                             /* a change shown: the channel this long, the programme (its
+                                                  * number, its name) 1.2 s less */
 static int osd_on(uint32_t now)                  /* the channel and the programme shown (not over an eye-catch) */
 {
     return (now < ui.osd_until || nc_static) && now >= ui.ec_until;
+}
+static int prog_on_screen(uint32_t now)          /* the programme's line (its number, its name) */
+{
+    return osd_on(now) && (nc_static || ui.osd_until - now > 1200u);
 }
 static void tune(int ch, int prog, uint32_t now)
 {
@@ -260,7 +275,7 @@ static void tune(int ch, int prog, uint32_t now)
         ui.roll_until = now + 400u;              /* the picture rolls */
     ui.ch = ch;
     ui.prog = prog;
-    ui.osd_until = now + 2500u;
+    ui.osd_until = now + OSD_MS;
     nc_channel(ch, prog);
 }
 
@@ -354,17 +369,14 @@ static void input(uint32_t now)
             int col = e - EN_K1;
             ui.touched = now;
             if (ui.page == PG_GLO) {             /* GLO's settings, each under its knob: K1 how often it changes
-                                                  * channel by itself, K2 how often the settings move by themselves,
-                                                  * K3 the lights (K4: none) */
-                if (col == 0) {
-                    int v = (int)set.autozap + (int)d;
-                    set.autozap = (uint8_t)(v < 0 ? 0 : v > 3 ? 3 : v);
-                } else if (col == 1) {
-                    int v = (int)set.tweak + (int)d;
-                    set.tweak = (uint8_t)(v < 0 ? 0 : v > 3 ? 3 : v);
-                } else if (col == 2)
-                    set.lights = d > 0;
-                ui.set_dirty = 1;
+                                                  * channel by itself, K2 how much the settings move by themselves,
+                                                  * K3 how much the keys light (K4: none) */
+                uint8_t *v = col == 0 ? &set.autozap : col == 1 ? &set.tweak : col == 2 ? &set.lights : 0;
+                if (v) {
+                    int n = (int)*v + (int)d;
+                    *v = (uint8_t)(n < 0 ? 0 : n > GLO_MAX ? GLO_MAX : n);
+                    ui.set_dirty = 1;
+                }
             } else if (ui.page >= 0) {           /* a page's setting, plainly: 40 steps across */
                 int id = ui.page * 4 + col;
                 ui.pv[id] = fm_clampf(ui.pv[id] + (float)d * 0.025f, 0.0f, 1.0f);
@@ -407,10 +419,15 @@ static void input(uint32_t now)
                 page_open(i, now);
         }
     if (down & (1u << B_HOME)) {                 /* HOME: what is drawn over the picture, gone at once (the page, the
-                                                  * channel's number, a knob's bar, a word); the broadcast's own (a
-                                                  * commercial, the station's name, the test card) stays */
-        page_close(now);
-        ui.osd_until = ui.bar_until = ui.msg_until = ui.saved_until = ui.name_until = 0;
+                                                  * channel and the programme, a knob's bar, a word); the broadcast's
+                                                  * own (a commercial, the station's name, the test card) stays.
+                                                  * Nothing there: the programme and the channel shown, a while */
+        if (ui.page >= 0 || osd_on(now) || now < ui.bar_until || (ui.msg_until && now < ui.msg_until) ||
+            now < ui.saved_until) {
+            page_close(now);
+            ui.osd_until = ui.bar_until = ui.msg_until = ui.saved_until = 0;
+        } else if (now >= ui.ec_until)
+            ui.osd_until = now + 3000u + 1200u;
         ui.touched = now;
     }
     if (down & (1u << B_SAVE)) {                 /* SAVE: tapped, the set kept on its release; held, forgotten */
@@ -440,11 +457,6 @@ static void input(uint32_t now)
         if (plat_store_save(OBJ_SAVED, &sv, sizeof sv) == 0)
             save_said(1, now);
     }
-    if (down & (1u << B_SEL)) {                  /* SEL: the programme's name, under its number */
-        ui.name_until = now + 3000u;
-        ui.osd_until = now + 3000u + 1200u;
-        ui.touched = now;
-    }
     if (down & (1u << B_REC)) {                  /* REC: caught (the light on); again, let go */
         nc_rec(!nc_held);
         ui.touched = now;
@@ -465,7 +477,7 @@ static void input(uint32_t now)
         ec_force = 0;
 #endif
         ui.bars_until = ui.roll_until = 0;
-        ui.osd_until = ui.ec_until + 2500u;
+        ui.osd_until = ui.ec_until + OSD_MS;
         nc_catch(ch, pr);
         ui.touched = now;
     }
@@ -904,19 +916,17 @@ static void draw(uint32_t now)
                         (JP[JP_N14_0 + (int)(cn % 10u)].w + 1);
             jp_num(JP_N14_0, cn, 2, jp(JP_CH, x + 1, 27, 0x000000u, 154), 27, 0x000000u, 154);
             jp_num(JP_N14_0, cn, 2, jp(JP_CH, x, 26, 0x6dff8au, 256), 26, 0x6dff8au, 256);
-            if (nc_static || ui.osd_until - now > 1200u) {
+            if (prog_on_screen(now)) {           /* the programme: its number, its name under it */
+                int nm = JP_KIND_0 + nc_kind(ui.ch, ui.prog);
                 x = jp(JP_PROG, 15, 27, 0x000000u, 154);
                 jp_num(JP_N11_0, (uint32_t)(ui.prog + 1), 2, x, 27, 0x000000u, 154);
                 x = jp(JP_PROG, 14, 26, 0x6dff8au, 256);
                 jp_num(JP_N11_0, (uint32_t)(ui.prog + 1), 2, x, 26, 0x6dff8au, 256);
-            }
-            if (now < ui.name_until) {           /* SEL: the programme's name */
-                int nm = JP_KIND_0 + nc_kind(ui.ch, ui.prog);
                 jp(nm, 15, 45, 0x000000u, 154);
                 jp(nm, 14, 44, 0x6dff8au, 256);
             }
-            if (now < ui.saved_until) {          /* SAVE: kept (or forgotten) */
-                int32_t y = now < ui.name_until ? 62 : 44;
+            if (now < ui.saved_until) {          /* SAVE: kept (or forgotten), under the name */
+                int32_t y = 62;
                 int wd = ui.saved_word == 2 ? JP_CLEARED : JP_SAVED;
                 jp(wd, 15, y + 1, 0x000000u, 154);
                 jp(wd, 14, y, 0x6dff8au, 256);
@@ -961,7 +971,8 @@ static void draw(uint32_t now)
             }
         }
         if (ui.page == PG_GLO) {                 /* GLO: the set's settings; the load above them */
-            static const uint8_t AUTO[4] = {JP_G_OFF, JP_G_RARE, JP_G_SOME, JP_G_OFTEN};
+            static const uint8_t LABEL[3] = {JP_G_AUTO, JP_G_WHIM, JP_G_LIGHT};
+            const uint8_t val[3] = {set.autozap, set.tweak, set.lights}, def[3] = {4, 0, 4};
             int32_t col;
             {
                 char t[40];
@@ -983,15 +994,18 @@ static void draw(uint32_t now)
                 uint32_t vc = col == ui.page_row ? 0xffffffu : 0xb9a4ffu;
                 if (col)
                     rect(col * 60, 196, 1, 36, 0x3a2f4fu, 256);
-                if (col == 0) {
-                    jp_mid(JP_G_AUTO, cx, 210, 0xd9d2eau, 256);
-                    jp_mid(AUTO[set.autozap], cx, 230, vc, 256);
-                } else if (col == 1) {
-                    jp_mid(JP_G_WHIM, cx, 210, 0xd9d2eau, 256);
-                    jp_mid(AUTO[set.tweak], cx, 230, vc, 256);
-                } else if (col == 2) {
-                    jp_mid(JP_G_LIGHT, cx, 210, 0xd9d2eau, 256);
-                    jp_mid(set.lights ? JP_G_ON : JP_G_OFF, cx, 230, vc, 256);
+                if (col < 3) {                   /* its name; none, or a notch bar rising, 1 .. 8 (a mark under
+                                                  * where it starts) */
+                    jp_mid(LABEL[col], cx, 210, 0xd9d2eau, 256);
+                    if (!val[col])
+                        jp_mid(JP_G_OFF, cx, 230, vc, 256);
+                    else {
+                        int32_t i;
+                        for (i = 0; i < GLO_MAX; i++)
+                            rect(cx - 19 + i * 5, 227 - i, 4, 3 + i, i < val[col] ? vc : 0x3a2f4fu, 256);
+                        if (def[col])
+                            rect(cx - 19 + (def[col] - 1) * 5 + 1, 232, 2, 2, 0x8f86a8u, 256);
+                    }
                 } else
                     hspan(cx - 6, cx + 6, 222, 0x3a2f4fu, 256);
             }
@@ -1002,44 +1016,109 @@ static void draw(uint32_t now)
     }
 }
 
-/* the keys' lights: now and then one comes on, mostly faint, stays a while and goes; a few at most, a little more
- * often as the sound is louder. While a fragment is caught they hold as they are */
+/* the keys' lights: now and then one comes on, mostly faint, and goes; a little more often as the sound is louder.
+ * Each channel its own way (LCH), GLO's K3 how much (how often, how many at once, how bright). While a fragment is
+ * caught they hold as they are (their clock stopped). Their own chances: the set's others' untouched */
+enum { LK_FLICK, LK_BLINK, LK_SWELL, LK_ECHO, LK_PULSE };
+static const struct {
+    float rate;                                  /* how often, against CH 03's */
+    uint16_t len0, len1;                         /* how long, ms: len0 + up to len1 */
+    uint8_t kind;                                /* on, then off; a blink; up and down slowly; again fainter, a
+                                                  * moment after; on and off evenly a while */
+    int8_t bright;                               /* brighter (+) or fainter (-) than the setting's own */
+    uint8_t many;                                /* how many at once, in quarters of the setting's */
+} LCH[6] = {
+    {1.0f, 300, 2500, LK_FLICK, 0, 4},           /* CH 03 */
+    {2.5f, 50, 170, LK_BLINK, 1, 4},             /* CH 06: a computer's lamp */
+    {0.6f, 1500, 3000, LK_SWELL, 0, 4},          /* CH 09 */
+    {0.35f, 3000, 5000, LK_PULSE, 0, 2},         /* CH 12: a call held */
+    {0.8f, 400, 1200, LK_ECHO, 1, 4},            /* CH 02: its echo */
+    {0.3f, 2500, 4500, LK_SWELL, -1, 2},         /* CH 62 */
+};
 static struct {
-    uint32_t until[NKEYS];
-    uint8_t lv[NKEYS];                           /* 0 off, 1 faint, 2 half, 3 lit */
+    uint32_t t0[NKEYS], len[NKEYS];              /* (on the lights' clock) */
+    uint8_t peak[NKEYS], kind[NKEYS], echo[NKEYS];   /* peak: 0 off, 1 faint, 2 half, 3 lit */
+    uint32_t clock, last, rng;
     uint32_t shown_b, shown_k, shown_d, shown_m;
-} lt;
+} lt = {{0}, {0}, {0}, {0}, {0}, 0, 0, 0x2468aceu, 0, 0, 0, 0};
+#ifdef PLAT_HOST
+static int lt_max;
+#endif
+static uint32_t lt_rnd(void)
+{
+    lt.rng = lt.rng * 1664525u + 1013904223u;
+    return lt.rng >> 8;
+}
+static int lt_level(uint32_t i)                  /* a key's light now: 0 .. 3 */
+{
+    uint32_t u = lt.clock - lt.t0[i];
+    if (!lt.peak[i] || (int32_t)(lt.clock - lt.t0[i]) < 0)
+        return 0;
+    if (lt.kind[i] == LK_SWELL) {                /* (up, then down) */
+        float q = (float)u / (float)lt.len[i], tri = 1.0f - fm_fabsf(2.0f * q - 1.0f);
+        return (int)(tri * (float)lt.peak[i] + 0.5f);
+    }
+    if (lt.kind[i] == LK_PULSE)
+        return u % 1200u < 600u ? lt.peak[i] : 0;
+    return lt.peak[i];
+}
 static void lights(uint32_t now)
 {
+    static const float RATE[GLO_MAX + 1] = {0, .25f, .45f, .7f, 1, 1.4f, 2, 2.8f, 4};
+    static const uint8_t MAXN[GLO_MAX + 1] = {0, 1, 2, 3, 4, 5, 6, 8, 10};
     uint32_t i, lit = 0, dim = 0, mid = 0, b = (ui.on ? LED_PLAY_GREEN : 0u) | (ui.page >= 0 ? 1u << PAGE_BTN[ui.page] : 0u) |
                                                (now < ui.saved_until ? 1u << B_SAVE : 0u) | (nc_held ? 1u << B_REC : 0u);
-    int n = 0;
+    int n = 0, lv = set.lights > GLO_MAX ? 0 : set.lights, c = ui.ch < 0 || ui.ch > 5 ? 0 : ui.ch;
+    uint32_t dt = now - lt.last;
+    lt.last = now;
     if (!nc_stuck) {
+        lt.clock += dt > 200u ? 200u : dt;
         for (i = 0; i < NKEYS; i++)
-            if (lt.lv[i]) {
-                if ((int32_t)(now - lt.until[i]) >= 0)
-                    lt.lv[i] = 0;
-                else
+            if (lt.peak[i]) {
+                if ((int32_t)(lt.clock - (lt.t0[i] + lt.len[i])) >= 0) {
+                    if (lt.echo[i] && lt.peak[i] > 1u) {   /* (its echo: fainter, a moment after) */
+                        lt.echo[i] = 0;
+                        lt.peak[i]--;
+                        lt.t0[i] = lt.clock + 150u + lt_rnd() % 450u;
+                        n++;
+                    } else
+                        lt.peak[i] = 0;
+                } else
                     n++;
             }
-        if (ui.on && n < 4 && ufrand() < 0.015f + nc_level * 0.06f) {
-            uint32_t k = urnd() % NKEYS;
-            float r = ufrand();
-            if (!lt.lv[k]) {
-                lt.lv[k] = r < 0.55f ? 1u : r < 0.9f ? 2u : 3u;
-                lt.until[k] = now + 300u + urnd() % 2200u;
+        if (ui.on && lv && n < (MAXN[lv] * LCH[c].many + 3) / 4 && (float)(lt_rnd() & 0xffffu) * (1.0f / 65536.0f) <
+                                               (0.015f + nc_level * 0.06f) * LCH[c].rate * RATE[lv]) {
+            uint32_t k = lt_rnd() % NKEYS;
+            int bl = lv + LCH[c].bright;         /* how bright: faint mostly, less so the more */
+            float r = (float)(lt_rnd() & 0xffffu) * (1.0f / 65536.0f);
+            float f1 = 0.55f - 0.08f * (float)(bl - 4), f2 = 0.9f - 0.06f * (float)(bl - 4);
+            if (!lt.peak[k]) {
+                uint32_t pk = r < f1 ? 1u : r < f2 ? 2u : 3u, cap = bl <= 2 ? 1u : bl == 3 ? 2u : 3u;
+                lt.peak[k] = (uint8_t)(pk < cap ? pk : cap);
+                lt.kind[k] = LCH[c].kind;
+                lt.echo[k] = LCH[c].kind == LK_ECHO;
+                lt.t0[k] = lt.clock;
+                lt.len[k] = LCH[c].len0 + lt_rnd() % (uint32_t)LCH[c].len1;
             }
         }
     }
-    if (ui.on && set.lights)
+    if (ui.on && lv)
         for (i = 0; i < NKEYS; i++) {
-            if (lt.lv[i] == 3u)
+            int l = lt_level(i);
+            if (l == 3)
                 lit |= 1u << i;
-            else if (lt.lv[i] == 2u)
+            else if (l == 2)
                 mid |= 1u << i;
-            else if (lt.lv[i] == 1u)
+            else if (l == 1)
                 dim |= 1u << i;
         }
+    else
+        for (i = 0; i < NKEYS; i++)
+            lt.peak[i] = 0;
+#ifdef PLAT_HOST
+    if (__builtin_popcount(lit | mid | dim) > lt_max)   /* (a test: the most lit at once since "mark") */
+        lt_max = __builtin_popcount(lit | mid | dim);
+#endif
     if (b != lt.shown_b || lit != lt.shown_k || dim != lt.shown_d || mid != lt.shown_m) {
         lt.shown_b = b;
         lt.shown_k = lit;
@@ -1063,16 +1142,16 @@ void app_ui_init(void)
 #endif
         if (!ui.boot_until) {
             nc_snow(0);
-            ui.osd_until = plat_ms() + 2500u;
+            ui.osd_until = plat_ms() + OSD_MS;
         }
     }
 }
 
-/* on a whim (GLO, K2): the pages' settings moved by themselves, one or two at a time, each over half a minute or so
- * (eased: no step to hear or see), to somewhere near where it starts, or back there; one set far by a hand is left as
+/* on a whim (GLO, K2): the pages' settings moved by themselves, one to three at a time, each over half a minute or so
+ * (eased: no step to hear or see), to somewhere near where it starts (nearer the less the whim), or back there; one set far by a hand is left as
  * it is. Not while a page is open (what moves stops where it is), nor soon after a hand; nothing drawn of the set's
  * chance while it is off */
-#define TW_N 2
+#define TW_N 3
 static struct {
     int id[TW_N];                                /* the setting moving (-1: none) */
     float from[TW_N], to[TW_N];
@@ -1080,7 +1159,7 @@ static struct {
     uint32_t next, last;                         /* the next to begin (0: not planned); the last step */
     uint32_t begun;                              /* (since boot) */
     float jump;                                  /* (the most a setting has moved in one step) */
-} tw = {{-1, -1}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, 0, 0, 0, 0.0f};
+} tw = {{-1, -1, -1}, {0}, {0}, {0}, {0}, 0, 0, 0, 0.0f};
 static void pv_set(int id, float v)
 {
     float j = fm_fabsf(v - ui.pv[id]);
@@ -1092,12 +1171,16 @@ static void pv_set(int id, float v)
 }
 static void tweak(uint32_t now)
 {
-    static const float GAP[4] = {0, 240, 90, 35};   /* seconds between, about */
+    static const float GAP[GLO_MAX + 1] = {0, 360, 240, 150, 90, 55, 35, 22, 14};   /* seconds between, about (2, 4,
+                                                  * 6: the four steps' rarely, now and then, often) */
+    static const float FAR[GLO_MAX + 1] = {0, .45f, .6f, .8f, 1, 1.15f, 1.3f, 1.5f, 1.7f};   /* how far (x SPAN) */
+    static const uint8_t AT_ONCE[GLO_MAX + 1] = {0, 1, 1, 2, 2, 2, 2, 3, 3};
     static const float SPAN[NPV] = {.3f, .25f, .3f, .3f, .3f, .3f, .3f, .3f, .3f, .25f, .3f, .3f, .3f, .3f, .3f, .12f,
                                     .5f, .3f, .25f, .3f, .12f, .25f, .35f, .2f};   /* how far from where it starts
                                                   * (the slowness least: the engine takes it a bar at a time) */
     int i;
-    if (!set.tweak || !ui.on || ui.boot_until || ui.page >= 0) {   /* (what moves stops where it is) */
+    if (!set.tweak || set.tweak > GLO_MAX || !ui.on || ui.boot_until || ui.page >= 0) {   /* (what moves stops where
+                                                  * it is) */
         for (i = 0; i < TW_N; i++)
             tw.id[i] = -1;
         tw.next = 0;
@@ -1117,19 +1200,20 @@ static void tweak(uint32_t now)
         tw.next = now + (uint32_t)(GAP[set.tweak] * (0.3f + 0.4f * ufrand()) * 1000.0f);   /* (the first sooner) */
     if ((int32_t)(now - tw.next) < 0 || now - ui.touched < 20000u)
         return;
-    for (i = 0; i < TW_N && tw.id[i] >= 0; i++)
+    for (i = 0; i < AT_ONCE[set.tweak] && tw.id[i] >= 0; i++)
         ;
-    if (i < TW_N) {
+    if (i < AT_ONCE[set.tweak]) {
         int id = (int)(urnd() % (uint32_t)NPV), k;
-        float d, lo, hi;
+        float d, lo, hi, span;
         for (k = 0; k < TW_N; k++)               /* (one moving already: another) */
             if (tw.id[k] == id)
                 id = (id + 1 + (int)(urnd() % (uint32_t)(NPV - 1))) % NPV;
         d = pv_def(id);
-        lo = fm_maxf(0.0f, d - SPAN[id]);
-        hi = fm_minf(1.0f, d + SPAN[id]);
+        span = SPAN[id] * FAR[set.tweak];
+        lo = fm_maxf(0.0f, d - span);
+        hi = fm_minf(1.0f, d + span);
         if (ui.pv[id] >= lo - 0.001f && ui.pv[id] <= hi + 0.001f) {   /* (set far by a hand: left so) */
-            float off = (0.4f + 0.6f * ufrand()) * SPAN[id], to;
+            float off = (0.4f + 0.6f * ufrand()) * span, to;
             if (fm_fabsf(ui.pv[id] - d) > 0.02f && ufrand() < 0.5f)
                 to = d;                          /* away: half the time back where it starts */
             else {                               /* else somewhere else near it, one side or the other */
@@ -1159,7 +1243,7 @@ void app_frame(void)
     if (ui.boot_until && now >= ui.boot_until) {   /* warmed up: the channel */
         ui.boot_until = 0;
         nc_snow(0);
-        ui.osd_until = now + 3000u;
+        ui.osd_until = now + OSD_MS;
     }
     if (ui.page >= 0 && (int32_t)(now - ui.page_until) >= 0)
         page_close(now);
@@ -1169,7 +1253,7 @@ void app_frame(void)
         if (records != nc_records) {             /* the programme's next record: its channel and number, a moment */
             records = nc_records;
             if (ui.on && !ui.boot_until)
-                ui.osd_until = now + 2500u;
+                ui.osd_until = now + OSD_MS;
         }
     }
     if (!set.autozap)
@@ -1239,6 +1323,10 @@ int app_expect(const char *what, int *got)
         *got = nc_loops;
     else if (!strcmp(what, "lights"))
         *got = set.lights;
+    else if (!strcmp(what, "keys_lit"))          /* the keys lit now (any brightness) */
+        *got = __builtin_popcount(lt.shown_k | lt.shown_d | lt.shown_m);
+    else if (!strcmp(what, "keys_lit_max"))      /* the most lit at once since "mark" */
+        *got = lt_max;
     else if (!strcmp(what, "autozap"))
         *got = set.autozap;
     else if (!strcmp(what, "tweak"))
@@ -1302,8 +1390,8 @@ int app_expect(const char *what, int *got)
         *got = (int)(lit_btn >> B_SAVE & 1u);
     else if (!strcmp(what, "saved_word"))        /* SAVE's word: 1 kept, 2 forgotten (0: none shown) */
         *got = plat_ms() >= ui.saved_until ? 0 : ui.saved_word;
-    else if (!strcmp(what, "name"))              /* SEL's name shown: the kind's (-1: none) */
-        *got = plat_ms() < ui.name_until ? nc_kind(ui.ch, ui.prog) : -1;
+    else if (!strcmp(what, "name"))              /* the programme's name shown: the kind's (-1: none) */
+        *got = prog_on_screen(plat_ms()) ? nc_kind(ui.ch, ui.prog) : -1;
     else if (!strcmp(what, "ec"))                /* the eye-catch: its card shown; its sting heard */
         *got = plat_ms() < ui.ec_until;
     else if (!strcmp(what, "ec_sting"))
@@ -1344,6 +1432,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         loops0 = nc_loops;
         host_peak = host_sq = 0.0;
         host_samples = 0;
+        lt_max = 0;
         return 1;
     }
     if (!strcmp(cmd, "state")) {                 /* state A B C D: the hidden state, percent */

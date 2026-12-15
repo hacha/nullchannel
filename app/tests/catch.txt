@@ -4,7 +4,7 @@
 # catches fragments (bursts, gaps, backwards, stretched) between the loops, and nothing goes wrong meanwhile
 wait 500
 tap GLO
-turn K1 -3
+turn K1 -20 12
 tap GLO
 turn PRESET 2
 wait 1500

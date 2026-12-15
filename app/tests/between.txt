@@ -8,7 +8,7 @@
 # detents more than CH 06's three kinds took go at once: the last falls where it did, the chances with it.)
 wait 500
 tap GLO
-turn K1 -3
+turn K1 -20 12
 tap GLO
 turn ALGO 1
 turn PRESET 4 0

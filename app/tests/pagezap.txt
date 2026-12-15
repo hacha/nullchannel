@@ -4,9 +4,9 @@
 # a page kept open past when it was due, closed, and ten seconds on, the same channel and programme
 wait 500
 tap GLO
-turn K1 1
+turn K1 2
 wait 50
-expect autozap 3
+expect autozap 6
 tap GLO
 tap FX
 turn K4 1

@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# GLO's K2 (beside how often it changes channel): on a whim the set moves the pages' settings itself (never, rarely,
-# now and then, often): one or two at a time, slowly (no step bigger than a hundredth), near where each starts; not
-# while a page is open (what moves stops); a setting a hand put far is left so; kept across a reboot
+# GLO's K2 (beside how often it changes channel): on a whim the set moves the pages' settings itself (none, 1..8:
+# how often, how far, how many at once): slowly (no step bigger than a hundredth), near where each starts; not while
+# a page is open (what moves stops); a setting a hand put far is left so; kept across a reboot
 wait 500
 tap GLO
-turn K1 -3
+turn K1 -20 12
 wait 50
 expect tweak 0
-turn K2 3
+turn K2 6
 wait 50
-expect tweak 3
+expect tweak 6
 shot glo_whim.png
 tap GLO
 tap FX
@@ -33,9 +33,9 @@ wait 60000
 expect tw_begun >5
 reboot
 wait 500
-expect tweak 3
+expect tweak 6
 tap GLO
-turn K2 -3
+turn K2 -20
 tap GLO
 wait 50
 expect tweak 0

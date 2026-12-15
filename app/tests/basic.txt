@@ -15,7 +15,7 @@ expect peak_pm <930
 expect rms_pm >20
 shot song.png
 tap GLO
-turn K1 -3
+turn K1 -20 12
 tap GLO
 state 40 100 40 40
 mark

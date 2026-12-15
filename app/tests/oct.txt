@@ -14,8 +14,8 @@ expect ec_sting 1
 expect ecs 1
 expect static 0
 expect osd 0
-expect ch 5
-expect prog 2
+expect ch 3
+expect prog 17
 wait 2600
 expect ec 0
 expect ec_sting 0
@@ -23,8 +23,8 @@ expect osd 1
 tap OCT-
 wait 100
 expect ec 1
-expect ch 5
-expect prog 1
+expect ch 3
+expect prog 5
 wait 1500
 tap OCT-
 wait 100
@@ -92,5 +92,5 @@ expect ec 0
 mark
 tap OCT-
 wait 100
-expect ec_kind 4
+expect ec_kind 5
 expect nonfinite 0
