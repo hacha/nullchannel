@@ -47,9 +47,9 @@ It starts where you last kept it with [SAVE](#10-save). If nothing is kept, it s
 
 The controls keep the same habits everywhere.
 
-- **The buttons FX to GLO open the page of that name.** SAVE, REC and HOME do what they say, too. OCT has a job of its own here (see [Controls](#4-controls)).
+- **The buttons FX, LFO, ENV, SEQ, ARP, EDIT, SEL and GLO open the page of that name.** SAVE, REC and HOME do what they say, too. OCT has a job of its own here (see [Controls](#4-controls)).
 - **When a page is open, K1 to K4 turn four plain values.** Their names and values show along the bottom of the screen. With no page open, K1 to K4 move something you can't see (see [Controls](#4-controls)).
-- **SELECT (the knob) turns through the pages.** SEL (the button) does nothing in this CFW.
+- **SELECT (the knob) turns through the pages.**
 - **HOME clears whatever is drawn over the picture. If nothing is drawn over it, HOME shows the programme and the channel.**
 - **No button needs to be held with another.**
 - **MASTER is the volume.** There is no volume in the settings.
@@ -95,11 +95,11 @@ HOME clears everything drawn over the picture (the page, the number, the bar, a 
 | ALGORITHM | Turns the channel. Between channels there is a moment of snow (see [Channels and programmes](#5-channels-and-programmes)). |
 | PRESETS | Turns the programme within the channel. No snow. |
 | K1 to K4 | With no page open, something in the sound you can't see (see below). With a page open, that page's four values (see [Pages](#7-pages)). |
-| The keys | A key may make the tape catch somewhere, or do nothing at all. The picture slips for a moment. They don't play notes. |
+| The keys | Every press leaves a mark on the picture. It stays while the key is held and fades when you let go. The sound changes a little too (see [SEL](#sel)). They don't play notes. |
 | PLAY | Switches the set off and on. Off, the picture shrinks to a line, then a dot, and goes dark, like an old CRT, and the sound stops. Press again to turn it back on. |
-| FX, LFO, ENV, SEQ, ARP, EDIT, GLO | Open a page along the bottom of the screen. The same button again closes it (see [Pages](#7-pages)). |
+| FX, LFO, ENV, SEQ, ARP, EDIT, SEL, GLO | Open a page along the bottom of the screen. The same button again closes it (see [Pages](#7-pages)). |
 | SELECT (the knob) | Turns through the pages. With none open, it opens the last one you used. |
-| SEL (the button) | Does nothing in this CFW. Not the same as SELECT. |
+| SEL (the button) | Opens the page that sets the keys' marks (see [SEL](#sel)). Not the same as SELECT. |
 | HOME | Clears what is drawn over the picture at once: the open page, the number, a knob's bar, a message. When nothing is drawn over the picture, it shows the programme and the channel. What belongs to the broadcast itself (a commercial, the station ident, the test card, the eye-catch) stays. |
 | SAVE | A tap keeps the set as it is. Held for 0.7 seconds, it clears what was kept (see [SAVE](#10-save)). |
 | REC | Catches the music and repeats it (see [Catching (REC)](#8-catching-rec)). |
@@ -217,13 +217,13 @@ Without your touching anything, the set does the following. How often depends on
 
 The picture follows the music. It runs at the music's speed, and when a loop repeats bars, the picture goes back too (a line of noise runs up the screen). It darkens when a song ends, and slips sideways when the tape catches.
 
-Left alone, the set also changes channel or programme now and then (ひとりでに on [GLO](#glo)). You can also let it move the pages' values by itself (気まぐれ on [GLO](#glo)).
+Left alone, the set also changes channel or programme now and then (ひとりでに on [GLO](#glo)). You can also let it move the pages' values by itself (気まぐれ on [GLO](#glo); SEL is left out).
 
 ---
 
 ## 7. Pages
 
-Seven pages open along the bottom of the screen: FX, LFO, ENV, SEQ, ARP, EDIT and GLO.
+Eight pages open along the bottom of the screen: FX, LFO, ENV, SEQ, ARP, EDIT, SEL and GLO.
 
 ![The FX page open along the bottom: four columns, each with a name and a bar](img/screen-fx.png "FX 質感")
 
@@ -233,7 +233,7 @@ The small mark on a bar shows where that value starts (its default). Turn the va
 
 A page closes when you press the same button again, press HOME, or leave it untouched for 8 seconds. While a page is open, the set doesn't change channel by itself.
 
-A row of small dots shows which of the 7 pages is open.
+A row of small dots shows which of the 8 pages is open.
 
 The pages' values are kept only by SAVE. Otherwise each power-on starts with the defaults. The values apply to every channel.
 
@@ -317,6 +317,25 @@ EDIT 画面 (picture) changes only the picture. The sound doesn't change.
 
 At the start marks the picture is as it always was.
 
+### SEL
+
+SEL 指あと (fingerprints) sets the marks a key leaves on the picture.
+
+| Knob | Name | What it does |
+| --- | --- | --- |
+| K1 | 濃さ (strength) | How strong the marks are. It starts in the middle. |
+| K2 | 速さ (speed) | How fast the moving marks move, from a quarter to four times. It starts in the middle. |
+| K3 | 音にも (on the sound too) | How much the marks touch the sound. At 0 the sound is not touched. It starts at about a third. |
+| K4 | 余韻 (tail) | How long a mark lingers after the key is let go, from a moment to about 3 seconds. It starts a little under half a second. |
+
+Every key you press puts one mark on the picture. There are many kinds, chosen by chance: a strip torn sideways, rows waving, red and blue apart, mosaic blocks, black and white, a coloured mist, the negative, and more. A mark is never the same kind as one of the last two, nor one already on screen.
+
+While the key is held, the mark stays (moving ones keep moving). When you let go, it fades out over the 余韻 time. There are up to three marks at once; a fourth key takes the oldest one's place.
+
+The sound changes too, but only a little. Each mark nudges one of the page settings slightly in a matching direction (a waving mark adds a little 深さ, a mist adds a little 遠さ), and it goes back as the mark fades. The page values themselves don't move, and the bars stay where they are. With 音にも at 0, the sound is not touched at all.
+
+When no key is pressed, this page does nothing to the picture or the sound. 気まぐれ on [GLO](#glo) doesn't move these settings either.
+
 ### GLO
 
 GLO is the page of settings.
@@ -335,7 +354,7 @@ These settings are kept when the GLO page closes, with no need for SAVE, and the
 
 **ひとりでに.** How often the set changes channel or programme when left alone. 1 is about once in five minutes; 8 is every ten-odd seconds. Touching anything delays the next change. It never changes while a page is open or while REC is holding, and in the middle of a loop or a fragment it waits for it to finish.
 
-**気まぐれ.** How much the set moves the pages' values by itself. The higher it is, the more often it starts, the farther values move from their defaults, and the more move at once. At any level a value moves slowly, over tens of seconds, never suddenly.
+**気まぐれ.** How much the set moves the pages' values (except SEL's) by itself. The higher it is, the more often it starts, the farther values move from their defaults, and the more move at once. At any level a value moves slowly, over tens of seconds, never suddenly.
 
 It doesn't begin until 20 seconds after you last touched anything, and it stops when you open a page. It leaves alone a value you have turned far.
 

@@ -2763,6 +2763,9 @@ typedef struct {
     int32_t dust;                                /* a speck's chance a row (of 256) */
     int32_t snow;                                /* the broadcast's end: a little snow over it all (of 256) */
     int32_t band_y, band_h, band_a;              /* the wear's pale band */
+    int32_t neg;                                 /* a key's: the negative (of 256) */
+    int32_t mirror, mir_x;                       /* a key's: the left side again, turned over, right of mir_x */
+    int32_t comb;                                /* a key's: every other row moved (pixels) */
 } look_t;
 static void look_clear(look_t *lk)
 {
@@ -2783,6 +2786,7 @@ static void look_clear(look_t *lk)
     lk->track_y = -1;
     lk->dust = lk->snow = 0;
     lk->band_y = lk->band_h = lk->band_a = 0;
+    lk->neg = lk->mirror = lk->mir_x = lk->comb = 0;
 }
 static uint32_t grade_lut[256];                  /* the grade: a colour for each lightness */
 static int grade_of;
@@ -2833,6 +2837,8 @@ static int32_t row_off(const look_t *lk, int32_t y)
         o += lk->jit * fm_sinf(FM_TWO_PI * (lk->jit_ph + (float)y * (1.0f / 37.0f)));
     if (lk->tear_dx && y >= lk->tear_y && y < lk->tear_y + lk->tear_h)
         o += (float)lk->tear_dx * (float)(y - lk->tear_y + 4) / (float)(lk->tear_h + 4);   /* (most at its foot) */
+    if (y & 1)
+        o += (float)lk->comb;
     return (int32_t)(o < 0.0f ? o - 0.5f : o + 0.5f);
 }
 static inline int32_t clamp255(int32_t v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
@@ -2894,11 +2900,11 @@ static void glass(int32_t y0, int32_t h, const look_t *lk)
 {
     int32_t x, y, i;
     const int plain = lk->blk == 1 && !lk->split && !lk->ga && lk->bleed >= 256 && lk->sway == 0.0f &&
-                      lk->wob == 0.0f && lk->jit == 0.0f && !lk->tear_dx;
+                      lk->wob == 0.0f && lk->jit == 0.0f && !lk->tear_dx && !lk->mirror && !lk->comb;
     const int tone = lk->pmask != 0xff || lk->bleed < 256 || lk->sat != 256 || lk->con || lk->gk || lk->fog || lk->lift ||
-                     lk->soft < 256;
+                     lk->soft < 256 || lk->neg;
     const int quick = plain && lk->pmask == 0xff && lk->bleed >= 256 && lk->sat == 256 && !lk->con && !lk->fog &&
-                      !lk->lift && lk->soft >= 256;
+                      !lk->lift && lk->soft >= 256 && !lk->neg;
     for (y = y0; y < y0 + h; y++) {
         uint16_t *row = &cv_px[(uint32_t)(y - y0) * 240u];
         int32_t dy = y - 120, scan = (y & 1) ? 0 : lk->scan;
@@ -2915,7 +2921,10 @@ static void glass(int32_t y0, int32_t h, const look_t *lk)
                                                   * first row's, which the rest take again) */
             int32_t o = row_off(lk, y);
             for (i = 0; i < W + 2 * GP; i++) {
-                int32_t xo = i - GP, sx = (lk->blk > 1 ? xo - (xo + 4 * W) % lk->blk : xo) - o;
+                int32_t xo = i - GP, sx;
+                if (lk->mirror && xo > lk->mir_x)    /* (a key's: turned over about mir_x) */
+                    xo = 2 * lk->mir_x - xo;
+                sx = (lk->blk > 1 ? xo - (xo + 4 * W) % lk->blk : xo) - o;
                 if (sx >= 0 && sx < W) {
                     uint32_t c = swap16(row[sx]);
                     RR[i] = (uint8_t)((c >> 11) << 3);
@@ -3004,6 +3013,11 @@ static void glass(int32_t y0, int32_t h, const look_t *lk)
                     r += ((int32_t)(lk->lift_c >> 16) - r) * a >> 8;
                     g += ((int32_t)(lk->lift_c >> 8 & 255u) - g) * a >> 8;
                     b += ((int32_t)(lk->lift_c & 255u) - b) * a >> 8;
+                }
+                if (lk->neg) {                   /* (a key's: the negative) */
+                    r += (255 - 2 * r) * lk->neg >> 8;
+                    g += (255 - 2 * g) * lk->neg >> 8;
+                    b += (255 - 2 * b) * lk->neg >> 8;
                 }
             }
             if (lk->snow) {

@@ -27,7 +27,6 @@ void nc_channel(int ch, int prog);       /* change channel (static between) or p
 void nc_catch(int ch, int prog);         /* the eye-catch, then ch's programme (no static; nothing of the hour's
                                           * before it) */
 void nc_state(const float s[4]);         /* the hidden state, 0..1 each: sink, linger, distance, wear */
-void nc_key(int k);                      /* a key: something may catch, or not */
 void nc_rec(int on);                     /* REC: 1 the bars from the next kept and played over till let go (a loop
                                           * on now: that one, kept going); 0 let go (the pass playing is its last) */
 void nc_mute(int on);

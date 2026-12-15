@@ -1415,12 +1415,10 @@ static float rate_now(void)                      /* the record's speed (the hidd
 static uint32_t now, next_bar, linger_plan;      /* samples; the last planned fragment's end */
 static int intro_bar;                            /* no loop nor fragment of the hand's own before this bar (the
                                                   * record's start heard as it is) */
-static int bar, playing_ok = 1, key_req;
-static volatile int key_hits;                    /* (UI) keys pressed: the audio thread draws their chance */
+static int bar, playing_ok = 1;
 static volatile int rec_catches, rec_lets;       /* (UI) REC pressed to catch, to let go */
 static int rec_want;                             /* REC: a loop to start at the next bar it can */
 volatile uint8_t nc_held;
-static int key_seen;
 static int lingering;
 static float echo_t = 0.5f;
 /* the tape's echo, a kind's: its delay (beats), how much comes round again, how much is heard. The same for all but
@@ -2681,8 +2679,8 @@ static uint32_t bar_next(uint32_t t0)
                                                   * are the main thing) */
         for (b = 0; b < 4; b++) {
             uint32_t ts = at((float)b);
-            int ok = (int32_t)(ts - linger_plan) > (int32_t)(2.0f * SR) && (key_req || bar >= intro_bar),
-                want = key_req || frand() < p;
+            int ok = (int32_t)(ts - linger_plan) > (int32_t)(2.0f * SR) && bar >= intro_bar,
+                want = frand() < p;
             int nl = 0, k, loops;
             float L, D;
             if (!ok || !want)
@@ -2705,7 +2703,6 @@ static uint32_t bar_next(uint32_t t0)
                 ev_add(ts, K_LINGER, fl, irand(256), (uint32_t)D, 1, c.r, (uint32_t)(L / SR * TAPE_SR));
             }
             linger_plan = ts + (uint32_t)D;
-            key_req = 0;
             break;
         }
     }
@@ -3079,7 +3076,6 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     seam();                                      /* whatever still sounds is let go (3 ms) */
     muf_t = 0.0f;
     linger_plan = when;
-    key_req = 0;
     prog = (prog % nc_progs(ch) + nc_progs(ch)) % nc_progs(ch);
     st_kind = nc_kind(ch, prog);
     vox_even = st_kind == ST_SONG;
@@ -3608,11 +3604,6 @@ void nc_state(const float s[4])
     for (i = 0; i < 4; i++)
         S[i] = fm_clampf(s[i], 0.0f, 1.0f);
 }
-void nc_key(int k)
-{
-    (void)k;
-    key_hits++;
-}
 void nc_rec(int on)
 {
     if (on)
@@ -3703,11 +3694,6 @@ static void chunk(float *l, float *r, uint32_t n)
             card_until = at0 + late - (uint32_t)(0.5f * SR);
         cur_ch = ch;
         cur_prog = pr;
-    }
-    if (key_seen != key_hits) {                  /* a key: it may catch, a fragment soon, or nothing */
-        key_seen = key_hits;
-        if (frand() < 0.35f)
-            key_req = 1;
     }
     {
         static int catch_seen, let_seen;

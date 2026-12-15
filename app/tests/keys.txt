@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# the keys: each leaves a mark on the picture and nudges the sound a little; held, it stays; let go, it fades over
+# SEL's 余韻; three at most; SEL's page sets them (音にも at 0: the sound not touched); none pressed, none; a set
+# kept before SEL had a page still loads, SEL's settings where they start
+wait 500
+tap GLO
+turn K1 -20 12
+tap GLO
+wait 3000
+expect kf_on 0
+expect kf_nudge 0
+key 5 down
+wait 300
+expect kf_on 1
+expect kf_nudge >20
+wait 4000
+expect kf_on 1
+key 5 up
+wait 100
+expect kf_on 1
+wait 3000
+expect kf_on 0
+expect kf_nudge 0
+tapkey 7
+wait 100
+expect kf_on 1
+wait 3000
+expect kf_on 0
+key 1 down
+key 3 down
+key 6 down
+key 8 down
+wait 200
+expect kf_on 3
+key 1 up
+key 3 up
+key 6 up
+key 8 up
+wait 3000
+expect kf_on 0
+tap SEL
+wait 50
+expect page 6
+expect lit_page 6
+expect pv26 35
+turn K3 -20
+wait 50
+expect pv26 0
+key 10 down
+wait 300
+expect kf_on 1
+expect kf_nudge 0
+key 10 up
+turn K4 -20
+wait 50
+expect pv27 0
+wait 300
+expect kf_on 0
+tap SEL
+wait 50
+expect page -1
+saved_old
+expect saved_same 0
+param 26 35
+param 27 35
+expect saved_same 1
+mark
+wait 20000
+expect nonfinite 0
+expect peak_pm <930

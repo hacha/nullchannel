@@ -63,14 +63,17 @@ static void settings_defaults(void)
 }
 
 /* the pages' settings: the engine's (FX, LFO, ENV, SEQ, ARP), then EDIT's, the picture's own (brightness, colour,
- * smear, scan lines; where each starts: the picture as it was) */
-#define NPV (NC_NPARAM + 4)
+ * smear, scan lines; where each starts: the picture as it was), then SEL's, the keys' marks (how strong, how fast, how
+ * far into the sound, how long they linger: touch.c) */
+#define NPV (NC_NPARAM + 8)
 #define PV_PIC NC_NPARAM
-static const float PIC_DEF[4] = {0.5f, 0.5f, 0.0f, 0.4f};
+#define PV_KEY (NC_NPARAM + 4)
+static const float PIC_DEF[8] = {0.5f, 0.5f, 0.0f, 0.4f, 0.5f, 0.5f, 0.35f, 0.35f};
 static float pv_def(int id) { return id < NC_NPARAM ? nc_param_def[id] : PIC_DEF[id - NC_NPARAM]; }
 
 /* the set as SAVE kept it: the channel, the programme, the knobs' hidden state, the pages' settings */
-#define SAVED_MAGIC 0x4E435332u                  /* "NCS2" (NCS1: no ARP, no EDIT) */
+#define SAVED_MAGIC 0x4E435333u                  /* "NCS3" (NCS1: no ARP, no EDIT; NCS2: no SEL) */
+#define SAVED_MAGIC2 0x4E435332u
 typedef struct {
     uint32_t magic;
     uint8_t ch, prog, rsv[2];
@@ -79,9 +82,15 @@ typedef struct {
 } saved_t;
 static int saved_load(saved_t *sv)               /* 1: one kept, whole and sound */
 {
-    int i;
-    if (plat_store_load(OBJ_SAVED, sv, sizeof *sv) != (int)sizeof *sv || sv->magic != SAVED_MAGIC ||
-        sv->ch >= NC_NCH || sv->prog >= nc_progs(sv->ch))
+    int i, n = plat_store_load(OBJ_SAVED, sv, sizeof *sv);
+    if (n == (int)(offsetof(saved_t, pv) + sizeof(float) * (NPV - 4)) && sv->magic == SAVED_MAGIC2) {   /* (kept
+                                                  * before SEL had a page: its settings where they start) */
+        for (i = NPV - 4; i < NPV; i++)
+            sv->pv[i] = pv_def(i);
+        sv->magic = SAVED_MAGIC;
+        n = (int)sizeof *sv;
+    }
+    if (n != (int)sizeof *sv || sv->magic != SAVED_MAGIC || sv->ch >= NC_NCH || sv->prog >= nc_progs(sv->ch))
         return 0;
     for (i = 0; i < 4; i++)
         if (!(sv->s[i] >= 0.0f && sv->s[i] <= 1.0f))
@@ -144,8 +153,7 @@ static struct {
     uint32_t touched;                            /* when a hand was last on it */
     uint32_t next_zap;                           /* when it changes channel by itself */
     uint32_t btn, keys;
-    uint32_t osd_until, roll_until, slip_until, bars_until, bar_until;
-    int32_t slip, slip_y, slip_h;
+    uint32_t osd_until, roll_until, bars_until, bar_until;
     float kv[NE], bar_v;                         /* the knobs' own values, for their bar only */
     uint32_t last_draw, frame;
     uint32_t boot_until;                         /* the set warming up: the snow and its name */
@@ -296,10 +304,11 @@ static void knob(int k, int32_t d, uint32_t now)
 
 /* the pages: FX the record's grain, LFO its wavering, ENV the room, SEQ what is caught, ARP the chord spilled, EDIT
  * the picture; GLO the set's settings */
-#define NPAGE 7
-#define PG_GLO 6
+#define NPAGE 8
+#define PG_SEL 6
+#define PG_GLO 7
 #define PAGE_MS 8000u
-static const uint8_t PAGE_BTN[NPAGE] = {B_FX, B_LFO, B_ENV, B_SEQ, B_ARP, B_EDIT, B_GLO};
+static const uint8_t PAGE_BTN[NPAGE] = {B_FX, B_LFO, B_ENV, B_SEQ, B_ARP, B_EDIT, B_SEL, B_GLO};
 typedef char pg_rows[PG_GLO * 4 == NPV ? 1 : -1];
 static uint32_t page_buttons(void)
 {
@@ -343,6 +352,9 @@ static void save_said(int word, uint32_t now)   /* SAVE's word, its button lit (
     ui.osd_until = now + 1800u + 1200u;
 }
 
+static float kf_out(int id);
+static void kf_press(int key, uint32_t now);
+static void kf_update(uint32_t now, uint32_t held);
 static void input(uint32_t now)
 {
     uint32_t b = plat_buttons(), k = plat_keys(), down = b & ~ui.btn, kd = k & ~ui.keys;
@@ -383,7 +395,7 @@ static void input(uint32_t now)
                 if (fm_fabsf(ui.pv[id] - pv_def(id)) < 0.01f)   /* (where it starts, exactly) */
                     ui.pv[id] = pv_def(id);
                 if (id < NC_NPARAM)
-                    nc_param(id, ui.pv[id]);
+                    nc_param(id, kf_out(id));
             } else {
                 knob(e, d, now);
                 continue;
@@ -392,16 +404,10 @@ static void input(uint32_t now)
             ui.page_until = now + PAGE_MS;
         }
     }
-    if (kd) {
+    if (kd) {                                    /* a key: a mark on the picture (touch.c) */
         for (i = 0; i < NKEYS; i++)
             if (kd >> i & 1u)
-                nc_key(i);
-        ui.slip = (int32_t)(urnd() % 30u) - 15;
-        if (!ui.slip)
-            ui.slip = 7;
-        ui.slip_y = (int32_t)(urnd() % 230u);
-        ui.slip_h = 2 + (int32_t)(urnd() % 14u);
-        ui.slip_until = now + 120u + urnd() % 200u;
+                kf_press((int)i, now);
         ui.touched = now;
     }
     if (down & (1u << B_PLAY)) {
@@ -499,6 +505,7 @@ static void num_text(char *t, uint32_t v, int w)
 }
 
 #include "scenes.c"
+#include "touch.c"
 
 static void pic_static(uint32_t level)           /* the snow between channels; level of 256 */
 {
@@ -791,6 +798,7 @@ static void look_make(look_t *lk, uint32_t now)
     lk->band_a = w > 0.35f ? (int32_t)((w - 0.35f) * 0.18f * 256.0f) : 0;
     if (pc.again_at && now - pc.again_at < 500u)
         lk->track_y = 240 - (int32_t)((now - pc.again_at) * 260u / 500u);
+    kf_look(lk, now);                            /* the keys' marks */
 }
 
 static uint32_t draw_ms;
@@ -817,6 +825,7 @@ static void draw(uint32_t now)
     p.stuck_ms = nc_stuck ? now - stuck_since : 0u;
     p.t = nc_stuck ? stuck_t0 + p.stuck_ms % 500u : pc.t;
     look_make(&lk, now);
+    roll = (roll + kf.roll) % 240;               /* (a key's mark: rolling) */
     p.prog = nc_hour(ui.ch, ui.prog) * 3 + nc_place(ui.ch, ui.prog);   /* (as numbered when a channel had three kinds:
                                                   * a picture's own touches stay where they were) */
     p.hour = nc_hour(ui.ch, ui.prog);
@@ -894,20 +903,6 @@ static void draw(uint32_t now)
             }
             cv_oy = -y0;
         }
-        if (now < ui.slip_until) {               /* a key: a strip of the picture slips sideways for a moment */
-            int32_t y, x;
-            for (y = ui.slip_y; y < ui.slip_y + ui.slip_h; y++) {
-                uint16_t *row = pxp(0, y);
-                if (!row)
-                    continue;
-                if (ui.slip > 0)
-                    for (x = 0; x < 240 - ui.slip; x++)
-                        row[x] = row[x + ui.slip];
-                else
-                    for (x = 239; x >= -ui.slip; x--)
-                        row[x] = row[x + ui.slip];
-            }
-        }
         glass(y0, 120, &lk);
         if (band == 0 && osd_on(now)) {          /* green: the programme top left, as PRESET is the left knob (its
                                                   * name under it), the channel top right, as ALGO the right */
@@ -939,7 +934,8 @@ static void draw(uint32_t now)
         }
         if (ui.page >= 0) {                      /* a page along the bottom: its name, where it is among them, and
                                                   * its settings, each under its knob (K1..K4) */
-            static const uint8_t NAME[NPAGE] = {JP_P_FX, JP_P_LFO, JP_P_ENV, JP_P_SEQ, JP_P_ARP, JP_P_EDIT, JP_GLO};
+            static const uint8_t NAME[NPAGE] = {JP_P_FX, JP_P_LFO, JP_P_ENV, JP_P_SEQ, JP_P_ARP, JP_P_EDIT, JP_P_SEL,
+                                                JP_GLO};
             int32_t p;
             rect(0, 168, 240, 72, 0x080410u, 225);
             hspan(0, 240, 168, 0xb9a4ffu, 120);
@@ -950,13 +946,14 @@ static void draw(uint32_t now)
                 else
                     rect(193 + p * 6, 189, 3, 4, 0x5a4f7fu, 256);
         }
-        if (ui.page >= 0 && ui.page < PG_GLO) {  /* FX .. EDIT: a bar each, a mark where it starts */
+        if (ui.page >= 0 && ui.page < PG_GLO) {  /* FX .. SEL: a bar each, a mark where it starts */
             static const uint8_t LABEL[NPV] = {JP_K_GRIT, JP_K_DRIVE, JP_K_NARROW, JP_K_DUST,
                                                JP_K_WOW, JP_K_FLUTTER, JP_K_DRIFT, JP_K_DRAG,
                                                JP_K_ROOM, JP_K_FAR, JP_K_WIDE, JP_K_HAZE,
                                                JP_K_LOOP, JP_K_CHOP, JP_K_FRAG, JP_K_SLOW,
                                                JP_K_SPILL, JP_K_SPEED, JP_K_HIGH, JP_K_TAIL,
-                                               JP_K_BRIGHT, JP_K_COLOUR, JP_K_SMEAR, JP_K_SCAN};
+                                               JP_K_BRIGHT, JP_K_COLOUR, JP_K_SMEAR, JP_K_SCAN,
+                                               JP_K_DEPTH, JP_K_SPEED, JP_K_EAR, JP_K_TAIL};
             int32_t col;
             for (col = 0; col < 4; col++) {
                 int id = ui.page * 4 + col;
@@ -1152,6 +1149,7 @@ void app_ui_init(void)
  * it is. Not while a page is open (what moves stops where it is), nor soon after a hand; nothing drawn of the set's
  * chance while it is off */
 #define TW_N 3
+#define TW_NPV (NC_NPARAM + 4)                   /* (the settings it moves: not SEL's) */
 static struct {
     int id[TW_N];                                /* the setting moving (-1: none) */
     float from[TW_N], to[TW_N];
@@ -1167,7 +1165,7 @@ static void pv_set(int id, float v)
         tw.jump = j;
     ui.pv[id] = v;
     if (id < NC_NPARAM)
-        nc_param(id, v);
+        nc_param(id, kf_out(id));
 }
 static void tweak(uint32_t now)
 {
@@ -1175,7 +1173,7 @@ static void tweak(uint32_t now)
                                                   * 6: the four steps' rarely, now and then, often) */
     static const float FAR[GLO_MAX + 1] = {0, .45f, .6f, .8f, 1, 1.15f, 1.3f, 1.5f, 1.7f};   /* how far (x SPAN) */
     static const uint8_t AT_ONCE[GLO_MAX + 1] = {0, 1, 1, 2, 2, 2, 2, 3, 3};
-    static const float SPAN[NPV] = {.3f, .25f, .3f, .3f, .3f, .3f, .3f, .3f, .3f, .25f, .3f, .3f, .3f, .3f, .3f, .12f,
+    static const float SPAN[TW_NPV] = {.3f, .25f, .3f, .3f, .3f, .3f, .3f, .3f, .3f, .25f, .3f, .3f, .3f, .3f, .3f, .12f,
                                     .5f, .3f, .25f, .3f, .12f, .25f, .35f, .2f};   /* how far from where it starts
                                                   * (the slowness least: the engine takes it a bar at a time) */
     int i;
@@ -1203,11 +1201,11 @@ static void tweak(uint32_t now)
     for (i = 0; i < AT_ONCE[set.tweak] && tw.id[i] >= 0; i++)
         ;
     if (i < AT_ONCE[set.tweak]) {
-        int id = (int)(urnd() % (uint32_t)NPV), k;
+        int id = (int)(urnd() % (uint32_t)TW_NPV), k;
         float d, lo, hi, span;
         for (k = 0; k < TW_N; k++)               /* (one moving already: another) */
             if (tw.id[k] == id)
-                id = (id + 1 + (int)(urnd() % (uint32_t)(NPV - 1))) % NPV;
+                id = (id + 1 + (int)(urnd() % (uint32_t)(TW_NPV - 1))) % TW_NPV;
         d = pv_def(id);
         span = SPAN[id] * FAR[set.tweak];
         lo = fm_maxf(0.0f, d - span);
@@ -1268,6 +1266,7 @@ void app_frame(void)
         tune(ch, pr, now);
         zap_next(now);
     }
+    kf_update(now, ui.keys);                     /* the keys' marks: how strong; the sound's nudges */
     if (now - ui.last_draw >= 40u) {
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
         struct timespec t0, t1;
@@ -1339,6 +1338,18 @@ int app_expect(const char *what, int *got)
         *got = (int)(tw.jump * 1000.0f + 0.5f);
     else if (!strcmp(what, "glo"))
         *got = ui.page == PG_GLO;
+    else if (!strcmp(what, "kf_on")) {           /* the keys' marks on the screen now */
+        int i;
+        *got = 0;
+        for (i = 0; i < KF_N; i++)
+            *got += kf.kind[i] != 0;
+    } else if (!strcmp(what, "kf_nudge")) {      /* the sound's nudges now, all told, per mille */
+        int i;
+        float t = 0.0f;
+        for (i = 0; i < NC_NPARAM; i++)
+            t += fm_fabsf(kf.off[i]);
+        *got = (int)(t * 1000.0f + 0.5f);
+    }
     else if (!strcmp(what, "level_pm"))          /* (the output's level lately, per mille) */
         *got = (int)(nc_level * 1000.0f);
     else if (!strcmp(what, "cms"))               /* (the morning's commercials, since boot) */
@@ -1455,6 +1466,23 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         ui.pv[id] = fm_clampf((float)atoi(b) / 100.0f, 0.0f, 1.0f);
         if (id < NC_NPARAM)
             nc_param(id, ui.pv[id]);
+        return 1;
+    }
+    if (!strcmp(cmd, "saved_old")) {            /* (a test: the set kept as before SEL had a page, "NCS2") */
+        saved_t sv;
+        int i;
+        sv.magic = SAVED_MAGIC2;
+        sv.ch = (uint8_t)ui.ch;
+        sv.prog = (uint8_t)ui.prog;
+        sv.rsv[0] = sv.rsv[1] = 0;
+        for (i = 0; i < 4; i++)
+            sv.s[i] = ui.s[i];
+        for (i = 0; i < NPV - 4; i++)
+            sv.pv[i] = ui.pv[i];
+        return plat_store_save(OBJ_SAVED, &sv, (uint32_t)(offsetof(saved_t, pv) + sizeof(float) * (NPV - 4))) == 0;
+    }
+    if (!strcmp(cmd, "kf")) {                    /* kf K: the next key's mark is kind K (touch.c, from 0) */
+        kf.force = atoi(a) % KF_NKIND + 1;
         return 1;
     }
     if (!strcmp(cmd, "ec")) {                    /* ec K: the next eye-catch shows card K */
