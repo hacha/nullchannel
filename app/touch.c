@@ -223,4 +223,9 @@ static void kf_look(look_t *lk, uint32_t now)    /* the marks, on the picture's 
         }
         }
     }
+    if (lk->split > 12)                          /* (the row's margins: a split and a ghost together no further than
+                                                  * glass reads past its ends) */
+        lk->split = 12;
+    if (lk->gd > GP - lk->split)
+        lk->gd = GP - lk->split;
 }

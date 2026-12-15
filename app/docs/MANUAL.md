@@ -6,6 +6,8 @@ NULL CHANNEL is firmware that turns the M-VAVE FM-1 into a television that is al
 
 You never need to play the keys. Everything you hear is made on the device itself; no recordings are used.
 
+This manual calls the FM-1 running it 'the set', as you would a television.
+
 ## Contents
 
 1. Installation
@@ -28,10 +30,10 @@ You never need to play the keys. Everything you hear is made on the device itsel
 Connect the FM-1 by USB and use one of these.
 
 - The install page, https://hacha.github.io/nullchannel/install/, in Chrome or Edge. It writes the package for you.
-- The package `nullchannel-X.Y.fwsc` from [GitHub Releases](https://github.com/hacha/nullchannel/releases), with fm1-base's command-line installer: `python3 base/tools/fm1_install.py nullchannel-X.Y.fwsc` (in the source).
+- The package `nullchannel-X.Y.fwsc` from [GitHub Releases](https://github.com/hacha/nullchannel/releases), with the command-line installer of fm1-base (the base these firmwares are built on): `python3 base/tools/fm1_install.py nullchannel-X.Y.fwsc` (in the source).
 - From the source, `./install.sh`. It builds, then writes.
 
-`./install.sh --info` shows the identity of the connected FM-1.
+The source is at https://github.com/hacha/nullchannel. `./install.sh --info` shows the identity of the connected FM-1.
 
 NULL CHANNEL keeps only its own settings and one saved state. It doesn't read what the stock firmware saved (its sounds and so on), and that may not be there when you go back, so if you need it, back it up with the stock firmware before you install.
 
@@ -77,7 +79,7 @@ The picture fills the screen. It moves with the music, and goes dark when a song
 ![The picture of CH 03, programme 1: a bust in profile, a banded setting sun, a glowing grid floor; in green, 番組01 at the top left with ずっといる歌 under it, and CH03 at the top right](img/screen-channel.png "CH 03, programme 1")
 
 - **The picture.** It is different for each programme (see [Channels and programmes](#5-channels-and-programmes)).
-- **The green numbers, at the top.** The programme at the top left (番組01), the channel at the top right (CH03). The programme's name shows under the programme's number. They sit as the PRESETS and ALGORITHM knobs sit. They show for a few seconds each time the channel or the programme changes.
+- **The green numbers, at the top.** The programme at the top left (番組01), the channel at the top right (CH03). The programme at the top left goes with the left knob, PRESETS; the channel at the top right goes with the right knob, ALGORITHM. They show for a few seconds each time the channel or the programme changes.
 - **The page, along the bottom.** When you open a page such as FX, it appears at the bottom (see [Pages](#7-pages)).
 - **Messages.** Words such as 保存しました (saved) show under the programme's number.
 
@@ -104,7 +106,7 @@ HOME clears everything drawn over the picture (the page, the number, the bar, a 
 | FX, LFO, ENV, SEQ, ARP, EDIT, SEL, GLO | Open a page along the bottom of the screen. The same button again closes it (see [Pages](#7-pages)). |
 | SELECT (the knob) | Turns through the pages. With none open, it opens the last one you used. |
 | SEL (the button) | Opens the page that sets the keys' marks (see [SEL](#sel)). Not the same as SELECT. |
-| HOME | Clears what is drawn over the picture at once: the open page, the number, a knob's bar, a message. When nothing is drawn over the picture, it shows the programme and the channel. What belongs to the broadcast itself (a commercial, the station ident, the test card, the eye-catch) stays. |
+| HOME | Clears what is drawn over the picture at once: the open page, the number, a knob's bar, a message. When nothing is drawn over the picture, it shows the programme and the channel. What belongs to the broadcast itself (a commercial, the station ident, the test card, the eye-catch; see [Channels and programmes](#5-channels-and-programmes) and [OCT and the eye-catch](#9-oct-and-the-eye-catch)) stays. |
 | SAVE | A tap keeps the set as it is. Held for 0.7 seconds, it clears what was kept (see [SAVE](#10-save)). |
 | REC | Catches the music and repeats it (see [Catching (REC)](#8-catching-rec)). |
 | OCT+ | Jumps to a random programme on another channel (see [OCT and the eye-catch](#9-oct-and-the-eye-catch)). |
@@ -122,9 +124,9 @@ Now and then a key's light comes on. The way depends on the channel, and how muc
 
 ALGORITHM is the dial. From low to high it goes CH 02, CH 03, CH 06, CH 09, CH 12, CH 62, and after the last it wraps to the first.
 
-When you change channel, a moment of snow shows, like an old TV, and then the programme. The programme number stays as it was (the same hour and the same place in the channel).
+When you change channel, a moment of snow shows, like an old TV, and then the programme. The programme number stays as it was (the same [hour](#the-four-hours) and the same place in the channel).
 
-PRESETS turns the programme within a channel, without snow. Each channel has 20 programmes (番組01 to 番組20).
+PRESETS turns the programme within a channel, without snow. Each channel has 20 programmes (programmes 1 to 20; the screen shows them as 番組01 and so on).
 
 A channel's five kinds of programme come back at four [hours](#the-four-hours). Programmes 1 to 5 are the kinds as they are; 6 to 10, 11 to 15 and 16 to 20 are the same kinds at other hours.
 
@@ -155,7 +157,7 @@ At night, in the morning and at the broadcast's end, something comes on between 
 
 Each channel has five kinds. The numbers below are programmes 1 to 5. The same kind at night is +5, in the morning +10, and at the broadcast's end +15.
 
-Some pictures answer the sound. Bells sparkle, and the elevator rises floor by floor with its chime.
+Some pictures answer the sound. Bells sparkle, and the elevator (CH 09, programme 3) rises floor by floor with its chime.
 
 **CH 02.** A big room that echoes.
 
@@ -239,7 +241,7 @@ A page closes when you press the same button again, press HOME, or leave it unto
 
 A row of small dots shows which of the 8 pages is open.
 
-The pages' values are kept only by SAVE. Otherwise each power-on starts with the defaults. The values apply to every channel.
+The pages' values (except GLO's) are kept only by SAVE. Otherwise each power-on starts with the defaults. The values apply to every channel.
 
 Sound values act at once and smoothly. ループ (loops), 刻み (chops) and 断片 (fragments) act from the next loop, and 遅さ (slowness) from the next bar.
 
@@ -286,7 +288,7 @@ In the picture, 響き leaves a trail to the right. Raise 遠さ for fog, lower 
 
 ### SEQ
 
-SEQ 流れ (flow) sets how often the three things in [What the set does by itself](#6-what-the-set-does-by-itself) happen, and the slowness.
+SEQ 流れ (flow) sets how often loops, chops and fragments from [What the set does by itself](#6-what-the-set-does-by-itself) happen, and the slowness.
 
 | Knob | Name | What it does |
 | --- | --- | --- |
@@ -306,7 +308,9 @@ ARP こぼれ (spill) lets the bar's chord spill out as a broken chord.
 | K3 | 高さ (height) | The register of the spilled notes. |
 | K4 | 余韻 (tail) | How long the notes ring. |
 
-The spilled notes use the programme's own instrument (electric piano, vibraphone, bells, marimba or music box, depending on the programme). They go up, down, or up and back. The song itself isn't changed; the spill is only added, and it never pushes the song's own notes out. It goes into a [REC](#8-catching-rec) loop too.
+The spilled notes use the programme's own instrument (electric piano, vibraphone, bells, marimba or music box, depending on the programme). They go up, down, or up and back.
+
+The song itself isn't changed; the spilled notes are only added. It goes into a [REC](#8-catching-rec) loop too.
 
 ### EDIT
 
@@ -338,9 +342,9 @@ While the key is held, the mark stays (moving ones keep moving). When you let go
 
 The key you pressed stays lit while its mark is on the picture (whatever 明かり on [GLO](#glo) is).
 
-The sound changes too, but only a little. Each mark nudges one of the page settings slightly in a matching direction (a waving mark adds a little 深さ, a mist adds a little 遠さ), and it goes back as the mark fades. The page values themselves don't move, and the bars stay where they are. With 音にも at 0, the sound is not touched at all.
+The sound changes too, but only a little. Each mark nudges one of the page settings slightly in a matching direction (a waving mark adds a little 深さ, a mist adds a little 遠さ), and it goes back as the mark fades.
 
-When no key is pressed, this page does nothing to the picture or the sound. 気まぐれ on [GLO](#glo) doesn't move these settings either.
+With 音にも at 0, the sound is not touched at all. When no key is pressed, this page does nothing to the picture or the sound. 気まぐれ on [GLO](#glo) doesn't move these settings either.
 
 ### GLO
 
@@ -358,13 +362,17 @@ On screen, 0 shows as しない. Otherwise a row of 8 notches rising from left t
 
 These settings are kept when the GLO page closes, with no need for SAVE, and they stay after you switch off.
 
-**ひとりでに.** How often the set changes channel or programme when left alone. 1 is about once in five minutes; 8 is every ten-odd seconds. Touching anything delays the next change. It never changes while a page is open or while REC is holding, and in the middle of a loop or a fragment it waits for it to finish.
+**ひとりでに.** How often the set changes channel or programme when left alone. 1 is about once in five minutes; 8 is every ten-odd seconds.
+
+Touching anything delays the next change. It never changes while a page is open or while REC is holding, and in the middle of a loop or a fragment it waits for it to finish.
 
 **気まぐれ.** How much the set moves the pages' values (except SEL's) by itself. The higher it is, the more often it starts, the farther values move from their defaults, and the more move at once. At any level a value moves slowly, over tens of seconds, never suddenly.
 
 It doesn't begin until 20 seconds after you last touched anything, and it stops when you open a page. It leaves alone a value you have turned far.
 
-**明かり.** How much the keys' lights come on. The higher it is, the more often they come on, the more keys light at once, and the brighter they are; at low settings they come on only faintly. しない turns them off. Each channel lights in its own way.
+**明かり.** How much the keys' lights come on. The higher it is, the more often they come on, the more keys light at once, and the brighter they are; at low settings they come on only faintly.
+
+しない turns them off (a key you press still lights: see [SEL](#sel)). Each channel lights in its own way.
 
 - CH 02: a lit key lights again, fainter, a moment later, like an echo.
 - CH 03: comes on, stays a while, goes.
@@ -373,7 +381,7 @@ It doesn't begin until 20 seconds after you last touched anything, and it stops 
 - CH 12: blinks evenly for a while.
 - CH 62: rarely, faintly, for long.
 
-Above the settings, 負荷 (load) shows numbers for how busy the set is. They are for checking; you can ignore them.
+Above the settings, 負荷 (load) shows how hard the set is working. You can ignore it.
 
 ---
 
@@ -421,7 +429,7 @@ The settings on GLO are kept without SAVE (see [GLO](#glo)).
 
 ## 11. The screen on a computer
 
-You can show the FM-1's screen and panel in a browser on a computer. Connect the FM-1 by USB and, in NULL CHANNEL's folder, run `./mirror.sh`. It opens in Chrome or Edge (it uses Web MIDI).
+You can show the FM-1's screen and panel in a browser on a computer. Connect the FM-1 by USB and, in NULL CHANNEL's folder, run `./mirror.sh`. It opens in Chrome or Edge.
 
 You can also run it in the browser, without an FM-1: open https://hacha.github.io/nullchannel/emu/, with sound. From the source, run `./build.sh --web`, then `./serve.sh`, and open http://localhost:8000/.
 
