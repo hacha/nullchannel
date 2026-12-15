@@ -12,7 +12,8 @@
  * SAVE held forgets it (a power-on at CH 03 again). SEL shows the programme's name; REC catches the bars from the next
  * and plays them over till pressed again. OCT+ goes to a channel and a programme by chance, OCT- to another programme
  * of this channel, an eye-catch between.
- * Left alone, the set changes channel by itself; touched, less often; never while a page is open. */
+ * Left alone, the set changes channel by itself; touched, less often; never while a page is open. On a whim (GLO, K3)
+ * it moves the pages' settings too, one or two at a time, slowly, never far from where each starts. */
 #include <stddef.h>
 #include "fastmath.h"
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
@@ -345,12 +346,17 @@ static void input(uint32_t now)
             int col = e - EN_K1;
             ui.touched = now;
             if (ui.page == PG_GLO) {             /* GLO's settings, each under its knob: K1 how often by itself, K2
-                                                  * the lights (K3, K4: none) */
+                                                  * the lights, K3 how often the settings move by themselves (K4:
+                                                  * none) */
                 if (col == 0) {
                     int v = (int)set.autozap + (int)d;
                     set.autozap = (uint8_t)(v < 0 ? 0 : v > 3 ? 3 : v);
                 } else if (col == 1)
                     set.lights = d > 0;
+                else if (col == 2) {
+                    int v = (int)set.tweak + (int)d;
+                    set.tweak = (uint8_t)(v < 0 ? 0 : v > 3 ? 3 : v);
+                }
                 ui.set_dirty = 1;
             } else if (ui.page >= 0) {           /* a page's setting, plainly: 40 steps across */
                 int id = ui.page * 4 + col;
@@ -969,6 +975,9 @@ static void draw(uint32_t now)
                 } else if (col == 1) {
                     jp_mid(JP_G_LIGHT, cx, 210, 0xd9d2eau, 256);
                     jp_mid(set.lights ? JP_G_ON : JP_G_OFF, cx, 230, vc, 256);
+                } else if (col == 2) {
+                    jp_mid(JP_G_WHIM, cx, 210, 0xd9d2eau, 256);
+                    jp_mid(AUTO[set.tweak], cx, 230, vc, 256);
                 } else
                     hspan(cx - 6, cx + 6, 222, 0x3a2f4fu, 256);
             }
@@ -1045,6 +1054,87 @@ void app_ui_init(void)
     }
 }
 
+/* on a whim (GLO, K3): the pages' settings moved by themselves, one or two at a time, each over half a minute or so
+ * (eased: no step to hear or see), to somewhere near where it starts, or back there; one set far by a hand is left as
+ * it is. Not while a page is open (what moves stops where it is), nor soon after a hand; nothing drawn of the set's
+ * chance while it is off */
+#define TW_N 2
+static struct {
+    int id[TW_N];                                /* the setting moving (-1: none) */
+    float from[TW_N], to[TW_N];
+    uint32_t t0[TW_N], len[TW_N];
+    uint32_t next, last;                         /* the next to begin (0: not planned); the last step */
+    uint32_t begun;                              /* (since boot) */
+    float jump;                                  /* (the most a setting has moved in one step) */
+} tw = {{-1, -1}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, 0, 0, 0, 0.0f};
+static void pv_set(int id, float v)
+{
+    float j = fm_fabsf(v - ui.pv[id]);
+    if (j > tw.jump)
+        tw.jump = j;
+    ui.pv[id] = v;
+    if (id < NC_NPARAM)
+        nc_param(id, v);
+}
+static void tweak(uint32_t now)
+{
+    static const float GAP[4] = {0, 240, 90, 35};   /* seconds between, about */
+    static const float SPAN[NPV] = {.3f, .25f, .3f, .3f, .3f, .3f, .3f, .3f, .3f, .25f, .3f, .3f, .3f, .3f, .3f, .2f,
+                                    .5f, .3f, .25f, .3f, .12f, .25f, .35f, .2f};   /* how far from where it starts */
+    int i;
+    if (!set.tweak || !ui.on || ui.boot_until || ui.page >= 0) {   /* (what moves stops where it is) */
+        for (i = 0; i < TW_N; i++)
+            tw.id[i] = -1;
+        tw.next = 0;
+        return;
+    }
+    if (now - tw.last < 100u)
+        return;
+    tw.last = now;
+    for (i = 0; i < TW_N; i++)
+        if (tw.id[i] >= 0) {
+            float u = fm_clampf((float)(now - tw.t0[i]) / (float)tw.len[i], 0.0f, 1.0f);
+            pv_set(tw.id[i], tw.from[i] + (tw.to[i] - tw.from[i]) * u * u * (3.0f - 2.0f * u));
+            if (u >= 1.0f)
+                tw.id[i] = -1;
+        }
+    if (!tw.next)
+        tw.next = now + (uint32_t)(GAP[set.tweak] * (0.3f + 0.4f * ufrand()) * 1000.0f);   /* (the first sooner) */
+    if ((int32_t)(now - tw.next) < 0 || now - ui.touched < 20000u)
+        return;
+    for (i = 0; i < TW_N && tw.id[i] >= 0; i++)
+        ;
+    if (i < TW_N) {
+        int id = (int)(urnd() % (uint32_t)NPV), k;
+        float d, lo, hi;
+        for (k = 0; k < TW_N; k++)               /* (one moving already: another) */
+            if (tw.id[k] == id)
+                id = (id + 1 + (int)(urnd() % (uint32_t)(NPV - 1))) % NPV;
+        d = pv_def(id);
+        lo = fm_maxf(0.0f, d - SPAN[id]);
+        hi = fm_minf(1.0f, d + SPAN[id]);
+        if (ui.pv[id] >= lo - 0.001f && ui.pv[id] <= hi + 0.001f) {   /* (set far by a hand: left so) */
+            float off = (0.4f + 0.6f * ufrand()) * SPAN[id], to;
+            if (fm_fabsf(ui.pv[id] - d) > 0.02f && ufrand() < 0.5f)
+                to = d;                          /* away: half the time back where it starts */
+            else {                               /* else somewhere else near it, one side or the other */
+                if (urnd() & 1u)
+                    off = -off;
+                to = d + off;
+                if (to < 0.0f || to > 1.0f)
+                    to = d - off;
+            }
+            tw.id[i] = id;
+            tw.from[i] = ui.pv[id];
+            tw.to[i] = fm_clampf(to, lo, hi);
+            tw.t0[i] = now;
+            tw.len[i] = 20000u + urnd() % 25000u;
+            tw.begun++;
+        }
+    }
+    tw.next = now + (uint32_t)(GAP[set.tweak] * (0.6f + 0.8f * ufrand()) * 1000.0f);
+}
+
 void app_frame(void)
 {
     uint32_t now = plat_ms();
@@ -1056,6 +1146,7 @@ void app_frame(void)
     }
     if (ui.page >= 0 && (int32_t)(now - ui.page_until) >= 0)
         page_close(now);
+    tweak(now);
     {
         static uint32_t records;
         if (records != nc_records) {             /* the programme's next record: its channel and number, a moment */
@@ -1133,6 +1224,14 @@ int app_expect(const char *what, int *got)
         *got = set.lights;
     else if (!strcmp(what, "autozap"))
         *got = set.autozap;
+    else if (!strcmp(what, "tweak"))
+        *got = set.tweak;
+    else if (!strcmp(what, "tw_begun"))          /* settings begun moving on a whim, since boot */
+        *got = (int)tw.begun;
+    else if (!strcmp(what, "tw_moving"))
+        *got = (tw.id[0] >= 0) + (tw.id[1] >= 0);
+    else if (!strcmp(what, "tw_jump"))           /* the most one moved in a step, per mille */
+        *got = (int)(tw.jump * 1000.0f + 0.5f);
     else if (!strcmp(what, "glo"))
         *got = ui.page == PG_GLO;
     else if (!strcmp(what, "level_pm"))          /* (the output's level lately, per mille) */

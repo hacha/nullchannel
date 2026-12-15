@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# GLO's K3: on a whim the set moves the pages' settings itself (never, rarely, now and then, often): one or two at a
+# time, slowly (no step bigger than a hundredth), near where each starts; not while a page is open (what moves stops);
+# a setting a hand put far is left so; kept across a reboot
+wait 500
+tap GLO
+turn K1 -3
+wait 50
+expect tweak 0
+turn K3 3
+wait 50
+expect tweak 3
+shot glo_whim.png
+tap GLO
+tap FX
+turn K1 -12
+wait 50
+expect pv0 0
+tap FX
+wait 50
+wait 240000
+expect tw_begun >3
+expect tw_jump <10
+expect pv0 0
+tap LFO
+wait 200
+expect tw_moving 0
+wait 7000
+expect tw_moving 0
+tap LFO
+wait 60000
+expect tw_begun >5
+reboot
+wait 500
+expect tweak 3
+tap GLO
+turn K3 -3
+tap GLO
+wait 50
+expect tweak 0
+expect tw_moving 0
