@@ -9,6 +9,7 @@
 wait 500
 tap GLO
 turn K1 -20 12
+turn K2 -20 12
 tap GLO
 turn ALGO 1
 turn PRESET 4 0

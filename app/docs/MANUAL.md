@@ -223,7 +223,7 @@ Without your touching anything, the set does the following. How often depends on
 
 The picture follows the music. It runs at the music's speed, and when a loop repeats bars, the picture goes back too (a line of noise runs up the screen). It darkens when a song ends, and slips sideways when the tape catches.
 
-Left alone, the set also changes channel or programme now and then (ひとりでに on [GLO](#glo)). You can also let it move the pages' values by itself (気まぐれ on [GLO](#glo); SEL is left out).
+Left alone, the set also changes channel or programme now and then (ひとりでに on [GLO](#glo)). The pages' values also drift by themselves, a little at a time (気まぐれ on [GLO](#glo); SEL is left out; set it to しない to stop it).
 
 ---
 
@@ -355,12 +355,12 @@ GLO is the page of settings.
 | Knob | Name | Choices | Default |
 | --- | --- | --- | --- |
 | K1 | ひとりでに (by itself) | しない (never) / 1 to 8 | 4 |
-| K2 | 気まぐれ (whim) | しない / 1 to 8 | しない |
+| K2 | 気まぐれ (whim) | しない / 1 to 8 | 4 |
 | K3 | 明かり (lights) | しない / 1 to 8 | 4 |
 
 On screen, 0 shows as しない. Otherwise a row of 8 notches rising from left to right is lit up to the setting, with a small mark under the default.
 
-These settings are kept when the GLO page closes, with no need for SAVE, and they stay after you switch off.
+These settings are kept when the GLO page closes, with no need for SAVE, and they stay after you switch off. Holding SAVE puts them all back to their starting values (see [SAVE](#10-save)).
 
 **ひとりでに.** How often the set changes channel or programme when left alone. 1 is about once in five minutes; 8 is every ten-odd seconds.
 
@@ -422,6 +422,8 @@ SAVE does two things, depending on how you press it.
 ![The screen after saving: 保存しました under the programme's number](img/screen-saved.png "保存しました")
 
 **Hold for 0.7 seconds.** What was kept is cleared at that moment (保存を消しました, "the save was cleared", shows). The next power-on starts at CH 03, programme 1.
+
+GLO's settings go back to their starting values too. They apply at once, and they are the same at the next power-on.
 
 The settings on GLO are kept without SAVE (see [GLO](#glo)).
 

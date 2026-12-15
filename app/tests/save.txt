@@ -81,3 +81,29 @@ expect saved_word 1
 power
 wait 500
 expect ch 2
+# SAVE held also puts GLO's settings back as they start (kept at once: after a power-on too)
+tap GLO
+turn K1 -20 12
+turn K2 -20 12
+turn K3 -20 12
+wait 50
+expect autozap 0
+expect tweak 0
+expect lights 0
+press SAVE
+wait 800
+expect saved_word 2
+expect autozap 4
+expect tweak 4
+expect lights 4
+release SAVE
+tap GLO
+wait 50
+expect autozap 4
+expect tweak 4
+expect lights 4
+power
+wait 500
+expect autozap 4
+expect tweak 4
+expect lights 4

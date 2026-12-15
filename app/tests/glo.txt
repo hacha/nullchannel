@@ -7,7 +7,7 @@ tap GLO
 wait 50
 expect glo 1
 expect autozap 4
-expect tweak 0
+expect tweak 4
 expect lights 4
 turn K1 1
 wait 50

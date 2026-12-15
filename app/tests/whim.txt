@@ -7,6 +7,9 @@ wait 500
 tap GLO
 turn K1 -20 12
 wait 50
+expect tweak 4
+turn K2 -20 12
+wait 50
 expect tweak 0
 turn K2 6
 wait 50

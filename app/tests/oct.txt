@@ -3,6 +3,11 @@
 # OCT+: a channel and a programme by chance; OCT-: another programme of this channel. An eye-catch first (a card, a
 # sting through the set, the record's sound shut meanwhile; no static, nothing of the hour's), then the programme, its
 # number shown. Again during the card: from its start. Eight cards, never the same twice running
+# (The whim is put to none first, as it was before it started on: the programmes and the card picked by chance are those
+# of that start; measured again after GLO was opened and closed.)
+tap GLO
+turn K2 -20 12
+tap GLO
 wait 3000
 expect ch 0
 expect prog 0
@@ -15,7 +20,7 @@ expect ecs 1
 expect static 0
 expect osd 0
 expect ch 3
-expect prog 17
+expect prog 7
 wait 2600
 expect ec 0
 expect ec_sting 0
@@ -24,7 +29,7 @@ tap OCT-
 wait 100
 expect ec 1
 expect ch 3
-expect prog 5
+expect prog 11
 wait 1500
 tap OCT-
 wait 100
@@ -92,5 +97,5 @@ expect ec 0
 mark
 tap OCT-
 wait 100
-expect ec_kind 5
+expect ec_kind 1
 expect nonfinite 0

@@ -4,15 +4,15 @@
  * the unity build (device/unity.c, host/plat_host.c), after the platform: gfx.c and announce.c are in scope.
  *
  * ALGO turns the channel, PRESET the programme. The other knobs move a hidden state (nc_state) through a mixing that
- * itself turns slowly, so no knob keeps one meaning. The keys may catch a fragment, or not. PLAY switches the set on
- * and off. FX, LFO, ENV, SEQ, ARP and EDIT open a page along the bottom (EDIT's the picture's), GLO the settings (and
- * the load): while one is open, K1..K4 set its four things plainly, SELECT turns through the pages, and the page's
- * button is lit; left a while, it closes.
- * HOME takes away at once what is drawn over the picture, or (nothing there) shows the programme and the channel, as
- * a change of either does: the programme's number and name top left, the channel's top right. SAVE keeps the set as it is, and a power-on starts there;
- * SAVE held forgets it (a power-on at CH 03 again). REC catches the bars from the next
- * and plays them over till pressed again. OCT+ goes to a channel and a programme by chance, OCT- to another programme
- * of this channel, an eye-catch between.
+ * itself turns slowly, so no knob keeps one meaning. The keys leave a mark on the picture (SEL's page). PLAY switches
+ * the set on and off. FX, LFO, ENV, SEQ, ARP and EDIT open a page along the bottom (EDIT's the picture's), GLO the
+ * settings (and the load): while one is open, K1..K4 set its four things plainly, SELECT turns through the pages, and
+ * the page's button is lit; left a while, it closes. HOME takes away at once what is drawn over the picture, or
+ * (nothing there) shows the programme and the channel, as a change of either does: the programme's number and name top
+ * left, the channel's top right. SAVE keeps the set as it is, and a power-on starts there; SAVE held forgets it (a
+ * power-on at CH 03 again) and puts GLO's settings back as they start. REC catches the bars from the next and plays
+ * them over till pressed again. OCT+ goes to a channel and a programme by chance, OCT- to another programme of this
+ * channel, an eye-catch between.
  * Left alone, the set changes channel by itself (GLO, K1: how often); touched, less often; never while a page is
  * open. On a whim (GLO, K2: how much) it moves the pages' settings too, a few at a time, slowly, not far from where
  * each starts. The keys light now and then, each channel its own way (GLO, K3: how much). */
@@ -58,7 +58,7 @@ static void settings_defaults(void)
     set.magic = SET_MAGIC;
     set.autozap = 4;
     set.lights = 4;
-    set.tweak = 0;
+    set.tweak = 4;
     set.rsv = 0;
 }
 
@@ -444,6 +444,10 @@ static void input(uint32_t now)
     if (ui.save_wait && (b >> B_SAVE & 1u) && now - ui.save_at >= 700u) {   /* held: what was kept, forgotten (a
                                                   * power-on at CH 03), at once */
         ui.save_wait = 0;
+        settings_defaults();                     /* (GLO's settings back as they start, kept at once: so a closing GLO
+                                                  * has nothing old to write back) */
+        ui.set_dirty = 0;
+        plat_store_save(OBJ_SETTINGS, &set, sizeof set);
         if (plat_store_save(OBJ_SAVED, &ui, 0) == 0)   /* (an empty object: none) */
             save_said(2, now);
     }
@@ -969,7 +973,7 @@ static void draw(uint32_t now)
         }
         if (ui.page == PG_GLO) {                 /* GLO: the set's settings; the load above them */
             static const uint8_t LABEL[3] = {JP_G_AUTO, JP_G_WHIM, JP_G_LIGHT};
-            const uint8_t val[3] = {set.autozap, set.tweak, set.lights}, def[3] = {4, 0, 4};
+            const uint8_t val[3] = {set.autozap, set.tweak, set.lights}, def[3] = {4, 4, 4};
             int32_t col;
             {
                 char t[40];
