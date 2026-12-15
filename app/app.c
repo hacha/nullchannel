@@ -135,6 +135,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 void app_panic(void) { nc_mute(1); }
 
 /* --------------------------------------------------------------- the set --- */
+#define EC_NKIND 8u                              /* the eye-catch's cards (scenes.c) */
 static struct {
     int ch, prog, on;
     float s[4];                                  /* the hidden state */
@@ -161,9 +162,12 @@ static struct {
     uint32_t save_at;
     uint32_t name_until;                         /* SEL: the programme's name shown till then */
     uint32_t ec_at, ec_until;                    /* OCT: the eye-catch's card, from, till */
-    int ec_kind;
+    int ec_kind;                                 /* (which card: never the last one again) */
 } ui;
 static uint32_t ui_rng = 0x1234567u;
+#ifdef PLAT_HOST
+static int ec_force;                             /* (a test's: the next eye-catch's card, plus one) */
+#endif
 static uint32_t urnd(void)
 {
     ui_rng = ui_rng * 1664525u + 1013904223u;
@@ -450,7 +454,12 @@ static void input(uint32_t now)
         ui.prog = pr;
         ui.ec_at = now;
         ui.ec_until = now + NC_EC_MS;
-        ui.ec_kind = (int)(urnd() % 3u);
+        ui.ec_kind = (ui.ec_kind + 1 + (int)(urnd() % (EC_NKIND - 1u))) % EC_NKIND;
+#ifdef PLAT_HOST
+        if (ec_force)                            /* (a test: this card) */
+            ui.ec_kind = ec_force - 1;
+        ec_force = 0;
+#endif
         ui.bars_until = ui.roll_until = 0;
         ui.osd_until = ui.ec_until + 2500u;
         nc_catch(ch, pr);
@@ -1293,6 +1302,8 @@ int app_expect(const char *what, int *got)
         *got = plat_ms() < ui.ec_until;
     else if (!strcmp(what, "ec_sting"))
         *got = nc_ec;
+    else if (!strcmp(what, "ec_kind"))
+        *got = ui.ec_kind;
     else if (!strcmp(what, "ecs"))
         *got = (int)nc_ecs;
     else if (!strcmp(what, "held"))
@@ -1349,6 +1360,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         ui.pv[id] = fm_clampf((float)atoi(b) / 100.0f, 0.0f, 1.0f);
         if (id < NC_NPARAM)
             nc_param(id, ui.pv[id]);
+        return 1;
+    }
+    if (!strcmp(cmd, "ec")) {                    /* ec K: the next eye-catch shows card K */
+        ec_force = (atoi(a) % (int)EC_NKIND) + 1;
         return 1;
     }
     if (!strcmp(cmd, "ring")) {                  /* (a test: the picture hears a bell now) */

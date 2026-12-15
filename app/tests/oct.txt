@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
 # OCT+: a channel and a programme by chance; OCT-: another programme of this channel. An eye-catch first (a card, a
-# sting through the set; no static, nothing of the hour's), then the programme, its number shown. Again during the
-# card: from its start
+# sting through the set, the record's sound shut meanwhile; no static, nothing of the hour's), then the programme, its
+# number shown. Again during the card: from its start. Eight cards, never the same twice running
 wait 3000
 expect ch 0
 expect prog 0
@@ -33,3 +33,64 @@ wait 2000
 expect ec 1
 wait 600
 expect ec 0
+ec 0
+tap OCT+
+wait 1300
+expect ec_kind 0
+expect ec 1
+wait 1400
+expect ec 0
+ec 1
+tap OCT+
+wait 1300
+expect ec_kind 1
+expect ec 1
+wait 1400
+expect ec 0
+ec 2
+tap OCT+
+wait 1300
+expect ec_kind 2
+expect ec 1
+wait 1400
+expect ec 0
+ec 3
+tap OCT+
+wait 1300
+expect ec_kind 3
+expect ec 1
+wait 1400
+expect ec 0
+ec 4
+tap OCT+
+wait 1300
+expect ec_kind 4
+expect ec 1
+wait 1400
+expect ec 0
+ec 5
+tap OCT+
+wait 1300
+expect ec_kind 5
+expect ec 1
+wait 1400
+expect ec 0
+ec 6
+tap OCT+
+wait 1300
+expect ec_kind 6
+expect ec 1
+wait 1400
+expect ec 0
+ec 7
+tap OCT+
+wait 1300
+expect ec_kind 7
+expect ec 1
+wait 1400
+expect ec 0
+mark
+tap OCT-
+wait 100
+expect ec_kind 4
+expect nonfinite 0

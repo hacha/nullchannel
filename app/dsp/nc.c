@@ -2738,6 +2738,8 @@ static uint32_t bar_next(uint32_t t0)
 /* --------------------------------------------------------- the channels --- */
 static volatile int req_ch = 0, req_prog = 0, req_n;   /* the UI's request (req_n counts them) */
 static volatile int req_ec;                      /* (with the eye-catch first) */
+static uint32_t ec_open;                         /* the eye-catch: the record's sound shut till then (0: not shut) */
+static float g_ec = 1.0f;                        /* (the shutting, followed) */
 static int cur_ch = -1, cur_prog = -1, seen_n = -1;
 static uint32_t static_end, gate_open_at;
 static float g_src, t_src;                       /* the source's gate (off between channels, and where nothing plays) */
@@ -3341,13 +3343,15 @@ static void id_play(uint32_t t0, uint32_t seed)  /* the night: the station's nam
 
 static void ec_play(uint32_t t0, uint32_t seed)  /* the eye-catch: a sting through the set, two seconds or so (a run
                                                   * of bells up to a chord; two notes down and a chord; a chord
-                                                  * struck twice, a bell over it) */
+                                                  * struck twice, a bell over it; the bass walking up to a chord; a
+                                                  * marimba's run; a chord swelling, two bells high over it) */
 {
-    static const int8_t UP[6] = {0, 4, 7, 11, 14, 19}, CH[4] = {0, 7, 11, 16}, CH2[4] = {0, 4, 9, 14};
+    static const int8_t UP[6] = {0, 4, 7, 11, 14, 19}, CH[4] = {0, 7, 11, 16}, CH2[4] = {0, 4, 9, 14},
+                        WALK[3] = {-12, -5, 0}, RUN[6] = {0, 2, 4, 7, 9, 12};
     int i, q, key;
     uint32_t sd = ev_sd, h = (uint32_t)(0.42f * SR);
     cm_r = seed;
-    q = cm_irand(3);
+    q = cm_irand(6);
     key = 53 + cm_irand(7);
     if (q == 0) {
         for (i = 0; i < 6; i++)
@@ -3363,12 +3367,33 @@ static void ec_play(uint32_t t0, uint32_t seed)  /* the eye-catch: a sting throu
         for (i = 0; i < 5; i++)
             ev_add(t0 + h + (uint32_t)(0.02f * SR * (float)i), K_SET, P_EP, fold(key + UP[i], 55, 74), (uint32_t)(1.2f * SR),
                    0.5f, 1, 0);
-    } else {
+    } else if (q == 2) {
         for (i = 0; i < 4; i++) {
             ev_add(t0, K_SET, P_EP, fold(key + CH2[i], 55, 74), (uint32_t)(0.2f * SR), 0.55f, 1, 0);
             ev_add(t0 + (uint32_t)(0.3f * SR), K_SET, P_EP, fold(key + CH2[i], 55, 74), (uint32_t)(1.3f * SR), 0.5f, 1, 0);
         }
         ev_add(t0 + (uint32_t)(0.9f * SR), K_SET, P_BELL, key + 36, (uint32_t)(0.8f * SR), 0.4f, 1, 0);
+    } else if (q == 3) {
+        h = (uint32_t)(0.66f * SR);
+        for (i = 0; i < 3; i++)
+            ev_add(t0 + (uint32_t)(0.22f * SR * (float)i), K_SET, P_BASS2, fold(key + WALK[i], 36, 55),
+                   (uint32_t)(0.2f * SR), 0.75f, 1, 0);
+        for (i = 0; i < 4; i++)
+            ev_add(t0 + h, K_SET, P_EP, fold(key + UP[i], 55, 74), (uint32_t)(1.3f * SR), 0.5f, 1, 0);
+        ev_add(t0 + h, K_SET, P_VIB, key + 31, (uint32_t)(1.1f * SR), 0.45f, 1, 0);
+    } else if (q == 4) {
+        h = (uint32_t)(0.5f * SR);
+        for (i = 0; i < 6; i++)
+            ev_add(t0 + (uint32_t)(0.08f * SR * (float)i), K_SET, P_MAR, key + 24 + RUN[i], (uint32_t)(0.15f * SR), 0.5f,
+                   1, 0);
+        for (i = 0; i < 3; i++)
+            ev_add(t0 + h, K_SET, P_PAD, fold(key + CH2[i], 58, 76), (uint32_t)(1.5f * SR), 0.7f, 1, 0);
+    } else {
+        h = 0;
+        for (i = 0; i < 4; i++)
+            ev_add(t0, K_SET, P_PAD, fold(key + CH[i], 58, 76), (uint32_t)(1.8f * SR), 0.9f, 1, 0);
+        ev_add(t0 + (uint32_t)(0.55f * SR), K_SET, P_BELL, key + 36, (uint32_t)(0.6f * SR), 0.35f, 1, 0);
+        ev_add(t0 + (uint32_t)(0.8f * SR), K_SET, P_BELL, key + 43, (uint32_t)(0.7f * SR), 0.3f, 1, 0);
     }
     ev_add(t0 + h, K_SET, P_BASS2, fold(key - 12, 36, 48), (uint32_t)(1.3f * SR), 0.8f, 1, 0);
     cm_end = t0 + (uint32_t)(2.3f * SR);
@@ -3646,9 +3671,14 @@ static void chunk(float *l, float *r, uint32_t n)
         uint32_t u = (now ^ now >> 13) * 2654435761u;   /* (the moment's chance: not the record's, which is the
                                                   * same each time it is tuned in) */
         seen_n = req_n;
-        if (ec)                                  /* the eye-catch: its sting, then the programme (nothing of the
-                                                  * hour's first) */
+        ec_open = 0;
+        if (ec) {                                /* the eye-catch: its sting, then the programme (nothing of the
+                                                  * hour's first); till then the record's sound shut, its echoes and
+                                                  * its dust too (a cut to the card) */
             late = (uint32_t)((float)NC_EC_MS * 0.001f * SR) - 64u;
+            ec_open = now + 64u + late;
+            ec_open += !ec_open;
+        }
         else if (hr == 2 && u >> 31) {                /* tuned in at the morning: half the time a commercial first */
             tempo = 120 + (int)(u >> 8 & 15u);
             late = (uint32_t)((cm_secs(u, tempo) + 0.5f) * SR);
@@ -4148,6 +4178,15 @@ static void chunk(float *l, float *r, uint32_t n)
                 float wk = weak0 + (weak - weak0) * (float)j / (float)n;
                 st = svf_bp(&st_bp, noise()) * 0.12f * wk;
                 gw = g_trim * (1.0f - 0.45f * wk);
+            }
+            if (ec_open || g_ec < 1.0f) {        /* the eye-catch: the record shut (in a few ms), then open */
+                float t = ec_open && (int32_t)(now + j - ec_open) < 0 ? 0.0f : 1.0f;
+                g_ec += (t - g_ec) * 0.004f;
+                if (t > 0.0f && g_ec > 0.9995f) {
+                    g_ec = 1.0f;
+                    ec_open = 0;
+                }
+                gw *= g_ec;
             }
             st += svf_bp(&jb_bp, jb[j]) * (jb_g0 == jb_g ? jb_g : jb_g0 + (jb_g - jb_g0) * (float)j / (float)n);
             out_l = (nw_l2 * gw + st) * g_out * 0.7f;

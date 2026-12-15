@@ -2551,14 +2551,131 @@ static void ec_window(uint32_t ms)               /* a window on a violet ground:
     for (i = 0; i < 16 && i < n; i++)
         rect(43 + i * 10, 139, 8, 8, 0x3a2a8cu, 256);
 }
+static void ec_tape(uint32_t ms)                 /* a cassette, its reels turning, on a peach ground */
+{
+    int32_t y, k, i, a;
+    float t = (float)ms * 0.004f;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0xffe8d0u, 0xffc8b8u, 0xf2a8cau), 256);
+    rect(36, 58, 168, 112, 0x2a2440u, 256);      /* the shell, its label (two bands), its window */
+    rect(44, 66, 152, 70, 0xf4efe6u, 256);
+    rect(44, 72, 152, 8, 0xff7ab8u, 256);
+    rect(44, 82, 152, 4, 0x4cd3d6u, 256);
+    rect(72, 98, 96, 30, 0x1a1428u, 256);
+    rect(98, 106, 44, 14, 0x5a3a2au, 256);       /* (the tape between) */
+    for (k = 0; k < 2; k++) {
+        float cx = k ? 150.0f : 90.0f, cy = 113.0f;
+        ellipse_fill((int32_t)cx, (int32_t)cy, 13, 13, 0xf4efe6u, 256);
+        ellipse_fill((int32_t)cx, (int32_t)cy, 5, 5, 0x1a1428u, 256);
+        for (i = 0; i < 3; i++) {                /* its teeth */
+            float an = t + (float)i * 2.094f;
+            line_a(cx + fm_cosf(an) * 5.0f, cy + fm_sinf(an) * 5.0f, cx + fm_cosf(an) * 9.0f, cy + fm_sinf(an) * 9.0f,
+                   0x2a2440u, 256);
+        }
+    }
+    rect(60, 150, 120, 20, 0x3a3456u, 256);      /* the foot, its holes */
+    for (i = 0; i < 4; i++)
+        ellipse_fill(78 + i * 28, 160, 3, 3, 0x1a1428u, 256);
+    a = cm_in(ms, 250u, 400u);
+    if (a) {
+        jp_mid(JP_TITLE, 121, 207, 0xffffffu, a);
+        jp_mid(JP_TITLE, 120, 206, 0x5a2a6au, a);
+    }
+}
+static void ec_nest(uint32_t ms)                 /* a set, in its screen the set, in its screen the set .. coming
+                                                  * nearer */
+{
+    int32_t k;
+    float u = (float)ms * (1.0f / (float)NC_EC_MS), s = 0.8f * fm_exp2f(0.6f * u), cx = 120.0f, cy = 108.0f;
+    rect(0, 0, W, H, 0xc6b4ffu, 256);
+    for (k = 0; k < 7 && s > 0.03f; k++) {
+        float w = 200.0f * s, h = 150.0f * s, x = cx - 0.5f * w, y = cy - 0.5f * h, m = 12.0f * s, sw = w - 2.0f * m - 26.0f * s,
+              sh = h - 2.0f * m;
+        int32_t r = (int32_t)(5.0f * s) + 1;
+        rect((int32_t)x, (int32_t)y, (int32_t)w, (int32_t)h, k & 1 ? 0xffb3d9u : 0xf4efe6u, 256);   /* the cabinet, its
+                                                  * screen, its knobs */
+        rect((int32_t)(x + m), (int32_t)(y + m), (int32_t)sw, (int32_t)sh, 0x1a1430u, 256);
+        ellipse_fill((int32_t)(x + w - m - 8.0f * s), (int32_t)(y + h / 3.0f), r, r, 0x5a4f7fu, 256);
+        ellipse_fill((int32_t)(x + w - m - 8.0f * s), (int32_t)(y + 2.0f * h / 3.0f), r, r, 0x5a4f7fu, 256);
+        cx = x + m + 0.5f * sw;                  /* (the next in this one's screen) */
+        cy = y + m + 0.5f * sh;
+        s *= 0.62f;
+    }
+    rect(0, 196, W, 44, 0xc6b4ffu, 256);
+    jp_mid(JP_TITLE, 121, 223, 0xffffffu, cm_in(ms, 250u, 400u));
+    jp_mid(JP_TITLE, 120, 222, 0x3a2a8cu, cm_in(ms, 250u, 400u));
+}
+static void ec_wait(uint32_t ms)                 /* a flower in a vase, please wait */
+{
+    int32_t y, i;
+    float sway = 3.0f * fm_sinf((float)ms * 0.0019f), fx = 124.0f + sway, fy = 62.0f;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0xc4e8ffu, 0xe8eeffu, 0xffe0f0u), 256);
+    rect(0, 170, W, 70, 0xe6d2c0u, 256);         /* the table */
+    hspan(0, W, 170, 0xffffffu, 120);
+    quad(120.0f, 140.0f, 118.0f + sway * 0.4f, 100.0f, fx, fy, 1, 0x3f8f6au, 256);   /* the stem, a leaf */
+    quad(119.0f, 112.0f, 106.0f, 104.0f, 100.0f, 94.0f, 1, 0x3f8f6au, 256);
+    for (i = 0; i < 6; i++) {                    /* the petals, the middle */
+        float an = (float)i * 1.047f + sway * 0.05f;
+        ellipse_fill((int32_t)(fx + fm_cosf(an) * 9.0f), (int32_t)(fy + fm_sinf(an) * 9.0f), 7, 7, 0xff7ab8u, 256);
+    }
+    ellipse_fill((int32_t)fx, (int32_t)fy, 6, 6, 0xffe14au, 256);
+    for (y = 0; y < 44; y++) {                   /* the vase: round below, a neck */
+        float q = (float)y / 44.0f;
+        int32_t w = y < 10 ? 7 : (int32_t)(7.0f + 16.0f * fm_sinf((q - 0.22f) / 0.78f * 2.6f));
+        hspan(120 - w, 120 + w + 1, 128 + y, lerpc(0x5ad2dcu, 0x2a8a9au, y * 256 / 44), 256);
+    }
+    ellipse_fill(120, 172, 24, 3, 0xb89a8au, 140);
+    rect(32, 196, 176, 26, 0xffffffu, 200);
+    jp_mid(JP_EC_WAIT, 120, 214, 0x4a3a8au, cm_in(ms, 150u, 300u));
+}
+static void ec_moon(uint32_t ms)                 /* a crescent, clouds going by in front */
+{
+    static const int16_t ST[7][2] = {{24, 30}, {62, 18}, {196, 26}, {214, 70}, {30, 92}, {176, 40}, {104, 14}};
+    int32_t y, i, k;
+    float t = (float)ms * 0.001f;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0x0e0a2au, 0x2a1f5au, 0x5a3a8au), 256);
+    for (i = 0; i < 7; i++)
+        dot((float)ST[i][0], (float)ST[i][1], 0, 0xfff1b0u,
+            150 + (int32_t)(90.0f * fm_sinf(t * 1.3f + (float)i * 1.7f)));
+    moon(120, 92, 46, 34, 0xfff1b0u);
+    for (k = 0; k < 3; k++) {                    /* the clouds: three rows, each its own speed */
+        int32_t x = (int32_t)((ms * (uint32_t)(14 + 9 * k) / 1000u + (uint32_t)(70 * k) + 260u) % 340u) - 60;
+        int32_t cy = 112 + k * 26;
+        uint32_t c = k == 0 ? 0xb9a4ffu : k == 1 ? 0xd8b4f0u : 0xffb3d9u;
+        ellipse_fill(x, cy, 30, 10, c, 256);
+        ellipse_fill(x + 22, cy - 6, 20, 10, c, 256);
+        ellipse_fill(x - 20, cy + 2, 18, 7, c, 256);
+    }
+    jp_mid(JP_TITLE, 120, 212, 0xfff1b0u, cm_in(ms, 250u, 400u));
+}
+static void ec_globe(uint32_t ms)                /* a globe of lines turning, on a mint ground */
+{
+    const float R = 62.0f, cx = 120.0f, cy = 104.0f;
+    int32_t y, k;
+    float t = (float)ms * 0.0009f;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0xa8f0dcu, 0x7ad8d0u, 0x4ab0c0u), 256);
+    ellipse_fill((int32_t)cx, 188, 44, 6, 0x2a7a8au, 120);   /* its shadow */
+    ellipse_fill((int32_t)cx, (int32_t)cy, (int32_t)R, (int32_t)R, 0xf4fffcu, 70);
+    for (k = -2; k <= 2; k++) {                  /* the parallels */
+        float a = (float)k * 0.52f, yy = cy + R * fm_sinf(a), hw = R * fm_cosf(a);
+        line_a(cx - hw, yy, cx + hw, yy, 0x2a4f8au, 200);
+    }
+    for (k = 0; k < 6; k++) {                    /* the meridians, turning */
+        float rx = R * fm_fabsf(fm_sinf(t + (float)k * 0.5236f));
+        ellipse(cx, cy, rx, R, 0x2a4f8au, 200);
+    }
+    ellipse(cx, cy, R, R, 0x1a2f6au, 256);
+    jp_mid(JP_TITLE, 121, 221, 0xffffffu, cm_in(ms, 250u, 400u));
+    jp_mid(JP_TITLE, 120, 220, 0x1a3f6au, cm_in(ms, 250u, 400u));
+}
 static void pic_catch(uint32_t ms, int kind)
 {
-    if (kind == 0)
-        ec_sun(ms);
-    else if (kind == 1)
-        ec_shapes(ms);
-    else
-        ec_window(ms);
+    static void (*const EC[EC_NKIND])(uint32_t) = {ec_sun, ec_shapes, ec_window, ec_tape, ec_nest, ec_wait, ec_moon,
+                                                   ec_globe};
+    EC[kind % EC_NKIND](ms);
 }
 
 /* what the set does to the picture, each frame: the programme's hour (a grade: a colour for each lightness, over the
