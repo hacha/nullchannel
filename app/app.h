@@ -13,9 +13,10 @@ void app_splash(void);
 #define MR_SEGW 240u                     /* the screen mirror: each row seen changed or not as a whole */
 #define APP_CANVAS_PX (240u * 120u)      /* the screen is drawn in two bands of 120 rows (gfx.c: 240 x 144 else) */
 
-/* the store: the settings, and the panel calibration (the platform's) */
-enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_NOBJ };
-#define APP_STORE_MAP {0xFC000u, 0xDC000u}
+/* the store: the settings, the panel calibration (the platform's), the set as SAVE kept it (at the data area's top, below
+ * the calibration: clear of where other apps on the same unit keep theirs, which start at its bottom) */
+enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_SAVED, OBJ_NOBJ };
+#define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDA000u}
 
 /* the contract: the platform calls these */
 void app_init(void);
