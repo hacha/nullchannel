@@ -649,7 +649,8 @@ static void pic_cm(uint32_t ms, int kind, uint32_t seed)
 #include "bust.h"
 /* the statue (bust.h): its light coloured marble, cool in its shade, then the dusk over it (pink on its top, its foot
  * sunk in the dark) */
-static void bust_draw(int32_t ox, int32_t oy)
+static void bust_draw(int32_t ox, int32_t oy, uint32_t rim, int32_t rim_a)   /* rim: the light on its edge toward
+                                                  * the sun (0: none) */
 {
     static const uint32_t RAMP[4][2] = {{0, 0x3c2c5cu}, {5, 0x6e5f8fu}, {11, 0xd8cdefu}, {15, 0xfff3fbu}};
     uint32_t col[16];
@@ -680,6 +681,13 @@ static void bust_draw(int32_t ox, int32_t oy)
             uint32_t b = px[x], a = b >> 4;
             if (a)
                 pblend(ox + BUST_ROW[y].x0 + x, sy, lerpc(col[b & 15u], sh, sa), a >= 3 ? 256 : (int32_t)a * 85);
+        }
+        if (rim_a > 0) {                         /* the edge toward the sun: its last pixels lit, less lower down */
+            int32_t e = BUST_ROW[y].n - 1, ra = rim_a * (BUST_H - y / 2) / BUST_H;
+            while (e >= 0 && (px[e] >> 4) < 3)
+                e--;
+            for (x = 0; x < 3 && e - x >= 0 && (px[e - x] >> 4) >= 3; x++)
+                pblend(ox + BUST_ROW[y].x0 + e - x, sy, rim, ra * (3 - x) / 3);
         }
     }
 }
@@ -721,7 +729,8 @@ static void pic_song(const pic_t *p)
         for (y = yb; y < yb + hb; y++)
             hspan(sx - 56, sx + 56, y, grad3(y, 0, hz, 0x160828u, 0x7a2d7cu, 0xff9a8au), 256);
     }
-    rect(0, hz, W, H - hz, 0x14061fu, 256);
+    for (y = hz; y < H; y++)                     /* the floor: lit a little toward the horizon, by the sky */
+        hspan(0, W, y, lerpc(p->hour == 1 ? 0x1c0c34u : 0x3a1246u, C24(0x0e, 0x04, 0x18), (y - hz) * 256 / 46), 256);
     if (p->stuck)
         ph = (float)(p->stuck_ms % 250u) / 250.0f;
     else
@@ -741,8 +750,12 @@ static void pic_song(const pic_t *p)
     for (i = 0; i < 12; i++) {                   /* (fading into the distance: no band of lines at the horizon) */
         float z = ((float)i + ph) / 12.0f;
         int32_t a = z < 0.3f ? (int32_t)(192.0f * z / 0.3f) : 192;
-        if (a > 8)
-            hspan(0, W, hz + (int32_t)(fm_powf(z, 2.2f) * (float)(H - hz)), 0x7ef0ffu, a);
+        if (a > 8) {
+            int32_t yy = hz + (int32_t)(fm_powf(z, 2.2f) * (float)(H - hz));
+            hspan(0, W, yy, 0x7ef0ffu, a);
+            if (z > 0.45f)                       /* (near: a glow under it) */
+                hspan(0, W, yy + 1, 0x7ef0ffu, (int32_t)((z - 0.45f) * 120.0f));
+        }
     }
     for (i = -14; i <= 14; i++) {                /* (faint where they crowd, near the horizon) */
         const float k = 8.0f / (float)(H - hz);
@@ -751,7 +764,9 @@ static void pic_song(const pic_t *p)
         floor_line(xm, (float)hz + 8.0f, x1, (float)H, 0xff9ad5u, 140);
     }
     hspan(0, W, hz, 0xffb0c8u, p->hour == 1 ? 90 : 170);   /* the horizon, lit */
-    bust_draw(SG_NX - BUST_NOSE_X, 122 - BUST_NOSE_Y);
+    bust_draw(SG_NX - BUST_NOSE_X, 122 - BUST_NOSE_Y, p->hour == 1 ? 0xc8dcffu : 0xffb48cu,
+              p->hour == 1 ? 90 : p->hour == 3 ? 70 : 150);   /* (the sun's light on its edge; the moon's; the
+                                                  * afterglow's) */
     glint(p->hour == 1 ? 158.0f : (float)(p->hour == 3 ? sx : sx + 34), p->hour == 1 ? 40.0f : p->hour == 3 ? 123.0f :
           104.0f, 11, p->ring_ms, 0xfffaf0u);   /* (a bell: on the sun, the moon) */
 }
