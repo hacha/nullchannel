@@ -2,7 +2,7 @@
 # Copyright (C) 2026 hacha
 # HOME takes away at once what is drawn over the picture (the page, the channel's number, a knob's bar). SAVE keeps
 # the set as it is (the channel, the programme, the pages' settings, the knobs' hidden state), says so and lights its
-# button; a power-on starts there. GLO's K3 turned right: a power-on at CH 03 as always (what was kept stays kept)
+# button; a power-on starts there. SAVE held forgets it, at once (says so): a power-on at CH 03 again
 wait 500
 expect ch 0
 expect prog 0
@@ -55,26 +55,29 @@ tap HOME
 wait 50
 expect saved 0
 expect osd 0
-tap GLO
+expect saved_word 0
+press SAVE
+wait 500
+expect saved 0
+wait 300
+expect saved_word 2
+expect lit_save 1
+shot save_forgot.png
+wait 600
+release SAVE
 wait 50
-expect boot 0
-turn K3 1
-wait 50
-expect boot 1
-shot save_glo.png
-tap GLO
-wait 50
+expect saved_word 2
 power
 wait 500
 expect ch 0
 expect prog 0
 expect pv0 30
-expect boot 1
-tap GLO
-turn K3 -1
-tap GLO
+expect saved_same 0
+turn ALGO 2
 wait 50
+tap SAVE
+wait 50
+expect saved_word 1
 power
 wait 500
 expect ch 2
-expect prog 3

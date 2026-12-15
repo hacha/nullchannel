@@ -7,9 +7,9 @@
  * itself turns slowly, so no knob keeps one meaning. The keys may catch a fragment, or not. PLAY switches the set on
  * and off. FX, LFO, ENV and SEQ open a page along the bottom, GLO the settings (and the load): while one is open, K1..K4
  * set its four things plainly, SELECT turns through the pages, and the page's button is lit; left a while, it closes.
- * HOME takes away at once what is drawn over the picture. SAVE keeps the set as it is, and a power-on starts there (GLO,
- * K3: or at CH 03 as always). SEL shows the programme's name; REC catches the bars from the next and plays them over
- * till pressed again. The octaves are a remote's stray buttons: a small thing, or nothing.
+ * HOME takes away at once what is drawn over the picture. SAVE keeps the set as it is, and a power-on starts there;
+ * SAVE held forgets it (a power-on at CH 03 again). SEL shows the programme's name; REC catches the bars from the next
+ * and plays them over till pressed again. The octaves are a remote's stray buttons: a small thing, or nothing.
  * Left alone, the set changes channel by itself; touched, less often; never while a page is open. */
 #include <stddef.h>
 #include "fastmath.h"
@@ -36,13 +36,15 @@ static int ch_turn(int ch, int32_t d)           /* the channel d along the dial 
 }
 
 /* -------------------------------------------------------------- settings --- */
-#define SET_MAGIC 0x4E434832u                    /* "NCH2" (NCH1 had a level: MASTER's, not the set's) */
+#define SET_MAGIC 0x4E434833u                    /* "NCH3" (NCH1 had a level: MASTER's, not the set's; NCH2 where a
+                                                  * power-on started) */
 typedef struct {
     uint32_t magic;
     uint8_t autozap;                             /* how often it changes by itself: 0 never, 1 rarely, 2 now and then,
                                                   * 3 often */
     uint8_t lights;                              /* the keys' lights flicker */
-    uint8_t boot;                                /* a power-on: 0 where SAVE left it (none kept: CH 03), 1 CH 03 */
+    uint8_t tweak;                               /* how often it moves the pages' settings by itself: 0 never .. 3
+                                                  * often */
     uint8_t rsv;
 } settings_t;
 static settings_t set;
@@ -51,7 +53,7 @@ static void settings_defaults(void)
     set.magic = SET_MAGIC;
     set.autozap = 2;
     set.lights = 1;
-    set.boot = 0;
+    set.tweak = 0;
     set.rsv = 0;
 }
 
@@ -142,7 +144,11 @@ static struct {
     uint32_t off_at;                             /* switched off: the picture shrinks to a line */
     char msg[2][24];
     uint32_t msg_until;
-    uint32_t saved_until;                        /* SAVE kept the set: its word shown, its button lit, till then */
+    uint32_t saved_until;                        /* SAVE kept the set (or forgot it): its word shown, its button lit,
+                                                  * till then */
+    int saved_word;                              /* (which: 1 kept, 2 forgotten) */
+    uint8_t save_wait;                           /* SAVE down: kept on its release, forgotten once held */
+    uint32_t save_at;
     uint32_t name_until;                         /* SEL: the programme's name shown till then */
 } ui;
 static uint32_t ui_rng = 0x1234567u;
@@ -159,7 +165,7 @@ void app_init(void)
     nc_init();
     saved_t sv;
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC ||
-        set.autozap > 3u || set.lights > 1u || set.boot > 1u)
+        set.autozap > 3u || set.lights > 1u || set.tweak > 3u)
         settings_defaults();
     nc_snow(1);
     ui.ch = 0;
@@ -172,7 +178,7 @@ void app_init(void)
     ui.page = -1;
     for (i = 0; i < NC_NPARAM; i++)
         ui.pv[i] = nc_param_def[i];
-    if (!set.boot && saved_load(&sv)) {          /* where SAVE left it */
+    if (saved_load(&sv)) {                       /* where SAVE left it (none kept: CH 03) */
         ui.ch = sv.ch;
         ui.prog = sv.prog;
         for (i = 0; i < 4; i++)
@@ -281,6 +287,14 @@ static void page_open(int p, uint32_t now)
     ui.page_row = -1;
 }
 
+static void save_said(int word, uint32_t now)   /* SAVE's word, its button lit (with the channel and its programme:
+                                                  * what was kept, or is no longer) */
+{
+    ui.saved_word = word;
+    ui.saved_until = now + 1800u;
+    ui.osd_until = now + 1800u + 1200u;
+}
+
 static void input(uint32_t now)
 {
     uint32_t b = plat_buttons(), k = plat_keys(), down = b & ~ui.btn, kd = k & ~ui.keys;
@@ -307,14 +321,12 @@ static void input(uint32_t now)
             int col = e - EN_K1;
             ui.touched = now;
             if (ui.page == PG_GLO) {             /* GLO's settings, each under its knob: K1 how often by itself, K2
-                                                  * the lights, K3 where a power-on starts (K4: none) */
+                                                  * the lights (K3, K4: none) */
                 if (col == 0) {
                     int v = (int)set.autozap + (int)d;
                     set.autozap = (uint8_t)(v < 0 ? 0 : v > 3 ? 3 : v);
                 } else if (col == 1)
                     set.lights = d > 0;
-                else if (col == 2)
-                    set.boot = d > 0;
                 ui.set_dirty = 1;
             } else if (ui.page >= 0) {           /* a page's setting, plainly: 40 steps across */
                 int id = ui.page * 4 + col;
@@ -363,9 +375,22 @@ static void input(uint32_t now)
         ui.osd_until = ui.bar_until = ui.msg_until = ui.saved_until = ui.name_until = 0;
         ui.touched = now;
     }
-    if (down & (1u << B_SAVE)) {                 /* SAVE: the set as it is, kept (the one kept before, gone) */
+    if (down & (1u << B_SAVE)) {                 /* SAVE: tapped, the set kept on its release; held, forgotten */
+        ui.save_wait = 1;
+        ui.save_at = now;
+        ui.touched = now;
+    }
+    if (ui.save_wait && (b >> B_SAVE & 1u) && now - ui.save_at >= 700u) {   /* held: what was kept, forgotten (a
+                                                  * power-on at CH 03), at once */
+        ui.save_wait = 0;
+        if (plat_store_save(OBJ_SAVED, &ui, 0) == 0)   /* (an empty object: none) */
+            save_said(2, now);
+    }
+    if (ui.save_wait && !(b >> B_SAVE & 1u)) {   /* released before: the set as it is, kept (the one kept before,
+                                                  * gone) */
         saved_t sv;
         int i;
+        ui.save_wait = 0;
         sv.magic = SAVED_MAGIC;
         sv.ch = (uint8_t)ui.ch;
         sv.prog = (uint8_t)ui.prog;
@@ -374,11 +399,8 @@ static void input(uint32_t now)
             sv.s[i] = ui.s[i];
         for (i = 0; i < NC_NPARAM; i++)
             sv.pv[i] = ui.pv[i];
-        if (plat_store_save(OBJ_SAVED, &sv, sizeof sv) == 0) {
-            ui.saved_until = now + 1800u;        /* (with the channel and its programme: what was kept) */
-            ui.osd_until = now + 1800u + 1200u;
-        }
-        ui.touched = now;
+        if (plat_store_save(OBJ_SAVED, &sv, sizeof sv) == 0)
+            save_said(1, now);
     }
     if (down & (1u << B_SEL)) {                  /* SEL: the programme's name, under its number */
         ui.name_until = now + 3000u;
@@ -831,10 +853,11 @@ static void draw(uint32_t now)
                 jp(nm, 15, 63, 0x000000u, 154);
                 jp(nm, 14, 62, 0x6dff8au, 256);
             }
-            if (now < ui.saved_until) {          /* SAVE: kept */
+            if (now < ui.saved_until) {          /* SAVE: kept (or forgotten) */
                 int32_t y = now < ui.name_until ? 80 : 62;
-                jp(JP_SAVED, 15, y + 1, 0x000000u, 154);
-                jp(JP_SAVED, 14, y, 0x6dff8au, 256);
+                int wd = ui.saved_word == 2 ? JP_CLEARED : JP_SAVED;
+                jp(wd, 15, y + 1, 0x000000u, 154);
+                jp(wd, 14, y, 0x6dff8au, 256);
             }
         }
         if (band == 1 && now < ui.bar_until) {   /* a knob: a bar with no name */
@@ -902,9 +925,6 @@ static void draw(uint32_t now)
                 } else if (col == 1) {
                     jp_mid(JP_G_LIGHT, cx, 210, 0xd9d2eau, 256);
                     jp_mid(set.lights ? JP_G_ON : JP_G_OFF, cx, 230, vc, 256);
-                } else if (col == 2) {
-                    jp_mid(JP_G_BOOT, cx, 210, 0xd9d2eau, 256);
-                    jp_mid(set.boot ? JP_G_CH03 : JP_G_SAVED, cx, 230, vc, 256);
                 } else
                     hspan(cx - 6, cx + 6, 222, 0x3a2f4fu, 256);
             }
@@ -1123,8 +1143,8 @@ int app_expect(const char *what, int *got)
         *got = plat_ms() < ui.saved_until;
     else if (!strcmp(what, "lit_save"))
         *got = (int)(lit_btn >> B_SAVE & 1u);
-    else if (!strcmp(what, "boot"))
-        *got = set.boot;
+    else if (!strcmp(what, "saved_word"))        /* SAVE's word: 1 kept, 2 forgotten (0: none shown) */
+        *got = plat_ms() >= ui.saved_until ? 0 : ui.saved_word;
     else if (!strcmp(what, "name"))              /* SEL's name shown: the kind's (-1: none) */
         *got = plat_ms() < ui.name_until ? nc_kind(ui.ch, ui.prog) : -1;
     else if (!strcmp(what, "held"))
