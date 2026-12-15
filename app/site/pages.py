@@ -248,6 +248,11 @@ def main(site, version="preview", pkg=None):
         page = page.replace('<a class="home" href="../../"', '<a class="home" href="../../ja/"', 1)
     page = other_language(sub_links(subsections(page)), "../", "English", "en")
     (site / "manual" / "ja" / "index.html").write_text(page, encoding="utf-8")
+    files = conf.get("name", APP.name)          # (NULLCHANNEL: the files' name, which base's own pages show)
+    for sub in ("emu", "install", "mirror", "backup"):   # base's pages (the full site's): the name as the manuals write it
+        f = site / sub / "index.html"
+        if f.exists() and files != name:
+            f.write_text(f.read_text(encoding="utf-8").replace(files, name), encoding="utf-8")
     print(f"pages: {site}: {'index.html, ' if landing is not None else ''}manual/index.html, manual/ja/index.html")
 
 
