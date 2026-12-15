@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# SEL shows the programme's name under its number for three seconds (HOME takes it away); ARP and EDIT do nothing
+# (no longer a remote's stray buttons: only the octaves are)
+wait 3000
+expect osd 0
+tap ARP
+tap EDIT
+tap ARP
+tap EDIT
+tap ARP
+tap EDIT
+tap ARP
+tap EDIT
+tap ARP
+tap EDIT
+wait 50
+expect osd 0
+expect name -1
+tap SEL
+wait 50
+expect name 0
+expect osd 1
+shot name.png
+turn PRESET 4
+wait 50
+expect name 24
+shot name_dream.png
+tap HOME
+wait 50
+expect name -1
+expect osd 0
+tap SEL
+wait 3100
+expect name -1

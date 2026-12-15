@@ -1411,6 +1411,9 @@ static int intro_bar;                            /* no loop nor fragment of the 
                                                   * record's start heard as it is) */
 static int bar, playing_ok = 1, key_req;
 static volatile int key_hits;                    /* (UI) keys pressed: the audio thread draws their chance */
+static volatile int rec_catches, rec_lets;       /* (UI) REC pressed to catch, to let go */
+static int rec_want;                             /* REC: a loop to start at the next bar it can */
+volatile uint8_t nc_held;
 static int key_seen;
 static int lingering;
 static float echo_t = 0.5f;
@@ -2430,6 +2433,31 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
 #endif
 }
 
+#define HELD_PASSES 1000000                      /* (REC: till let go) */
+static void loop_catch(uint32_t t0)              /* REC: the bars from here kept, 6-16 s of them, played over till let
+                                                  * go, as they were (no chop, no drag, no muffle) */
+{
+    float bar_s = 4.0f * c.beat / SR;
+    int w = 4;
+    while (w > 1 && (float)w * bar_s > 16.0f)
+        w /= 2;
+    while (w < 8 && (float)w * bar_s < 6.0f)
+        w *= 2;
+    pr_chop = 0;
+    pr_bars = w;
+    pr_len = (uint32_t)((float)w * 4.0f * c.beat) & ~(BLK - 1u);
+    pr_drag = 0.0f;
+    pr_passes = HELD_PASSES;
+    pr_t0 = t0;
+    gen_limit = t0 + pr_len;
+    lg_n = lg_nb = 0;
+    pr_mode = PR_REC;
+    nc_loops++;
+#if defined NC_DEBUG
+    fprintf(stderr, "caught at %.1f s: %d bars, len %.2f s\n", t0 / SR, w, pr_len / SR);
+#endif
+}
+
 static void seam_at(uint32_t t, uint32_t clk)     /* clk 1: the loop's start (its clock noted), 2: a pass (the clock
                                                   * set back) */
 {
@@ -2507,7 +2535,12 @@ static uint32_t bar_next(uint32_t t0)
     echo_t = fm_minf(5.5f, c.beat * ECHO_B[st_kind] / SR);
     if (!lingering)
         tape_len_t = echo_t * TAPE_SR;
-    if (pr_mode == PR_PLAY && bar > 1 && bar % 4 == 0 && !lingering && !rec_ending &&
+    if (rec_want && pr_mode == PR_PLAY && !lingering && !rec_ending) {   /* REC: from this bar, whatever bar */
+        rec_want = 0;
+        nc_held = 2;
+        loop_catch(t0);
+        seam_at(t0, 1);
+    } else if (pr_mode == PR_PLAY && bar > 1 && bar % 4 == 0 && !lingering && !rec_ending &&
         (int32_t)(t0 - rec_end) < 0 && (int32_t)(t0 - linger_plan) > 0 && bar >= intro_bar &&
         frand() < pd_cur->loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1]) * (bar % 8 == 0 ? 5.0f : 3.0f) *
                       pmul(P[NC_P_LOOP], 3.0f)) {
@@ -2956,6 +2989,8 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
         linger_stop();
     pr_mode = PR_PLAY;
     gen_limit = 0;
+    rec_want = 0;                                /* (REC: what was held, let go with the channel) */
+    nc_held = 0;
     busy_until = when;
     lg_n = lg_nb = 0;
     seam();                                      /* whatever still sounds is let go (3 ms) */
@@ -3409,6 +3444,13 @@ void nc_key(int k)
     (void)k;
     key_hits++;
 }
+void nc_rec(int on)
+{
+    if (on)
+        rec_catches++;
+    else
+        rec_lets++;
+}
 void nc_mute(int on) { muted = on; }
 void nc_param(int id, float v)
 {
@@ -3487,6 +3529,29 @@ static void chunk(float *l, float *r, uint32_t n)
         key_seen = key_hits;
         if (frand() < 0.35f)
             key_req = 1;
+    }
+    {
+        static int catch_seen, let_seen;
+        if (catch_seen != rec_catches) {         /* REC: a loop on now kept going; else one from the next bar */
+            catch_seen = rec_catches;
+            if (pr_mode != PR_PLAY) {
+                pr_passes = HELD_PASSES;
+                nc_held = 2;
+            } else {
+                rec_want = 1;
+                nc_held = 1;
+            }
+        }
+        if (let_seen != rec_lets) {              /* REC again: the pass playing its last (still being kept: once
+                                                  * more, then gone) */
+            let_seen = rec_lets;
+            rec_want = 0;
+            if (nc_held == 2 && pr_mode != PR_PLAY)
+                pr_passes = pr_mode == PR_REC ? 1 : pr_pass + 1;
+            nc_held = 0;
+        }
+        if (nc_held == 2 && pr_mode == PR_PLAY)  /* (gone some other way) */
+            nc_held = 0;
     }
     if (gate_open_at && (int32_t)(now - gate_open_at) >= 0) {
         gate_open_at = 0;

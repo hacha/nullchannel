@@ -25,6 +25,8 @@ void nc_render(float *l, float *r, uint32_t n);   /* the mix, about -1..1 before
 void nc_channel(int ch, int prog);       /* change channel (static between) or programme (no static) */
 void nc_state(const float s[4]);         /* the hidden state, 0..1 each: sink, linger, distance, wear */
 void nc_key(int k);                      /* a key: something may catch, or not */
+void nc_rec(int on);                     /* REC: 1 the bars from the next kept and played over till let go (a loop
+                                          * on now: that one, kept going); 0 let go (the pass playing is its last) */
 void nc_mute(int on);
 void nc_snow(int on);                    /* only the snow while on (the set warming up) */
 
@@ -41,6 +43,7 @@ void nc_param(int id, float v);
 
 /* (UI) read only */
 extern volatile uint8_t nc_stuck;        /* a fragment is looping */
+extern volatile uint8_t nc_held;         /* REC: 0 nothing held, 1 waiting for a bar to start on, 2 a loop held */
 extern volatile uint8_t nc_static;       /* the static between channels is on */
 extern volatile uint32_t nc_lingers;     /* fragments caught since boot */
 extern volatile uint32_t nc_loops;       /* bars kept and played again, since boot */

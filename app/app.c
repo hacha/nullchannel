@@ -8,7 +8,8 @@
  * and off. FX, LFO, ENV and SEQ open a page along the bottom, GLO the settings (and the load): while one is open, K1..K4
  * set its four things plainly, SELECT turns through the pages, and the page's button is lit; left a while, it closes.
  * HOME takes away at once what is drawn over the picture. SAVE keeps the set as it is, and a power-on starts there (GLO,
- * K3: or at CH 03 as always). The other buttons are a remote's: a small thing, or nothing.
+ * K3: or at CH 03 as always). SEL shows the programme's name; REC catches the bars from the next and plays them over
+ * till pressed again. The octaves are a remote's stray buttons: a small thing, or nothing.
  * Left alone, the set changes channel by itself; touched, less often; never while a page is open. */
 #include <stddef.h>
 #include "fastmath.h"
@@ -142,6 +143,7 @@ static struct {
     char msg[2][24];
     uint32_t msg_until;
     uint32_t saved_until;                        /* SAVE kept the set: its word shown, its button lit, till then */
+    uint32_t name_until;                         /* SEL: the programme's name shown till then */
 } ui;
 static uint32_t ui_rng = 0x1234567u;
 static uint32_t urnd(void)
@@ -358,7 +360,7 @@ static void input(uint32_t now)
                                                   * channel's number, a knob's bar, a word); the broadcast's own (a
                                                   * commercial, the station's name, the test card) stays */
         page_close(now);
-        ui.osd_until = ui.bar_until = ui.msg_until = ui.saved_until = 0;
+        ui.osd_until = ui.bar_until = ui.msg_until = ui.saved_until = ui.name_until = 0;
         ui.touched = now;
     }
     if (down & (1u << B_SAVE)) {                 /* SAVE: the set as it is, kept (the one kept before, gone) */
@@ -378,8 +380,17 @@ static void input(uint32_t now)
         }
         ui.touched = now;
     }
-    if (down & ~((1u << B_PLAY) | (1u << B_HOME) | (1u << B_SAVE) | page_buttons())) {   /* the other buttons: some
-                                                  * button of a remote; a small thing, or nothing */
+    if (down & (1u << B_SEL)) {                  /* SEL: the programme's name, under its number */
+        ui.name_until = now + 3000u;
+        ui.osd_until = now + 3000u + 1200u;
+        ui.touched = now;
+    }
+    if (down & (1u << B_REC)) {                  /* REC: caught (the light on); again, let go */
+        nc_rec(!nc_held);
+        ui.touched = now;
+    }
+    if (down & ((1u << B_OCTDN) | (1u << B_OCTUP))) {   /* the octaves: a remote's stray buttons; a small thing, or
+                                                  * nothing */
         uint32_t r = urnd() % 10u;
         if (r < 4u) {
             ui.slip = (int32_t)(urnd() % 30u) - 15;
@@ -815,9 +826,15 @@ static void draw(uint32_t now)
                 x = jp(JP_PROG, 14, 44, 0x6dff8au, 256);
                 jp_num(JP_N11_0, (uint32_t)(ui.prog + 1), 2, x, 44, 0x6dff8au, 256);
             }
+            if (now < ui.name_until) {           /* SEL: the programme's name */
+                int nm = JP_KIND_0 + nc_kind(ui.ch, ui.prog);
+                jp(nm, 15, 63, 0x000000u, 154);
+                jp(nm, 14, 62, 0x6dff8au, 256);
+            }
             if (now < ui.saved_until) {          /* SAVE: kept */
-                jp(JP_SAVED, 15, 63, 0x000000u, 154);
-                jp(JP_SAVED, 14, 62, 0x6dff8au, 256);
+                int32_t y = now < ui.name_until ? 80 : 62;
+                jp(JP_SAVED, 15, y + 1, 0x000000u, 154);
+                jp(JP_SAVED, 14, y, 0x6dff8au, 256);
             }
         }
         if (band == 1 && now < ui.bar_until) {   /* a knob: a bar with no name */
@@ -908,7 +925,7 @@ static struct {
 static void lights(uint32_t now)
 {
     uint32_t i, lit = 0, dim = 0, mid = 0, b = (ui.on ? LED_PLAY_GREEN : 0u) | (ui.page >= 0 ? 1u << PAGE_BTN[ui.page] : 0u) |
-                                               (now < ui.saved_until ? 1u << B_SAVE : 0u);
+                                               (now < ui.saved_until ? 1u << B_SAVE : 0u) | (nc_held ? 1u << B_REC : 0u);
     int n = 0;
     if (!nc_stuck) {
         for (i = 0; i < NKEYS; i++)
@@ -985,7 +1002,8 @@ void app_frame(void)
     }
     if (!set.autozap)
         ui.next_zap = now + 60000u;
-    if (ui.page >= 0 && (int32_t)(ui.next_zap - now) < 5000)   /* (not while a page is open) */
+    if ((ui.page >= 0 || nc_held) && (int32_t)(ui.next_zap - now) < 5000)   /* (not while a page is open, nor while
+                                                  * REC holds) */
         ui.next_zap = now + 5000u;
     if (ui.on && !ui.boot_until && (int32_t)(now - ui.next_zap) >= 0 &&   /* left alone, it changes by itself, */
         (!nc_busy || (int32_t)(now - ui.next_zap) >= 120000)) {   /* between things (a loop's end; two minutes at most) */
@@ -1107,6 +1125,12 @@ int app_expect(const char *what, int *got)
         *got = (int)(lit_btn >> B_SAVE & 1u);
     else if (!strcmp(what, "boot"))
         *got = set.boot;
+    else if (!strcmp(what, "name"))              /* SEL's name shown: the kind's (-1: none) */
+        *got = plat_ms() < ui.name_until ? nc_kind(ui.ch, ui.prog) : -1;
+    else if (!strcmp(what, "held"))
+        *got = nc_held;
+    else if (!strcmp(what, "lit_rec"))
+        *got = (int)(lit_btn >> B_REC & 1u);
     else if (!strcmp(what, "saved_same")) {      /* what SAVE kept is the set as it is now */
         saved_t sv;
         int i, same = saved_load(&sv) && sv.ch == ui.ch && sv.prog == ui.prog;

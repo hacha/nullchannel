@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# REC catches: from the next bar a few bars are kept and played over, past where a loop of the set's own would end,
+# REC lit; REC again lets go (the pass playing its last); a channel changed lets go too
+wait 500
+expect held 0
+expect lit_rec 0
+mark
+tap REC
+wait 50
+expect held 1
+expect lit_rec 1
+wait 8000
+expect held 2
+expect loops_new 1
+wait 90000
+expect held 2
+expect loops_new 1
+tap REC
+wait 50
+expect held 0
+expect lit_rec 0
+wait 30000
+tap REC
+wait 50
+expect held 1
+wait 8000
+expect held 2
+turn ALGO 1
+wait 50
+expect held 0
+expect lit_rec 0
