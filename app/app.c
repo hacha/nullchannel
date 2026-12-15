@@ -1116,6 +1116,21 @@ static void lights(uint32_t now)
     if (__builtin_popcount(lit | mid | dim) > lt_max)   /* (a test: the most lit at once since "mark") */
         lt_max = __builtin_popcount(lit | mid | dim);
 #endif
+    if (ui.on)                                   /* a key whose mark is on the picture: lit while held, then softer as
+                                                  * the mark fades (whatever 明かり is: the hand's, not the set's) */
+        for (i = 0; i < KF_N; i++)
+            if (kf.kind[i]) {
+                uint32_t m = 1u << kf.key[i];
+                lit &= ~m;
+                mid &= ~m;
+                dim &= ~m;
+                if (!kf.rel[i])
+                    lit |= m;
+                else if (kf.e[i] > 0.3f)
+                    mid |= m;
+                else
+                    dim |= m;
+            }
     if (b != lt.shown_b || lit != lt.shown_k || dim != lt.shown_d || mid != lt.shown_m) {
         lt.shown_b = b;
         lt.shown_k = lit;

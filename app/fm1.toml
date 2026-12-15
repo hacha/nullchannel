@@ -20,3 +20,6 @@ credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hü
 author = "hacha"
 description = "NULL CHANNEL turns the M-VAVE FM-1 into a television left on late at night. Comfortable music for nobody plays on its channels, slowed down, caught on a fragment and worn like an old tape, and the channels change by themselves."
 tags = ["ambient", "generative", "fm"]
+install = "https://hacha.github.io/nullchannel/install/"
+site = "https://hacha.github.io/nullchannel/"
+screenshot = "app/docs/img/screen-start.png"

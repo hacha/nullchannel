@@ -25,7 +25,11 @@ You never need to play the keys. Everything you hear is made on the device itsel
 
 ## 1. Installation
 
-This is a development build. Build it from the source and write it to the FM-1: connect the FM-1 by USB and run `./install.sh`. It builds, then writes.
+Connect the FM-1 by USB and use one of these.
+
+- The install page, https://hacha.github.io/nullchannel/install/, in Chrome or Edge. It writes the package for you.
+- The package `nullchannel-X.Y.fwsc` from [GitHub Releases](https://github.com/hacha/nullchannel/releases), with fm1-base's command-line installer: `python3 base/tools/fm1_install.py nullchannel-X.Y.fwsc` (in the source).
+- From the source, `./install.sh`. It builds, then writes.
 
 `./install.sh --info` shows the identity of the connected FM-1.
 
@@ -332,6 +336,8 @@ Every key you press puts one mark on the picture. There are many kinds, chosen b
 
 While the key is held, the mark stays (moving ones keep moving). When you let go, it fades out over the 余韻 time. There are up to three marks at once; a fourth key takes the oldest one's place.
 
+The key you pressed stays lit while its mark is on the picture (whatever 明かり on [GLO](#glo) is).
+
 The sound changes too, but only a little. Each mark nudges one of the page settings slightly in a matching direction (a waving mark adds a little 深さ, a mist adds a little 遠さ), and it goes back as the mark fades. The page values themselves don't move, and the bars stay where they are. With 音にも at 0, the sound is not touched at all.
 
 When no key is pressed, this page does nothing to the picture or the sound. 気まぐれ on [GLO](#glo) doesn't move these settings either.
@@ -417,7 +423,7 @@ The settings on GLO are kept without SAVE (see [GLO](#glo)).
 
 You can show the FM-1's screen and panel in a browser on a computer. Connect the FM-1 by USB and, in NULL CHANNEL's folder, run `./mirror.sh`. It opens in Chrome or Edge (it uses Web MIDI).
 
-You can also run it in the browser alone. Run `./build.sh --web`, then `./serve.sh`, and open http://localhost:8000/.
+You can also run it in the browser, without an FM-1: open https://hacha.github.io/nullchannel/emu/, with sound. From the source, run `./build.sh --web`, then `./serve.sh`, and open http://localhost:8000/.
 
 ---
 

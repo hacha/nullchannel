@@ -2,10 +2,12 @@
 # Copyright (C) 2026 hacha
 # the keys: each leaves a mark on the picture and nudges the sound a little; held, it stays; let go, it fades over
 # SEL's 余韻; three at most; SEL's page sets them (音にも at 0: the sound not touched); none pressed, none; a set
-# kept before SEL had a page still loads, SEL's settings where they start
+# kept before SEL had a page still loads, SEL's settings where they start; the key holding a mark is lit, whatever
+# 明かり is (しない here)
 wait 500
 tap GLO
 turn K1 -20 12
+turn K3 -20 12
 tap GLO
 wait 3000
 expect kf_on 0
@@ -14,14 +16,17 @@ key 5 down
 wait 300
 expect kf_on 1
 expect kf_nudge >20
+expect keys_lit 1
 wait 4000
 expect kf_on 1
 key 5 up
 wait 100
 expect kf_on 1
+expect keys_lit 1
 wait 3000
 expect kf_on 0
 expect kf_nudge 0
+expect keys_lit 0
 tapkey 7
 wait 100
 expect kf_on 1
