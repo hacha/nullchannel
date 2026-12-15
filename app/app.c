@@ -5,8 +5,9 @@
  *
  * ALGO turns the channel, PRESET the programme. The other knobs move a hidden state (nc_state) through a mixing that
  * itself turns slowly, so no knob keeps one meaning. The keys may catch a fragment, or not. PLAY switches the set on
- * and off. FX, LFO, ENV and SEQ open a page along the bottom, GLO the settings (and the load): while one is open, K1..K4
- * set its four things plainly, SELECT turns through the pages, and the page's button is lit; left a while, it closes.
+ * and off. FX, LFO, ENV, SEQ, ARP and EDIT open a page along the bottom (EDIT's the picture's), GLO the settings (and
+ * the load): while one is open, K1..K4 set its four things plainly, SELECT turns through the pages, and the page's
+ * button is lit; left a while, it closes.
  * HOME takes away at once what is drawn over the picture. SAVE keeps the set as it is, and a power-on starts there;
  * SAVE held forgets it (a power-on at CH 03 again). SEL shows the programme's name; REC catches the bars from the next
  * and plays them over till pressed again. OCT+ goes to a channel and a programme by chance, OCT- to another programme
@@ -58,13 +59,20 @@ static void settings_defaults(void)
     set.rsv = 0;
 }
 
+/* the pages' settings: the engine's (FX, LFO, ENV, SEQ, ARP), then EDIT's, the picture's own (brightness, colour,
+ * smear, scan lines; where each starts: the picture as it was) */
+#define NPV (NC_NPARAM + 4)
+#define PV_PIC NC_NPARAM
+static const float PIC_DEF[4] = {0.5f, 0.5f, 0.0f, 0.4f};
+static float pv_def(int id) { return id < NC_NPARAM ? nc_param_def[id] : PIC_DEF[id - NC_NPARAM]; }
+
 /* the set as SAVE kept it: the channel, the programme, the knobs' hidden state, the pages' settings */
-#define SAVED_MAGIC 0x4E435331u                  /* "NCS1" */
+#define SAVED_MAGIC 0x4E435332u                  /* "NCS2" (NCS1: no ARP, no EDIT) */
 typedef struct {
     uint32_t magic;
     uint8_t ch, prog, rsv[2];
     float s[4];
-    float pv[NC_NPARAM];
+    float pv[NPV];
 } saved_t;
 static int saved_load(saved_t *sv)               /* 1: one kept, whole and sound */
 {
@@ -75,7 +83,7 @@ static int saved_load(saved_t *sv)               /* 1: one kept, whole and sound
     for (i = 0; i < 4; i++)
         if (!(sv->s[i] >= 0.0f && sv->s[i] <= 1.0f))
             return 0;
-    for (i = 0; i < NC_NPARAM; i++)
+    for (i = 0; i < NPV; i++)
         if (!(sv->pv[i] >= 0.0f && sv->pv[i] <= 1.0f))
             return 0;
     return 1;
@@ -140,7 +148,7 @@ static struct {
     int page, page_last;                         /* the page open along the bottom (-1: none); the last one */
     uint32_t page_until;                         /* it closes then */
     int page_row;                                /* the column turned last (-1: none) */
-    float pv[NC_NPARAM];                         /* the pages' settings (not kept: each power-on, as they start) */
+    float pv[NPV];                               /* the pages' settings: the engine's, then EDIT's (SAVE keeps them) */
     uint8_t set_dirty;
     uint32_t off_at;                             /* switched off: the picture shrinks to a line */
     char msg[2][24];
@@ -179,14 +187,14 @@ void app_init(void)
     for (i = 0; i < NE; i++)
         ui.kv[i] = 0.5f;
     ui.page = -1;
-    for (i = 0; i < NC_NPARAM; i++)
-        ui.pv[i] = nc_param_def[i];
+    for (i = 0; i < NPV; i++)
+        ui.pv[i] = pv_def(i);
     if (saved_load(&sv)) {                       /* where SAVE left it (none kept: CH 03) */
         ui.ch = sv.ch;
         ui.prog = sv.prog;
         for (i = 0; i < 4; i++)
             ui.s[i] = sv.s[i];
-        for (i = 0; i < NC_NPARAM; i++)
+        for (i = 0; i < NPV; i++)
             ui.pv[i] = sv.pv[i];
     }
     for (i = 0; i < NC_NPARAM; i++)
@@ -262,11 +270,13 @@ static void knob(int k, int32_t d, uint32_t now)
     ui.bar_until = now + 1200u;
 }
 
-/* the pages: FX the record's grain, LFO its wavering, ENV the room, SEQ what is caught; GLO the set's settings */
-#define NPAGE 5
-#define PG_GLO 4
+/* the pages: FX the record's grain, LFO its wavering, ENV the room, SEQ what is caught, ARP the chord spilled, EDIT
+ * the picture; GLO the set's settings */
+#define NPAGE 7
+#define PG_GLO 6
 #define PAGE_MS 8000u
-static const uint8_t PAGE_BTN[NPAGE] = {B_FX, B_LFO, B_ENV, B_SEQ, B_GLO};
+static const uint8_t PAGE_BTN[NPAGE] = {B_FX, B_LFO, B_ENV, B_SEQ, B_ARP, B_EDIT, B_GLO};
+typedef char pg_rows[PG_GLO * 4 == NPV ? 1 : -1];
 static uint32_t page_buttons(void)
 {
     uint32_t m = 0;
@@ -345,9 +355,10 @@ static void input(uint32_t now)
             } else if (ui.page >= 0) {           /* a page's setting, plainly: 40 steps across */
                 int id = ui.page * 4 + col;
                 ui.pv[id] = fm_clampf(ui.pv[id] + (float)d * 0.025f, 0.0f, 1.0f);
-                if (fm_fabsf(ui.pv[id] - nc_param_def[id]) < 0.01f)   /* (where it starts, exactly) */
-                    ui.pv[id] = nc_param_def[id];
-                nc_param(id, ui.pv[id]);
+                if (fm_fabsf(ui.pv[id] - pv_def(id)) < 0.01f)   /* (where it starts, exactly) */
+                    ui.pv[id] = pv_def(id);
+                if (id < NC_NPARAM)
+                    nc_param(id, ui.pv[id]);
             } else {
                 knob(e, d, now);
                 continue;
@@ -411,7 +422,7 @@ static void input(uint32_t now)
         sv.rsv[0] = sv.rsv[1] = 0;
         for (i = 0; i < 4; i++)
             sv.s[i] = ui.s[i];
-        for (i = 0; i < NC_NPARAM; i++)
+        for (i = 0; i < NPV; i++)
             sv.pv[i] = ui.pv[i];
         if (plat_store_save(OBJ_SAVED, &sv, sizeof sv) == 0)
             save_said(1, now);
@@ -647,12 +658,12 @@ static void picture_time(uint32_t now)
 }
 static float up(int id)                          /* a page's setting past where it starts, 0..1 */
 {
-    float d = nc_param_def[id];
+    float d = pv_def(id);
     return ui.pv[id] > d ? (ui.pv[id] - d) / (1.0f - d) : 0.0f;
 }
 static float down(int id)                        /* below where it starts, 0..1 */
 {
-    float d = nc_param_def[id];
+    float d = pv_def(id);
     return ui.pv[id] < d ? (d - ui.pv[id]) / d : 0.0f;
 }
 static void look_make(look_t *lk, uint32_t now)
@@ -728,6 +739,22 @@ static void look_make(look_t *lk, uint32_t now)
                              (1.0f - 0.35f * muf));
         if (muf > 0.05f && lk->bleed > 256 - (int32_t)(muf * 150.0f))
             lk->bleed = 256 - (int32_t)(muf * 150.0f);
+    }
+    {                                            /* EDIT: the brightness (darker to half, brighter by half), the
+                                                  * colour (grey to twice), the smear, the scan lines (none to deep) */
+        float v = ui.pv[PV_PIC], k = v == 0.5f ? 1.0f : v < 0.5f ? 0.45f + 1.1f * v : 0.5f + v;
+        if (k != 1.0f)
+            lk->keep = (int32_t)((float)lk->keep * k);
+        v = ui.pv[PV_PIC + 1];
+        if (v != 0.5f)
+            lk->sat = (int32_t)((float)lk->sat * 2.0f * v);
+        v = ui.pv[PV_PIC + 2];
+        if (v > 0.0f) {
+            lk->soft = 256 - (int32_t)(v * 190.0f);
+            if (lk->bleed > 256 - (int32_t)(v * 210.0f))
+                lk->bleed = 256 - (int32_t)(v * 210.0f);
+        }
+        lk->scan = (int32_t)(ui.pv[PV_PIC + 3] * 140.0f + 0.5f);
     }
     lk->band_y = (int32_t)((now * 22u / 1000u) % 300u) - 30;   /* the wear */
     lk->band_h = 10 + (int32_t)(w * 14.0f);
@@ -882,22 +909,24 @@ static void draw(uint32_t now)
         }
         if (ui.page >= 0) {                      /* a page along the bottom: its name, where it is among them, and
                                                   * its settings, each under its knob (K1..K4) */
-            static const uint8_t NAME[NPAGE] = {JP_P_FX, JP_P_LFO, JP_P_ENV, JP_P_SEQ, JP_GLO};
+            static const uint8_t NAME[NPAGE] = {JP_P_FX, JP_P_LFO, JP_P_ENV, JP_P_SEQ, JP_P_ARP, JP_P_EDIT, JP_GLO};
             int32_t p;
             rect(0, 168, 240, 72, 0x080410u, 225);
             hspan(0, 240, 168, 0xb9a4ffu, 120);
             jp_shadow(NAME[ui.page], 8, 186, 0xb9a4ffu);
             for (p = 0; p < NPAGE; p++)          /* the pages, a bar each (this one bright and tall) */
                 if (p == ui.page)
-                    rect(205 + p * 6, 186, 3, 7, 0xffffffu, 256);
+                    rect(193 + p * 6, 186, 3, 7, 0xffffffu, 256);
                 else
-                    rect(205 + p * 6, 189, 3, 4, 0x5a4f7fu, 256);
+                    rect(193 + p * 6, 189, 3, 4, 0x5a4f7fu, 256);
         }
-        if (ui.page >= 0 && ui.page < PG_GLO) {  /* FX, LFO, ENV, SEQ: a bar each, a mark where it starts */
-            static const uint8_t LABEL[NC_NPARAM] = {JP_K_GRIT, JP_K_DRIVE, JP_K_NARROW, JP_K_DUST,
-                                                     JP_K_WOW, JP_K_FLUTTER, JP_K_DRIFT, JP_K_DRAG,
-                                                     JP_K_ROOM, JP_K_FAR, JP_K_WIDE, JP_K_HAZE,
-                                                     JP_K_LOOP, JP_K_CHOP, JP_K_FRAG, JP_K_SLOW};
+        if (ui.page >= 0 && ui.page < PG_GLO) {  /* FX .. EDIT: a bar each, a mark where it starts */
+            static const uint8_t LABEL[NPV] = {JP_K_GRIT, JP_K_DRIVE, JP_K_NARROW, JP_K_DUST,
+                                               JP_K_WOW, JP_K_FLUTTER, JP_K_DRIFT, JP_K_DRAG,
+                                               JP_K_ROOM, JP_K_FAR, JP_K_WIDE, JP_K_HAZE,
+                                               JP_K_LOOP, JP_K_CHOP, JP_K_FRAG, JP_K_SLOW,
+                                               JP_K_SPILL, JP_K_SPEED, JP_K_HIGH, JP_K_TAIL,
+                                               JP_K_BRIGHT, JP_K_COLOUR, JP_K_SMEAR, JP_K_SCAN};
             int32_t col;
             for (col = 0; col < 4; col++) {
                 int id = ui.page * 4 + col;
@@ -908,7 +937,7 @@ static void draw(uint32_t now)
                 jp_mid(LABEL[id], cx, 210, 0xd9d2eau, 256);
                 rect(cx - 22, 226, 44, 4, 0x3a2f4fu, 256);
                 rect(cx - 22, 226, w, 4, vc, 256);
-                rect(cx - 22 + (int32_t)(nc_param_def[id] * 44.0f + 0.5f), 223, 1, 10, 0x8f86a8u, 256);
+                rect(cx - 22 + (int32_t)(pv_def(id) * 44.0f + 0.5f), 223, 1, 10, 0x8f86a8u, 256);
             }
         }
         if (ui.page == PG_GLO) {                 /* GLO: the set's settings; the load above them */
@@ -1141,7 +1170,7 @@ int app_expect(const char *what, int *got)
     }
     else if (what[0] == 'p' && what[1] == 'v' && what[2] >= '0' && what[2] <= '9') {   /* pvN: setting N, percent */
         int id = atoi(what + 2);
-        if (id >= NC_NPARAM)
+        if (id >= NPV)
             return 0;
         *got = (int)(ui.pv[id] * 100.0f + 0.5f);
     }
@@ -1174,7 +1203,7 @@ int app_expect(const char *what, int *got)
         int i, same = saved_load(&sv) && sv.ch == ui.ch && sv.prog == ui.prog;
         for (i = 0; same && i < 4; i++)
             same = sv.s[i] == ui.s[i];
-        for (i = 0; same && i < NC_NPARAM; i++)
+        for (i = 0; same && i < NPV; i++)
             same = sv.pv[i] == ui.pv[i];
         *got = same;
     }
@@ -1214,10 +1243,11 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     }
     if (!strcmp(cmd, "param")) {                 /* param N V: page setting N to V percent */
         int id = atoi(a);
-        if (id < 0 || id >= NC_NPARAM || !b)
+        if (id < 0 || id >= NPV || !b)
             return 0;
         ui.pv[id] = fm_clampf((float)atoi(b) / 100.0f, 0.0f, 1.0f);
-        nc_param(id, ui.pv[id]);
+        if (id < NC_NPARAM)
+            nc_param(id, ui.pv[id]);
         return 1;
     }
     if (!strcmp(cmd, "ring")) {                  /* (a test: the picture hears a bell now) */

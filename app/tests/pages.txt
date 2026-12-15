@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# FX, LFO, ENV and SEQ open a page along the bottom: K1..K4 set its four things plainly, SELECT turns through the pages
-# (GLO's too), the page's button is lit; its button again closes it, or it closes alone, and the knobs are the hidden
-# state's again; the sound stays sound at the settings' ends
+# FX, LFO, ENV, SEQ, ARP and EDIT open a page along the bottom: K1..K4 set its four things plainly, SELECT turns
+# through the pages (GLO's too), the page's button is lit; its button again closes it, or it closes alone, and the
+# knobs are the hidden state's again; the sound stays sound at the settings' ends (ARP's chord spilled with the rest)
 wait 500
 expect page -1
 tap FX
@@ -24,6 +24,14 @@ expect lit_page 1
 turn SELECT 3
 wait 50
 expect page 4
+expect lit_page 4
+turn SELECT 1
+wait 50
+expect page 5
+expect lit_page 5
+turn SELECT 1
+wait 50
+expect page 6
 expect glo 1
 turn SELECT 1
 wait 50
@@ -62,6 +70,10 @@ param 12 100
 param 13 100
 param 14 100
 param 15 100
+param 16 100
+param 17 100
+param 18 100
+param 19 100
 mark
 wait 40000
 expect nonfinite 0
@@ -83,6 +95,10 @@ param 12 0
 param 13 0
 param 14 0
 param 15 0
+param 16 100
+param 17 0
+param 18 0
+param 19 100
 mark
 wait 40000
 expect nonfinite 0

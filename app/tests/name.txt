@@ -1,20 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# SEL shows the programme's name under its number for three seconds (HOME takes it away); ARP and EDIT do nothing
-# (no longer a remote's stray buttons: only the octaves are)
+# SEL shows the programme's name under its number for three seconds (HOME takes it away)
 wait 3000
 expect osd 0
-tap ARP
-tap EDIT
-tap ARP
-tap EDIT
-tap ARP
-tap EDIT
-tap ARP
-tap EDIT
-tap ARP
-tap EDIT
-wait 50
 expect osd 0
 expect name -1
 tap SEL

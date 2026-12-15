@@ -40,6 +40,8 @@ enum { NC_P_GRIT, NC_P_DRIVE, NC_P_NARROW, NC_P_DUST,   /* FX: the grain, the ta
        NC_P_WOW, NC_P_FLUTTER, NC_P_DRIFT, NC_P_DRAG,   /* LFO: the wow, the flutter, the drift, the drags */
        NC_P_ROOM, NC_P_FAR, NC_P_WIDE, NC_P_HAZE,       /* ENV: the room, the distance, the width, the haze */
        NC_P_LOOP, NC_P_CHOP, NC_P_FRAG, NC_P_SLOW,      /* SEQ: the loops, the chops, the fragments, the slowness */
+       NC_P_SPILL, NC_P_SPEED, NC_P_HIGH, NC_P_TAIL,    /* ARP: the chord spilled (how often), its speed, how high, how
+                                                         * long each note rings (none spilled: where it starts) */
        NC_NPARAM };
 extern const float nc_param_def[NC_NPARAM];
 void nc_param(int id, float v);

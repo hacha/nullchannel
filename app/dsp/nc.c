@@ -126,12 +126,14 @@ typedef struct {
     uint32_t gate;
     int32_t wait;
     uint8_t on, stage, bus, ens;                 /* ens: the chords, chorused as well (a song that stays) */
+    uint8_t low;                                 /* ARP's: the first to give way */
 } voice_t;
 #define NTAIL 4
 static voice_t vo[NC_NVOICE + NTAIL];             /* the voices, then the tails: a voice taken for a new note while
                                                   * it still sounded goes on there, let go in 3 ms (not cut) */
 volatile uint32_t nc_steals;
 static uint8_t ens_on;                           /* (the programme's chords chorused) */
+static uint8_t vs_low;                           /* (the voice started now is ARP's) */
 
 static void voice_start(const patch_t *p, float midi, float vel, float r, uint32_t dur, int32_t wait, int bus,
                         uint32_t sd)
@@ -140,16 +142,16 @@ static void voice_start(const patch_t *p, float midi, float vel, float r, uint32
     float lo = 1e9f;
     uint32_t h = (sd + 1u) * 2654435761u;        /* its chance: the event's own (played again, the same) */
     voice_t *v;
-    for (i = 0; i < NC_NVOICE; i++) {            /* a free voice, or the quietest (a released one first) */
-        float e = vo[i].on ? vo[i].env + (vo[i].stage < 2 ? 1.0f : 0.0f) : -1.0f;
+    for (i = 0; i < NC_NVOICE; i++) {            /* a free voice, or the quietest (a released one first, or ARP's) */
+        float e = vo[i].on ? vo[i].env + (vo[i].stage < 2 && !vo[i].low ? 1.0f : 0.0f) : -1.0f;
         if (e < lo) {
             lo = e;
             best = i;
         }
     }
     v = &vo[best];
-    if (v->on && v->stage < 2)
-        nc_steals++;                             /* a note still held, cut for this one */
+    if (v->on && v->stage < 2 && !v->low)
+        nc_steals++;                             /* a note still held, cut for this one (the song's) */
     if (v->on && v->env > 1e-3f) {               /* what it still sounds goes on as a tail (the quietest one's place) */
         voice_t *t = &vo[NC_NVOICE];
         for (i = 1; i < NTAIL; i++)
@@ -190,6 +192,7 @@ static void voice_start(const patch_t *p, float midi, float vel, float r, uint32
     v->wait = wait;
     v->stage = 0;
     v->bus = (uint8_t)bus;
+    v->low = vs_low;
     v->ens = (uint8_t)(ens_on && !bus && (p == &EP || p == &PAD));
     v->on = 1;
 }
@@ -968,7 +971,7 @@ static uint32_t src_clk, pr_clk0;
 
 /* ----------------------------------------------------------- the songs --- */
 #define GT_N 4                                   /* (a song that stays) the rhythm guitar's strings */
-enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_GTR, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM, K_MUF, K_SET, K_SETVOX, K_PIC };
+enum { K_NOTE, K_KICK, K_SNARE, K_HIT, K_GTR, K_VOX, K_LINGER, K_DROP, K_JINGLE, K_SEAM, K_MUF, K_SET, K_SETVOX, K_PIC, K_SPILL };
 typedef struct {
     uint32_t t, dur, aux;
     float r, vel;
@@ -1020,8 +1023,9 @@ static uint8_t tape_stale;                       /* a fragment just let go: the 
                                                   * seconds the fragment's own): no ending off it until stale_end */
 static uint32_t stale_end;
 enum { PV_LOAD, PV_JET, PV_DOOR, PV_ROLL };     /* (K_PIC's: which) */
-static int musical(int kind) { return kind <= K_VOX || kind == K_PIC; }   /* (K_PIC: a picture's value, kept with its
-                                                  * bar: a loop plays it again) */
+static int musical(int kind) { return kind <= K_VOX || kind == K_PIC || kind == K_SPILL; }   /* (K_PIC: a picture's
+                                                  * value, kept with its bar: a loop plays it again; K_SPILL: ARP's
+                                                  * notes) */
 
 static void ev_add(uint32_t t, int kind, int p, int note, uint32_t dur, float vel, float r, uint32_t aux)
 {
@@ -1393,7 +1397,8 @@ static void song_make(uint32_t seed, const style_t *st)
 static volatile float S[4] = {0.4f, 0.4f, 0.4f, 0.4f};
 /* the pages' settings: P as the UI set them (the loops and the fragments read these), Q the sound's, following */
 const float nc_param_def[NC_NPARAM] = {0.3f, 0.6f, 0.35f, 0.5f, 0.5f, 0.6f, 0.5f, 0.5f,
-                                       0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};
+                                       0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f,
+                                       0.0f, 0.5f, 0.5f, 0.5f};
 static volatile float P[NC_NPARAM];
 static float Q[NC_NPARAM];
 static float pmul(float v, float top)            /* 0..1: none .. as it was (the middle, exactly) .. top times */
@@ -1437,6 +1442,8 @@ static struct {
     float beat, r;
     int deg, key;
 } c;
+static int sp_deg;                               /* the chord heard this bar (its degree): c.deg's, or an
+                                                  * arrangement's own (ARP spills it) */
 static float sw(float b)                         /* the off eighths a little late */
 {
     float x = b * 2.0f;
@@ -1928,6 +1935,7 @@ static void arr_rev(void)                        /* reversed echoes: a moment a 
                                                   * the chords, two bars each */
 {
     int i, key = c.key, deg = song.prog[(bar / 2) % song.nprog], root = fold(key - 12 + tone(deg, 0), 33, 45);
+    sp_deg = deg;
     rev_t0 = c.t0 + (uint32_t)(0.03f * SR);      /* (the wow's line: the tape hears the bar that much later) */
     rev_L = 2.0f * c.beat;
     if (rev_L > (float)(TAPE_N - 16) * (SR / (2.0f * TAPE_SR)))   /* (two beats too long for the tape to read back
@@ -1986,6 +1994,7 @@ static void arr_box(void)                        /* a music box running down: wo
     if (box_b == box_n - 1)                      /* the last: it stops after a note */
         xs = 2.5f + 0.5f * (float)irand(3);
     deg = song.prog[box_b % song.nprog];
+    sp_deg = deg;
     half = (box_b % 2) * 8;
     c.beat *= T * 0.25f;                         /* (the bar as long as the spring makes it) */
     for (i = 0; i < 8; i++) {
@@ -2303,6 +2312,7 @@ static void arr_echo(void)                       /* the room of echoes: a moment
     int i, k = st_kind - ST_ECHO_SUNG, cyc = bar / 8, n = (bar / 2) % 4, key = c.key,
         deg = song.prog[(bar / 2) % song.nprog], d0 = song.prog[(cyc * 4) % song.nprog],
         root = fold(key - 12 + tone(deg, 0), 33, 45);
+    sp_deg = deg;
     float r0 = c.r;
     if (bar % 2)
         return;
@@ -2345,6 +2355,7 @@ static void arr_end(void)                        /* the melted ending: the last 
     static int chm[3];
     int i, k = st_kind - ST_END_CHORD, key = c.key, deg = song.prog[(bar / 2) % song.nprog],
         root = fold(key - 12 + tone(deg, 0), 33, 45);
+    sp_deg = deg;
     if (k == 2) {                                /* the radio: a piano's chords, a line sung or on the vibraphone */
         deg = c.deg;
         for (i = 0; i < 3; i++) {
@@ -2516,6 +2527,71 @@ static uint32_t loop_queue(void)                 /* the next kept bar, played ag
     return base + plen;
 }
 
+/* ARP: the chord heard spilled now and then, broken, up or down (or up and back), by its kind's own instrument; its
+ * own chance (the song's as it was: none spilled, nothing of it drawn) */
+static const uint8_t SPILL_P[NC_NKIND] = {
+    P_EP, P_EP, P_EP, P_EP, P_BELL, P_EP,        /* the face's */
+    P_VIB, P_EP, P_VIB, P_MAR, P_MAR, P_BELL,    /* the mall's, the office's */
+    P_EP, P_EP, P_EP, P_EP, P_VIB, P_EP,         /* the echoes', the endings' */
+    P_EP, P_VIB, P_EP, P_VIB, P_EP, P_BOX,       /* the night's */
+    P_EP, P_VIB, P_VIB, P_VIB, P_EP, P_EP,       /* the rest */
+};
+typedef char sp_rows[sizeof SPILL_P == NC_NKIND ? 1 : -1];
+static uint32_t sp_r = 0x5f1e3a2bu;
+static float sp_rand(void)
+{
+    sp_r = sp_r * 1664525u + 1013904223u;
+    return (float)(sp_r >> 8) * (1.0f / 16777216.0f);
+}
+static void spill_note(float b, int patch, int m, float len, float vel)   /* (the hour's instruments, as note()'s) */
+{
+    if (hour == 1 && patch == P_MAR) {
+        vel *= 1.7f;
+        patch = P_VIB;
+    }
+    ev_add(at(b), K_SPILL, patch, m, (uint32_t)(len * c.beat), vel, c.r, 0);
+}
+static void spill(void)
+{
+    static const float STEP[8] = {1.0f, 0.75f, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f, 1.0f / 12.0f};
+    float a = P[NC_P_SPILL], step = STEP[(int)(P[NC_P_SPEED] * 7.99f)], b, len;
+    int m[16], nm = 0, k, o, i, n, at, dir, s, mid = 48 + (int)(P[NC_P_HIGH] * 36.0f + 0.5f);
+    uint32_t sd = ev_sd;
+    if (sp_rand() >= 0.12f + 0.88f * a)          /* a bar in eight, a little; every bar, all the way */
+        return;
+    for (o = -1; o <= 3; o++)                    /* the chord's tones about its middle, low to high */
+        for (k = 0; k < 7; k += 2) {
+            int t = c.key + tone(sp_deg, k) + 12 * o, j;
+            if (t < mid - 8 || t > mid + 15 || nm >= 16)
+                continue;
+            for (j = nm; j > 0 && m[j - 1] > t; j--)
+                m[j] = m[j - 1];
+            m[j] = t;
+            nm++;
+        }
+    if (nm < 2)
+        return;
+    n = 3 + (int)(sp_rand() * (1.0f + 5.0f * a));   /* 3 .. 8 notes (a bar's worth at most) */
+    if ((float)n * step > 4.5f)
+        n = (int)(4.5f / step);
+    dir = (int)(sp_rand() * 3.0f);               /* up, down, up and back */
+    b = 0.5f * (float)(int)(sp_rand() * 6.0f);   /* (from an eighth of the bar's first three beats) */
+    len = fm_minf(4.0f, step * (0.6f + 6.0f * P[NC_P_TAIL]));
+    at = dir == 1 ? nm - 1 : 0;
+    s = dir == 1 ? -1 : 1;
+    for (i = 0; i < n; i++) {
+        spill_note(b + step * (float)i, SPILL_P[st_kind], m[at], len, (i ? 0.36f : 0.44f) * (1.0f - 0.04f * (float)i));
+        if (dir == 2 && i == (n - 1) / 2)
+            s = -s;
+        at += s;
+        if (at < 0 || at >= nm) {                /* (an end: back the other way) */
+            s = -s;
+            at += 2 * s;
+        }
+    }
+    ev_sd = sd;                                  /* (the song's notes as they were) */
+}
+
 /* one bar of the channel's song; returns its length in samples */
 static uint32_t bar_next(uint32_t t0)
 {
@@ -2527,6 +2603,7 @@ static uint32_t bar_next(uint32_t t0)
     c.r = rate_now();
     c.beat = 60.0f / (float)song.tempo / c.r * SR;
     c.deg = song.prog[bar % song.nprog];
+    sp_deg = c.deg;
     c.key = song.key;
     if (st->rise) {                              /* the key climbs, and, an octave up, starts again lower */
         c.key += 2 * ((bar / 4) % 6);
@@ -2595,6 +2672,8 @@ static uint32_t bar_next(uint32_t t0)
     case ST_SEATS: arr_seats(); break;
     default: arr_end(); break;
     }
+    if (P[NC_P_SPILL] > 0.0f)                    /* ARP */
+        spill();
     if (pr_mode == PR_PLAY && !rec_ending && (int32_t)(t0 - rec_end) < 0) {   /* a fragment may catch: on a beat,
                                                * a whole number of beats long, as long as the tape (not once the
                                                * record is to end: its ending would wait for it) */
@@ -3375,6 +3454,19 @@ static void fire(const ev_t *e, int32_t wait)
         else if (e->p == P_LEAD || e->p == P_VIB)
             nc_leads++;
         break;
+    case K_SPILL: {                              /* ARP's note: only on a voice free (or letting go), none of the
+                                                  * song's cut for it; nothing of the picture's */
+        int i;
+        for (i = 0; i < NC_NVOICE && vo[i].on && vo[i].stage < 2; i++)
+            ;
+        if (i < NC_NVOICE) {
+            vs_low = 1;
+            voice_start(PATCH[e->p], e->note, e->vel, e->r, e->dur, wait, 0, e->sd);
+            vs_low = 0;
+            nc_notes++;
+        }
+        break;
+    }
     case K_JINGLE: voice_start(&BELL, e->note, e->vel, 1, e->dur, wait, 1, 0); break;
     case K_SET: voice_start(PATCH[e->p], e->note, e->vel, 1, e->dur, wait, 1, e->sd); break;
     case K_SETVOX:                               /* (each syllable afresh: la la la, not one aaa) */

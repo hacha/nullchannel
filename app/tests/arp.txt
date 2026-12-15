@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# ARP: the chord heard spilled now and then (none where it starts); K1 how often, K2 how fast, K3 how high, K4 how
+# long each rings. EDIT: the picture's brightness, colour, smear and scan lines (where each starts: as it was)
+wait 500
+tap ARP
+wait 50
+expect page 4
+expect pv16 0
+expect pv17 50
+shot page_arp.png
+turn K1 24
+turn K4 -8
+wait 50
+expect pv16 60
+expect pv19 30
+tap ARP
+wait 50
+mark
+wait 30000
+expect nonfinite 0
+expect peak_pm <930
+tap EDIT
+wait 50
+expect page 5
+expect pv20 50
+expect pv23 40
+turn K1 -10
+turn K2 -20
+turn K3 20
+turn K4 24
+wait 50
+expect pv20 25
+expect pv21 0
+expect pv22 50
+expect pv23 100
+shot page_edit.png
+turn K1 30
+turn K2 30
+wait 50
+expect pv20 100
+expect pv21 75
+shot page_edit2.png

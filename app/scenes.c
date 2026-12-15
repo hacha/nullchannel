@@ -2577,7 +2577,11 @@ typedef struct {
     int32_t gd, ga;                              /* a ghost: how far to the right; how strong (of 256) */
     int32_t fog, lift;                           /* the mist; the darks lifted (of 256) */
     uint32_t fog_c, lift_c;
-    int32_t keep;                                /* the picture's level (of 256: the record ending, the muffle) */
+    int32_t keep;                                /* the picture's level (of 256: the record ending, the muffle; past
+                                                  * 256, EDIT's brightness) */
+    int32_t scan;                                /* the scan lines: the dark rows' darkening (of 256) */
+    int32_t soft;                                /* EDIT's smear: the picture's along a row, its step (of 256; 256:
+                                                  * none) */
     float wob, wob_ph, jit, jit_ph, sway;        /* the rows moved: the wow's wave (pixels) and its phase (turns); the
                                                   * flutter's; the drift's (all rows alike) */
     int32_t tear_y, tear_h, tear_dx;             /* a drag: rows torn sideways */
@@ -2598,6 +2602,8 @@ static void look_clear(look_t *lk)
     lk->fog = lk->lift = 0;
     lk->fog_c = lk->lift_c = 0u;
     lk->keep = 256;
+    lk->scan = 56;                               /* (.22) */
+    lk->soft = 256;
     lk->wob = lk->wob_ph = lk->jit = lk->jit_ph = lk->sway = 0.0f;
     lk->tear_y = lk->tear_h = lk->tear_dx = 0;
     lk->track_y = -1;
@@ -2672,7 +2678,7 @@ static void glass_row(uint16_t *row, int32_t y, const look_t *lk, int32_t inb, i
                                                   * graded or not (the usual: the quick way) */
 {
     const int32_t gk = lk->gk, sn = lk->snow, keep = lk->keep, dy2 = (y - 120) * (y - 120);
-    const int32_t base = 256 - ((y & 1) ? 0 : 56), ba = inb ? lk->band_a : 0;
+    const int32_t base = 256 - ((y & 1) ? 0 : lk->scan), ba = inb ? lk->band_a : 0;
     int32_t x;
     for (x = 0; x < W; x++) {
         uint32_t c = swap16(row[x]);
@@ -2697,9 +2703,16 @@ static void glass_row(uint16_t *row, int32_t y, const look_t *lk, int32_t inb, i
             b += (255 - b) * a >> 8;
         }
         dark = (base - rim[d2 < RIM_N ? d2 : RIM_N - 1]) * keep >> 8;
+        if (dark < 0)
+            dark = 0;
         r = r * dark >> 8;
         g = g * dark >> 8;
         b = b * dark >> 8;
+        if (keep > 256) {                        /* (brighter than drawn: no further than white) */
+            r = r > 255 ? 255 : r;
+            g = g > 255 ? 255 : g;
+            b = b > 255 ? 255 : b;
+        }
         row[x] = swap16(RGB((uint32_t)r, (uint32_t)g, (uint32_t)b));
     }
 }
@@ -2708,14 +2721,16 @@ static void glass(int32_t y0, int32_t h, const look_t *lk)
     int32_t x, y, i;
     const int plain = lk->blk == 1 && !lk->split && !lk->ga && lk->bleed >= 256 && lk->sway == 0.0f &&
                       lk->wob == 0.0f && lk->jit == 0.0f && !lk->tear_dx;
-    const int tone = lk->pmask != 0xff || lk->bleed < 256 || lk->sat != 256 || lk->con || lk->gk || lk->fog || lk->lift;
+    const int tone = lk->pmask != 0xff || lk->bleed < 256 || lk->sat != 256 || lk->con || lk->gk || lk->fog || lk->lift ||
+                     lk->soft < 256;
     const int quick = plain && lk->pmask == 0xff && lk->bleed >= 256 && lk->sat == 256 && !lk->con && !lk->fog &&
-                      !lk->lift;
+                      !lk->lift && lk->soft >= 256;
     for (y = y0; y < y0 + h; y++) {
         uint16_t *row = &cv_px[(uint32_t)(y - y0) * 240u];
-        int32_t dy = y - 120, scan = (y & 1) ? 0 : 56;   /* .22 */
+        int32_t dy = y - 120, scan = (y & 1) ? 0 : lk->scan;
         int32_t inb = lk->band_a && y >= lk->band_y && y < lk->band_y + lk->band_h;
         int32_t ar = 0, ag = 0, ab = 0;          /* the smear's colour so far (of the lightness) */
+        int32_t sr = 0, sg = 0, sb = 0;          /* EDIT's smear so far */
         int32_t trk = lk->track_y >= 0 && y >= lk->track_y && y < lk->track_y + 3;
         if (quick) {
             glass_row(row, y, lk, inb, trk);
@@ -2756,6 +2771,19 @@ static void glass(int32_t y0, int32_t h, const look_t *lk)
             }
             if (tone) {
                 int32_t Y;
+                if (lk->soft < 256) {            /* EDIT's smear: each dot partly the one before's */
+                    if (!x) {
+                        sr = r;
+                        sg = g;
+                        sb = b;
+                    }
+                    sr += (r - sr) * lk->soft >> 8;
+                    sg += (g - sg) * lk->soft >> 8;
+                    sb += (b - sb) * lk->soft >> 8;
+                    r = sr;
+                    g = sg;
+                    b = sb;
+                }
                 r &= lk->pmask;
                 g &= lk->pmask;
                 b &= lk->pmask;
@@ -2828,6 +2856,11 @@ static void glass(int32_t y0, int32_t h, const look_t *lk)
             r = r * dark >> 8;
             g = g * dark >> 8;
             b = b * dark >> 8;
+            if (lk->keep > 256) {
+                r = r > 255 ? 255 : r;
+                g = g > 255 ? 255 : g;
+                b = b > 255 ? 255 : b;
+            }
             row[x] = swap16(RGB((uint32_t)r, (uint32_t)g, (uint32_t)b));
         }
         glass_dust(row, lk);
