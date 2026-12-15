@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# GLO opens the settings along the bottom: K1 how often it changes by itself, K2 the lights; GLO again keeps them,
+# GLO opens the settings along the bottom: K1 how often it changes by itself, K3 the lights; GLO again keeps them,
 # across a reboot; it closes alone
 wait 500
 tap GLO
@@ -11,7 +11,7 @@ turn K1 1
 wait 50
 expect autozap 3
 turn K1 -5
-turn K2 -1
+turn K3 -1
 wait 50
 expect autozap 0
 expect lights 0

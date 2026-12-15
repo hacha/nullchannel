@@ -12,7 +12,7 @@
  * SAVE held forgets it (a power-on at CH 03 again). SEL shows the programme's name; REC catches the bars from the next
  * and plays them over till pressed again. OCT+ goes to a channel and a programme by chance, OCT- to another programme
  * of this channel, an eye-catch between.
- * Left alone, the set changes channel by itself; touched, less often; never while a page is open. On a whim (GLO, K3)
+ * Left alone, the set changes channel by itself; touched, less often; never while a page is open. On a whim (GLO, K2)
  * it moves the pages' settings too, one or two at a time, slowly, never far from where each starts. */
 #include <stddef.h>
 #include "fastmath.h"
@@ -345,18 +345,17 @@ static void input(uint32_t now)
         if ((d = plat_enc(e)) != 0) {
             int col = e - EN_K1;
             ui.touched = now;
-            if (ui.page == PG_GLO) {             /* GLO's settings, each under its knob: K1 how often by itself, K2
-                                                  * the lights, K3 how often the settings move by themselves (K4:
-                                                  * none) */
+            if (ui.page == PG_GLO) {             /* GLO's settings, each under its knob: K1 how often it changes
+                                                  * channel by itself, K2 how often the settings move by themselves,
+                                                  * K3 the lights (K4: none) */
                 if (col == 0) {
                     int v = (int)set.autozap + (int)d;
                     set.autozap = (uint8_t)(v < 0 ? 0 : v > 3 ? 3 : v);
-                } else if (col == 1)
-                    set.lights = d > 0;
-                else if (col == 2) {
+                } else if (col == 1) {
                     int v = (int)set.tweak + (int)d;
                     set.tweak = (uint8_t)(v < 0 ? 0 : v > 3 ? 3 : v);
-                }
+                } else if (col == 2)
+                    set.lights = d > 0;
                 ui.set_dirty = 1;
             } else if (ui.page >= 0) {           /* a page's setting, plainly: 40 steps across */
                 int id = ui.page * 4 + col;
@@ -973,11 +972,11 @@ static void draw(uint32_t now)
                     jp_mid(JP_G_AUTO, cx, 210, 0xd9d2eau, 256);
                     jp_mid(AUTO[set.autozap], cx, 230, vc, 256);
                 } else if (col == 1) {
-                    jp_mid(JP_G_LIGHT, cx, 210, 0xd9d2eau, 256);
-                    jp_mid(set.lights ? JP_G_ON : JP_G_OFF, cx, 230, vc, 256);
-                } else if (col == 2) {
                     jp_mid(JP_G_WHIM, cx, 210, 0xd9d2eau, 256);
                     jp_mid(AUTO[set.tweak], cx, 230, vc, 256);
+                } else if (col == 2) {
+                    jp_mid(JP_G_LIGHT, cx, 210, 0xd9d2eau, 256);
+                    jp_mid(set.lights ? JP_G_ON : JP_G_OFF, cx, 230, vc, 256);
                 } else
                     hspan(cx - 6, cx + 6, 222, 0x3a2f4fu, 256);
             }
@@ -1054,7 +1053,7 @@ void app_ui_init(void)
     }
 }
 
-/* on a whim (GLO, K3): the pages' settings moved by themselves, one or two at a time, each over half a minute or so
+/* on a whim (GLO, K2): the pages' settings moved by themselves, one or two at a time, each over half a minute or so
  * (eased: no step to hear or see), to somewhere near where it starts, or back there; one set far by a hand is left as
  * it is. Not while a page is open (what moves stops where it is), nor soon after a hand; nothing drawn of the set's
  * chance while it is off */
