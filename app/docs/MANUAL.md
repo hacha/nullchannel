@@ -29,7 +29,7 @@ This is a development build. Build it from the source and write it to the FM-1: 
 
 `./install.sh --info` shows the identity of the connected FM-1.
 
-NULL CHANNEL keeps only its own settings and one saved state. It doesn't read what the stock firmware saved, so back that up first.
+NULL CHANNEL keeps only its own settings and one saved state. It doesn't read what the stock firmware saved (its sounds and so on), and that may not be there when you go back, so if you need it, back it up with the stock firmware before you install.
 
 You install it at your own risk. To go back to the stock firmware, use M-VAVE's own firmware file through fm1-base's installer.
 
@@ -47,7 +47,7 @@ It starts where you last kept it with [SAVE](#10-save). If nothing is kept, it s
 
 The controls keep the same habits everywhere.
 
-- **Each button does what is printed on it.** Press FX and the FX page opens; press SAVE and it saves.
+- **The buttons FX to GLO open the page of that name.** SAVE, REC and HOME do what they say, too. SEL and OCT have jobs of their own here (see [Controls](#4-controls)).
 - **When a page is open, K1 to K4 turn four plain values.** Their names and values show along the bottom of the screen. With no page open, K1 to K4 move something you can't see (see [Controls](#4-controls)).
 - **SELECT (the knob) turns through the pages. SEL (the button) shows the programme's name.** The names are alike, but they are different controls.
 - **HOME clears whatever is drawn over the picture.**
@@ -94,7 +94,7 @@ HOME clears everything drawn over the picture (the page, the number, the bar, a 
 | MASTER | The volume, as on the stock firmware. There is no volume in the settings. |
 | ALGORITHM | Turns the channel. Between channels there is a moment of snow (see [Channels and programmes](#5-channels-and-programmes)). |
 | PRESETS | Turns the programme within the channel. No snow. |
-| K1 to K4 | With no page open, they move something in the sound that you can't see. Each turn shows a short bar at the bottom. A knob has no fixed meaning, and what it does drifts slowly over time. It may make the sound sink, linger, go far or wear. With a page open, they are that page's four values (see [Pages](#7-pages)). |
+| K1 to K4 | With no page open, something in the sound you can't see (see below). With a page open, that page's four values (see [Pages](#7-pages)). |
 | The keys | A key may make the tape catch somewhere, or do nothing at all. The picture slips for a moment. They don't play notes. |
 | PLAY | Switches the set off and on. Off, the picture shrinks to a line, then a dot, and goes dark, like an old CRT, and the sound stops. Press again to turn it back on. |
 | FX, LFO, ENV, SEQ, ARP, EDIT, GLO | Open a page along the bottom of the screen. The same button again closes it (see [Pages](#7-pages)). |
@@ -105,6 +105,8 @@ HOME clears everything drawn over the picture (the page, the number, the bar, a 
 | REC | Catches the music and repeats it (see [Catching (REC)](#8-catching-rec)). |
 | OCT+ | Jumps to a random programme on another channel (see [OCT and the eye-catch](#9-oct-and-the-eye-catch)). |
 | OCT- | Jumps to another programme on this channel. |
+
+With no page open, K1 to K4 move something in the sound you can't see. Turning them may make the sound sink, linger, go far or wear, but a knob has no fixed meaning, and what it does drifts slowly over time. A short bar shows at the bottom while you turn.
 
 No control is held together with another. The only hold is SAVE.
 
@@ -126,7 +128,7 @@ A programme plays one song for some minutes. The song ends by fading, by the tap
 
 ### The four hours
 
-- **Programmes 1 to 5: daytime.** Each kind as it is.
+- **Programmes 1 to 5.** Each kind as it is.
 - **Programmes 6 to 10: night.** Slower, darker, with more echo. The drums go half-time, and the picture has a moon and stars.
 - **Programmes 11 to 15: morning.** A little brighter. Warm light comes from the upper left, and a clock sits at the upper right, like a morning show.
 - **Programmes 16 to 20: the broadcast's end.** Far and dull. Thin snow lies over the picture, and now and then the signal weakens for a moment. The shops are closed, and the office has finished for the day.
@@ -147,7 +149,7 @@ At night, in the morning and at the broadcast's end, something comes on between 
 
 ### The channels
 
-Each channel has five kinds. The numbers below are the daytime programmes. The same kind at night is +5, in the morning +10, and at the broadcast's end +15.
+Each channel has five kinds. The numbers below are programmes 1 to 5. The same kind at night is +5, in the morning +10, and at the broadcast's end +15.
 
 Some pictures answer the sound. Bells sparkle, and the elevator rises floor by floor with its chime.
 
