@@ -194,6 +194,19 @@ def other_language(page, href, label, lang):
     return page.replace("</nav></header>", f'<a href="{href}" lang="{lang}" hreflang="{lang}">{label}</a></nav></header>', 1)
 
 
+WIDE = "ＮＵＬＬ　ＣＨＡＮＮＥＬ"                 # (as the screen's title: tools/gen_jp.py's TITLE)
+
+
+def wide_title(html, name):
+    """the name in a page's big heading (<h1>) full-width, as the FM-1's screen shows it; read out as the name
+    (titles, links, the mirror's port search and the rest keep the name as typed)"""
+    if name != "NULL CHANNEL":
+        return html
+    span = f'<span class="nc-wide" aria-hidden="true">{WIDE}</span><span class="nc-sr">{name}</span>'
+    return re.sub(r"<h1>([^<]*)</h1>", lambda m: "<h1>" + m.group(1).replace(name, span) + "</h1>"
+                  if name in m.group(1) else m.group(0), html, count=1)
+
+
 def main(site, version="preview", pkg=None):
     site = Path(site)
     conf = read_conf(APP / "fm1.toml")
@@ -208,14 +221,14 @@ def main(site, version="preview", pkg=None):
     if landing is not None:
         landing = landing.replace("{{VERSION}}", version).replace("{{PKG}}", pkg)
         landing = re.sub(r"^# .+$", f"# {name}", landing, count=1, flags=re.M)
-        page = render(landing, site / "index.html", name, conf, home=True)
+        page = wide_title(render(landing, site / "index.html", name, conf, home=True), name)
     if landing is not None and landing_ja.exists():                    # the front page in Japanese, at ja/ (its own links written for there)
         page = page.replace("</nav></header>", '<a href="ja/" lang="ja" hreflang="ja">日本語</a></nav></header>', 1)
         (site / "index.html").write_text(page, encoding="utf-8")
         (site / "ja").mkdir(parents=True, exist_ok=True)
         ja = landing_ja.read_text(encoding="utf-8").replace("{{VERSION}}", version).replace("{{PKG}}", pkg)
         ja = re.sub(r"^# .+$", f"# {name}", ja, count=1, flags=re.M)
-        page = render(join_cjk(ja), site / "ja" / "index.html", name, conf, home=True)
+        page = wide_title(render(join_cjk(ja), site / "ja" / "index.html", name, conf, home=True), name)
         for a, b in JA_WORDS:
             page = page.replace(a, b)
         head, sep, rest = page.partition("</header>")   # the header's links: from ja/
@@ -251,8 +264,8 @@ def main(site, version="preview", pkg=None):
     files = conf.get("name", APP.name)          # (NULLCHANNEL: the files' name, which base's own pages show)
     for sub in ("emu", "install", "mirror", "backup"):   # base's pages (the full site's): the name as the manuals write it
         f = site / sub / "index.html"
-        if f.exists() and files != name:
-            f.write_text(f.read_text(encoding="utf-8").replace(files, name), encoding="utf-8")
+        if f.exists():
+            f.write_text(wide_title(f.read_text(encoding="utf-8").replace(files, name), name), encoding="utf-8")
     print(f"pages: {site}: {'index.html, ' if landing is not None else ''}manual/index.html, manual/ja/index.html")
 
 

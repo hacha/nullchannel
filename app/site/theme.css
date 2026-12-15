@@ -49,6 +49,10 @@ h1 { background: var(--nc-band); -webkit-background-clip: text; background-clip:
      font-size: clamp(2.2rem, 5vw, 3.2rem); letter-spacing: .04em; }
 .site { border-bottom: 2px solid transparent !important; border-image: var(--nc-band) 1; }
 .site .home { letter-spacing: .1em; text-transform: uppercase; }
+/* the name in a big heading: full-width, as on the screen (app/site/pages.py), in the screen's face; read out as typed */
+h1 .nc-wide { font-family: "Noto Sans JP", "Hiragino Sans", sans-serif; font-weight: 700; letter-spacing: 0;
+              word-break: keep-all; }
+h1 .nc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 h2 { border-top: 1px solid var(--nc-rule) !important; position: relative; letter-spacing: .03em; }
 h2::before { content: ""; position: absolute; left: 0; top: -1px; width: 4.5rem; height: 2px; background: var(--nc-band); }
 h2 .num { color: var(--nc-cyan); margin-right: .55em; }
