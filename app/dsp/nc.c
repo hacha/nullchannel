@@ -1233,7 +1233,7 @@ static const float LVT[][NC_NHOUR] = {
     {0.857f, 0.895f, 0.899f, 0.956f, 0.857f},
     {1, 1.072f, 0.955f, 1.012f, 1},
     {1, 1.012f, 0.966f, 1.109f, 1},
-    {1, 1.059f, 1.023f, 1.012f, 1.012f},
+    {1, 1.023f, 1.023f, 1.012f, 1.012f},
     {1, 0.977f, 0.944f, 1.047f, 0.955f},
     {1, 0.989f, 1.035f, 0.923f, 0.881f},
     {1, 1.072f, 1.047f, 0.977f, 1.023f},
@@ -1382,6 +1382,10 @@ static void song_make(uint32_t seed, const style_t *st)
         }
         for (i = 0; i < 8; i++)
             song.prog[i] = HOUR[hour].deg[song.prog[i] % 7];
+        if (st_kind == ST_DOME)                  /* (the planetarium comes home at no hour: the tonic the sixth) */
+            for (i = 0; i < 8; i++)
+                if (!song.prog[i])
+                    song.prog[i] = 5;
         song.key += HOUR[hour].key;
     }
     d = 3 + irand(3);
