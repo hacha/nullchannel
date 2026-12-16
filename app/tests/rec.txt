@@ -2,7 +2,7 @@
 # Copyright (C) 2026 hacha
 # REC catches: from the moment it is pressed, a bar or two (at most 7 s) kept and played over, past where a loop of
 # the set's own would end, REC lit; the picture goes back with it; REC again lets go (the pass playing its last); a
-# channel changed lets go too
+# channel changed lets go too; pressed in the snow after it, it waits for the next bar it can, the same length
 wait 500
 expect held 0
 expect lit_rec 0
@@ -35,5 +35,11 @@ turn ALGO 1
 wait 50
 expect held 0
 expect lit_rec 0
+tap REC
+wait 50
+expect held 1
+expect lit_rec 1
+wait 6000
+expect held 2
 expect nonfinite 0
 expect peak_pm <930
