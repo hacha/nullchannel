@@ -1174,7 +1174,7 @@ ST_ROWS(LVL);
 /* and each programme's own (a kind at its hour), on the whole of it (its dust and air too, as it was mixed; not the
  * set's sounds): all as loud as the song that stays at the same hour (BS.1770, gated, ten minutes of each from
  * power-on; the song's own as they were; the rerun's, as their as written, but where seven minutes of the two were
- * more than a decibel apart) */
+ * more than a decibel apart: the mirrors' screen) */
 static const float LVT[][NC_NHOUR] = {
     {1, 1, 1, 1, 1},
     {1.015f, 0.965f, 1.049f, 1.232f, 1.015f},
@@ -1193,14 +1193,14 @@ static const float LVT[][NC_NHOUR] = {
     {1.121f, 1.074f, 1.050f, 1.008f, 1.121f},
     {1.033f, 1.040f, 0.969f, 0.991f, 1.033f},
     {0.907f, 0.747f, 0.769f, 0.827f, 0.907f},
-    {0.826f, 1.026f, 0.941f, 1.237f, 1.040f},
+    {0.826f, 1.026f, 0.941f, 1.237f, 0.826f},
     {1.060f, 1.072f, 0.987f, 1.036f, 1.060f},
     {1.267f, 1.282f, 1.317f, 1.344f, 1.267f},
     {1.276f, 1.283f, 1.145f, 1.329f, 1.276f},
     {1.534f, 1.580f, 1.327f, 1.604f, 1.534f},
     {1.155f, 1.104f, 1.247f, 1.234f, 1.155f},
     {1.107f, 1.103f, 1.120f, 1.166f, 1.107f},
-    {0.886f, 0.784f, 0.888f, 0.843f, 0.772f},
+    {0.886f, 0.784f, 0.888f, 0.843f, 0.886f},
     {1.373f, 1.322f, 1.191f, 1.364f, 1.373f},
     {1.331f, 1.267f, 1.215f, 1.088f, 1.331f},
     {1.531f, 1.501f, 1.488f, 1.566f, 1.531f},
@@ -1335,7 +1335,8 @@ static void song_make(uint32_t seed, const style_t *st)
     song.nprog = st->progn[p];
     for (i = 0; i < 8; i++)
         song.prog[i] = st->progs[p][i];
-    if (hour) {                                  /* (the same draws: 1-3 exactly as they were) */
+    if (nc_as(hour)) {                           /* (the same draws: 1-3 exactly as they were; the rerun's, the
+                                                  * records as written) */
         if (PX_KINDS >> st_kind & 1u && frand() < 0.5f) {   /* (st_kind: set before, by tune_in) */
             int q = irand(6);
             song.nprog = 4;
