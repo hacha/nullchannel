@@ -27,10 +27,7 @@ turn PRESET 1
 wait 15000
 expect ch 0
 expect prog 4
-turn PRESET 1
-wait 15000
-expect ch 0
-expect prog 5
+turn PRESET 1 0
 turn PRESET 1
 wait 15000
 expect ch 0
@@ -43,3 +40,7 @@ turn PRESET 1
 wait 15000
 expect ch 0
 expect prog 8
+turn PRESET 1
+wait 15000
+expect ch 0
+expect prog 9

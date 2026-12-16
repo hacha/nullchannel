@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# CH 12's sixth kind, the night the security cameras show: programmes 26-30 (after the 25, as the other sixth kinds).
+# CH 12's sixth kind, the night the security cameras show: programmes 6, 12, 18, 24 and 30 (each hour's sixth).
+# (Numbered hour by hour now, each hour's six together: the turns go as they went, the detents more go at once.)
 # PRESET goes round thirty on CH 12; its notes, nothing not finite
 tap GLO
 turn K1 -20 12
@@ -11,18 +12,21 @@ turn ALGO 3
 wait 4000
 expect ch 3
 expect prog 0
+turn PRESET 10 0
 turn PRESET -5
 wait 600
-expect prog 25
+expect prog 5
 mark
 wait 20000
 expect notes > 40
 expect nonfinite 0
+turn PRESET 15 0
 turn PRESET 3
 wait 600
-expect prog 28
+expect prog 23
 wait 15000
 expect nonfinite 0
+turn PRESET 5 0
 turn PRESET 2
 wait 600
 expect prog 0

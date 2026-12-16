@@ -1277,7 +1277,7 @@ static const prod_t PROD[] = {
     {.04f, {4, 8}, 0, .2f, 0, .5f, .2f},
 };
 ST_ROWS(PROD);
-/* the programmes' hours: 4-12 are the same three kinds at another hour (1-3 as written). Night: slower, a bigger and
+/* the programmes' hours: each hour a channel's kinds (1-6 as written, 7-12 night, 13-18 morning ..). Night: slower, a bigger and
  * darker room, the haze's heads, half time, the chords moved (the tonic to the sixth, most others a third below;
  * the second up to the fourth, so none lands on the seventh's), the brass and marimba softer; morning: a little less slowed, a smaller and brighter room, the tonic
  * and the fourth exchanged, the line on the vibraphone; the broadcast's end: far and dull, the kick gone, caught and

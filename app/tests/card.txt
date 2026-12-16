@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# the broadcast's end (CH03 programme 16, from power-on): the test card between its first two records, coming and
+# the broadcast's end (CH03 programme 19, from power-on): the test card between its first two records, coming and
 # going (measured when this was written: 205-209 s, since the form came to all of CH 03's songs; if the chances
 # change, sample "expect card <0" each second. The detents more than CH 03's four kinds took go at once: the last
 # falls where it did, the chances with it)
@@ -8,9 +8,9 @@ wait 500
 tap GLO
 turn K1 -20 12
 tap GLO
-turn PRESET 3 0
+turn PRESET 6 0
 turn PRESET 12
-expect prog 15
+expect prog 18
 wait 207000
 expect card >80
 wait 9000

@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# a set kept when the programmes were numbered five kinds an hour, a sixth kind's five hours after the 25 ("NCS3"):
+# a power-on starts on the same programme, as numbered now (hour by hour, each hour's six together)
+tap GLO
+turn K1 -20 12
+tap GLO
+turn ALGO 2
+wait 3000
+expect ch 2
+expect prog 0
+# CH 09's sixth kind at night: 27 then (26 from 0), 12 now (11)
+saved_ncs3 26
+power
+wait 3000
+expect ch 2
+expect prog 11
+# the night's third kind: 8 then (7), 9 now (8)
+saved_ncs3 7
+power
+wait 3000
+expect ch 2
+expect prog 8
+# the rerun's fifth: 25 then (24), 29 now (28); as written, the same
+saved_ncs3 24
+power
+wait 3000
+expect prog 28
+saved_ncs3 3
+power
+wait 3000
+expect prog 3
+# kept again now: as it is
+tap SAVE
+wait 2500
+power
+wait 3000
+expect ch 2
+expect prog 3
+expect nonfinite 0

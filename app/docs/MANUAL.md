@@ -128,17 +128,17 @@ When you change channel, a moment of snow shows, like an old TV, and then the pr
 
 PRESETS turns the programme within a channel, without snow. Each channel has 30 programmes (programmes 1 to 30; the screen shows them as 番組01 and so on).
 
-A channel's six kinds of programme come back at five [hours](#the-five-hours). Programmes 1 to 5 are five of the kinds as they are; 6 to 10, 11 to 15, 16 to 20 and 21 to 25 are the same kinds at other hours. The sixth kind is programmes 26 to 30: 26 as it is, 27 at night, 28 in the morning, 29 at the broadcast's end and 30 in the rerun.
+A channel's six kinds of programme come back at five [hours](#the-five-hours). Programmes 1 to 6 are the kinds as they are; 7 to 12, 13 to 18, 19 to 24 and 25 to 30 are the same kinds at other hours.
 
 A programme plays one song for some minutes. The song ends by fading, by the tape stopping, or by melting, and then the next song of the same kind begins. The songs are made by the set; it isn't playing recordings.
 
 ### The five hours
 
-- **Programmes 1 to 5.** Each kind as it is.
-- **Programmes 6 to 10: night.** Slower, darker, with more echo. The drums go half-time, and the picture has a moon and stars.
-- **Programmes 11 to 15: morning.** A little brighter. Warm light comes from the upper left, and a clock sits at the upper right, like a morning show (hidden while the channel's number shows).
-- **Programmes 16 to 20: the broadcast's end.** Far and dull. Thin snow lies over the picture, and now and then the signal weakens for a moment. The shops are closed, and the office has finished for the day.
-- **Programmes 21 to 25: the rerun.** Late at night, after the broadcast has ended, the songs of programmes 1 to 5 play again off a worn videotape. A little slow and muffled, the sound wavers and now and then drops out for a moment. The picture's colours are faded, its red and blue a little apart, and the tape's band drifts slowly over it. As each song starts, the tape deck's own ▶ 再生 (play) shows at the lower left. The programme's name has （再） (rerun) after it, as in a paper's TV listings.
+- **Programmes 1 to 6.** Each kind as it is.
+- **Programmes 7 to 12: night.** Slower, darker, with more echo. The drums go half-time, and the picture has a moon and stars.
+- **Programmes 13 to 18: morning.** A little brighter. Warm light comes from the upper left, and a clock sits at the upper right, like a morning show (hidden while the channel's number shows).
+- **Programmes 19 to 24: the broadcast's end.** Far and dull. Thin snow lies over the picture, and now and then the signal weakens for a moment. The shops are closed, and the office has finished for the day.
+- **Programmes 25 to 30: the rerun.** Late at night, after the broadcast has ended, the songs of programmes 1 to 6 play again off a worn videotape. A little slow and muffled, the sound wavers and now and then drops out for a moment. The picture's colours are faded, its red and blue a little apart, and the tape's band drifts slowly over it. As each song starts, the tape deck's own ▶ 再生 (play) shows at the lower left. The programme's name has （再） (rerun) after it, as in a paper's TV listings.
 
 At night, in the morning, at the broadcast's end and in the rerun, something comes on between songs, depending on the hour. It may also come on as you arrive at a programme. Then the programme's and the channel's numbers show when it is over and the song begins.
 
@@ -149,17 +149,17 @@ At night, in the morning, at the broadcast's end and in the rerun, something com
 - **The broadcast's end.** In the silence, a test card (colour bars or a circle pattern) with 本日の放送は終了しました (today's broadcast has ended).
 - **The rerun.** When a song ends, the tape deck's blue screen: the blank stretch of tape between two recordings.
 
-![CH 03, programme 6, at night: a thin moon instead of the sun, stars in the dark sky, the bust pale blue](img/screen-night.png "Night")
+![CH 03, programme 7, at night: a thin moon instead of the sun, stars in the dark sky, the bust pale blue](img/screen-night.png "Night")
 
-![CH 03, programme 11, in the morning: light slanting in from the upper left, the bust rose-coloured, a clock reading 6:52 at the upper right](img/screen-morning.png "Morning")
+![CH 03, programme 13, in the morning: light slanting in from the upper left, the bust rose-coloured, a clock reading 6:52 at the upper right](img/screen-morning.png "Morning")
 
-![CH 03, programme 16, at the broadcast's end: blue-green colours, the sun sunk to a trace on the horizon, thin snow over everything](img/screen-end.png "The broadcast's end")
+![CH 03, programme 19, at the broadcast's end: blue-green colours, the sun sunk to a trace on the horizon, thin snow over everything](img/screen-end.png "The broadcast's end")
 
-![The rerun: CH 03 programme 21. The same sunset and bust as programme 1, faded, the red and blue a little apart](img/screen-rerun.png "The rerun")
+![The rerun: CH 03 programme 25. The same sunset and bust as programme 1, faded, the red and blue a little apart](img/screen-rerun.png "The rerun")
 
 ### The channels
 
-Each channel has five kinds. The numbers below are programmes 1 to 5. The same kind at night is +5, in the morning +10, at the broadcast's end +15, and in the rerun +20.
+Each channel has six kinds. The numbers below are programmes 1 to 6. The same kind at night is +6, in the morning +12, at the broadcast's end +18, and in the rerun +24.
 
 Some pictures answer the sound. Bells sparkle, and the elevator (CH 09, programme 3) rises floor by floor with its chime.
 

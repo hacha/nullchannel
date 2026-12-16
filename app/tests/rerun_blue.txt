@@ -2,15 +2,16 @@
 # Copyright (C) 2026 hacha
 # The rerun between records: once the record has gone quiet, the deck's blue (the tape blank between two
 # recordings), never the broadcast's end's test card; cut out as the next begins, the picture rolling in under the
-# deck's ▶ 再生. (CH 03 programme 21's first record ends with a fade; the times measured)
+# deck's ▶ 再生. (CH 03 programme 25's first record ends with a fade; the times measured)
 tap GLO
 turn K1 -20 12
 turn K2 -20 12
 tap GLO
 wait 3000
+turn PRESET 4 0
 turn PRESET -10
 wait 1000
-expect prog 20
+expect prog 24
 expect blue 0
 wait 249500
 expect blue 0

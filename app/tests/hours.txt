@@ -1,123 +1,147 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# the programmes at their hours (4-12; CH 03's, CH 06's, CH 09's and CH 12's, with five kinds, 6-20): on each channel
+# the programmes at their hours (7-24 on each): on each channel
 # one of each hour, each kind once: notes come, nothing not finite, nothing clipped, the picture's time going
 wait 500
 tap GLO
 turn K1 -20 12
 tap GLO
+turn PRESET 1 0
 turn PRESET 5
 wait 300
-expect prog 5
+expect prog 6
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
+turn PRESET -1 0
 turn PRESET -5
+turn PRESET 2 0
 turn PRESET 11
 wait 300
-expect prog 11
+expect prog 13
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
+turn PRESET -2 0
 turn PRESET -11
+turn PRESET 3 0
 turn PRESET 17
 wait 300
-expect prog 17
+expect prog 20
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
+turn PRESET -3 0
 turn PRESET -17
 turn ALGO 1
 wait 1500
+turn PRESET 1 0
 turn PRESET 5
 wait 300
-expect prog 5
+expect prog 6
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
+turn PRESET -1 0
 turn PRESET -5
+turn PRESET 2 0
 turn PRESET 11
 wait 300
-expect prog 11
+expect prog 13
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
+turn PRESET -2 0
 turn PRESET -11
+turn PRESET 3 0
 turn PRESET 17
 wait 300
-expect prog 17
+expect prog 20
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
+turn PRESET -3 0
 turn PRESET -17
 turn ALGO 1
 wait 1500
+turn PRESET 1 0
 turn PRESET 5
 wait 300
-expect prog 5
+expect prog 6
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
+turn PRESET -1 0
 turn PRESET -5
+turn PRESET 2 0
 turn PRESET 11
 wait 300
-expect prog 11
+expect prog 13
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
+turn PRESET -2 0
 turn PRESET -11
+turn PRESET 3 0
 turn PRESET 17
 wait 300
-expect prog 17
+expect prog 20
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
+turn PRESET -3 0
 turn PRESET -17
 turn ALGO 1
 wait 1500
+turn PRESET 1 0
 turn PRESET 5
 wait 300
-expect prog 5
+expect prog 6
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
+turn PRESET -1 0
 turn PRESET -5
+turn PRESET 2 0
 turn PRESET 11
 wait 300
-expect prog 11
+expect prog 13
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
+turn PRESET -2 0
 turn PRESET -11
+turn PRESET 3 0
 turn PRESET 17
 wait 300
-expect prog 17
+expect prog 20
 mark
 wait 20000
 expect nonfinite 0
 expect rms_pm >15
 expect peak_pm <930
+turn PRESET -3 0
 turn PRESET -17
 expect pic_slow >30

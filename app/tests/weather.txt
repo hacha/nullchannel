@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# the morning (CH03 programmes 11, 12): tuned in, now and then the day's weather first (a third of what comes first
+# the morning (CH03 programmes 13, 14): tuned in, now and then the day's weather first (a third of what comes first
 # there), then the record (the channel and the programme shown when it begins, not over the weather). (Measured when this was written: the fourth tune-in, at 32 s, the weather, about 9.5 s;
 # if the chances change, sample "expect fc <0". The
 # detents more than CH 03's three kinds took go at once: the last falls where it did, the chances with it.)
@@ -8,7 +8,7 @@ wait 500
 tap GLO
 turn K1 -20 12
 tap GLO
-turn PRESET 4 0
+turn PRESET 6 0
 turn PRESET 6
 turn PRESET 1
 wait 10500
@@ -17,7 +17,7 @@ wait 10500
 turn PRESET 1
 wait 10500
 turn PRESET -1
-expect prog 10
+expect prog 12
 wait 1500
 expect fc 1
 expect cm 1

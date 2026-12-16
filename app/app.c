@@ -73,8 +73,10 @@ static const float PIC_DEF[8] = {0.5f, 0.5f, 0.0f, 0.4f, 0.5f, 0.5f, 0.35f, 0.35
 static float pv_def(int id) { return id < NC_NPARAM ? nc_param_def[id] : PIC_DEF[id - NC_NPARAM]; }
 
 /* the set as SAVE kept it: the channel, the programme, the knobs' hidden state, the pages' settings */
-#define SAVED_MAGIC 0x4E435333u                  /* "NCS3" (NCS1: no ARP, no EDIT; NCS2: no SEL) */
+#define SAVED_MAGIC 0x4E435334u                  /* "NCS4" (NCS1: no ARP, no EDIT; NCS2: no SEL; NCS3: the
+                                                  * programmes five kinds an hour, a sixth kind's five hours after) */
 #define SAVED_MAGIC2 0x4E435332u
+#define SAVED_MAGIC3 0x4E435333u
 typedef struct {
     uint32_t magic;
     uint8_t ch, prog, rsv[2];
@@ -88,8 +90,17 @@ static int saved_load(saved_t *sv)               /* 1: one kept, whole and sound
                                                   * before SEL had a page: its settings where they start) */
         for (i = NPV - 4; i < NPV; i++)
             sv->pv[i] = pv_def(i);
-        sv->magic = SAVED_MAGIC;
+        sv->magic = SAVED_MAGIC3;
         n = (int)sizeof *sv;
+    }
+    if (n == (int)sizeof *sv && sv->magic == SAVED_MAGIC3 && sv->ch < NC_NCH && sv->prog < 30) {   /* (kept when
+                                                  * the programmes were numbered five kinds an hour, a sixth kind's
+                                                  * five hours after the 25: the same programme as numbered now) */
+        int p = sv->prog, h = p < 25 ? p / 5 : (p - 25) % 5, k = p < 25 ? p % 5 : 5;
+        if (k < nc_kn[sv->ch]) {
+            sv->prog = (uint8_t)nc_prog(sv->ch, h, k);
+            sv->magic = SAVED_MAGIC;
+        }
     }
     if (n != (int)sizeof *sv || sv->magic != SAVED_MAGIC || sv->ch >= NC_NCH || sv->prog >= nc_progs(sv->ch))
         return 0;
@@ -255,7 +266,7 @@ static int prog_on(int ch, int from, int prog)   /* the programme on ch at the s
                                                   * last kind's) as prog on from */
 {
     int k = nc_place(from, prog);
-    return nc_prog(nc_hour(from, prog), k < nc_kn[ch] ? k : nc_kn[ch] - 1);
+    return nc_prog(ch, nc_hour(from, prog), k < nc_kn[ch] ? k : nc_kn[ch] - 1);
 }
 static void pick(int far, int *ch, int *prog)   /* by chance: another channel and any of its programmes (far), or
                                                   * another programme of this one */
@@ -1582,6 +1593,20 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         if (id < NC_NPARAM)
             nc_param(id, ui.pv[id]);
         return 1;
+    }
+    if (!strcmp(cmd, "saved_ncs3")) {           /* saved_ncs3 P: (a test) the set kept as when the programmes were
+                                                  * numbered five kinds an hour, a sixth's after ("NCS3"), at P */
+        saved_t sv;
+        int i;
+        memset(&sv, 0, sizeof sv);
+        sv.magic = SAVED_MAGIC3;
+        sv.ch = (uint8_t)ui.ch;
+        sv.prog = (uint8_t)atoi(a);
+        for (i = 0; i < 4; i++)
+            sv.s[i] = ui.s[i];
+        for (i = 0; i < NPV; i++)
+            sv.pv[i] = ui.pv[i];
+        return plat_store_save(OBJ_SAVED, &sv, (uint32_t)sizeof sv) == 0;
     }
     if (!strcmp(cmd, "saved_old")) {            /* (a test: the set kept as before SEL had a page, "NCS2") */
         saved_t sv;
