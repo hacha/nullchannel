@@ -2400,8 +2400,8 @@ static void arr_end(void)                        /* the melted ending: the last 
 /* the form (a song that stays, as written): its loops not drawn at each phrase but placed, record by record, as a
  * track cut by hand has them. A long one, twice or three times, on a chorus; a long one again, a bar (or a beat and
  * a half) short; a short one many times; a stretch cut in threes (six beats and their first three by turns: the
- * bar's four heard as three); and to close, a stutter (three quarters of a beat and its first two, by turns), the
- * record stopped after it. Plain bars between, spread over the record's length. The plan is the record's own chance
+ * bar's four heard as three); and, one record in two, a stutter to close (three quarters of a beat and its first
+ * two, by turns), the tape stopped or the record dissolved after it (else it ends as any). Plain bars between, spread over the record's length. The plan is the record's own chance
  * (fm_r: the song's notes as they would be); SEQ's LOOP draws the gaps in or out (none at all at 0), its CHOP keeps
  * or drops the threes and the stutter; the hidden linger adds a pass to the long and the short ones */
 enum { FM_LONG, FM_SHORT, FM_THREE, FM_STUT };
@@ -2411,7 +2411,7 @@ typedef struct {
 } fsec_t;
 #define FM_MAX 4
 static fsec_t fm_sec[FM_MAX], fm_stut;
-static int fm_on, fm_n, fm_i, fm_from, fm_cur = -1;
+static int fm_on, fm_n, fm_i, fm_from, fm_cur = -1, fm_close;
 static int fm_closed;                            /* 1: the close come (2: the stutter played: the tape
                                                   * stopped after it) */
 static uint32_t fm_r;
@@ -2469,6 +2469,7 @@ static void fm_make(uint32_t seed, float bar_s, float secs)   /* the record's pl
     fm_stut.cut = 13;
     fm_stut.gap = 0;
     fm_stut.passes = (uint8_t)(8 + fm_irand(5));
+    fm_close = fm_frand() < 0.5f;                /* (the stutter to close: one record in two) */
     avail = secs - (float)(s[0].gap + 8) * bar_s - fm_est(&fm_stut, bar_s);   /* (eight plain bars before the close) */
     for (i = 0; i < n; i++)
         used += fm_est(&s[i], bar_s);
@@ -2492,7 +2493,8 @@ static void fm_make(uint32_t seed, float bar_s, float secs)   /* the record's pl
     fprintf(stderr, "form:");
     for (i = 0; i < n; i++)
         fprintf(stderr, " [%d: gap %d, %d bars - %d/4 beat, %d passes]", s[i].kind, s[i].gap, s[i].w, s[i].cut, s[i].passes);
-    fprintf(stderr, " close %d passes; %.0f s, bar %.2f s\n", fm_stut.passes, (double)secs, (double)bar_s);
+    fprintf(stderr, " close %d passes (%s); %.0f s, bar %.2f s\n", fm_stut.passes, fm_close ? "on" : "off", (double)secs,
+            (double)bar_s);
 #endif
 }
 static int fm_due(uint32_t t0)                   /* a section from this bar? (fm_cur: which; FM_MAX: the close) */
@@ -2502,7 +2504,7 @@ static int fm_due(uint32_t t0)                   /* a section from this bar? (fm
     fm_cur = -1;
     if (fm_closed || lp <= 0.0f)
         return 0;
-    if (left < fm_est(&fm_stut, bar_s) + bar_s) {   /* the close */
+    if (fm_close && left < fm_est(&fm_stut, bar_s) + bar_s) {   /* the close */
         fm_closed = 1;
         if (ch <= 0.0f)
             return 0;
@@ -2871,7 +2873,7 @@ static uint32_t bar_next(uint32_t t0)
     if (pr_mode == PR_PLAY && !rec_ending && (int32_t)(t0 - rec_end) < 0 &&   /* a fragment may catch: on a beat,
                                                * a whole number of beats long, as long as the tape (not once the
                                                * record is to end: its ending would wait for it; */
-        (!fm_on || (int32_t)(rec_end - t0) > (int32_t)(30.0f * SR))) {   /* nor, in the form, where it would be in
+        (!fm_on || !fm_close || (int32_t)(rec_end - t0) > (int32_t)(30.0f * SR))) {   /* nor, in the form, where it would be in
                                                * the close's way) */
         float p = (0.004f + S[1] * 0.025f) * st->lp * pmul(P[NC_P_FRAG], 3.0f);   /* (rarer than the loops: they
                                                   * are the main thing) */
@@ -3996,7 +3998,8 @@ static void chunk(float *l, float *r, uint32_t n)
                 ev[i] = ev[--ev_n];
             else
                 i++;
-        float u = fm_closed == 2 ? 0.0f : frand();   /* (after the form's close: the tape stopped) */
+        float u = fm_closed == 2 ? (fm_frand() < 0.6f ? 0.0f : 0.4f) : frand();   /* (after the form's close: the
+                                                  * tape stopped, or the record dissolved; never a fade) */
 #if defined NC_DEBUG
         fprintf(stderr, "record ends at %.1f s: %s\n", (double)now / SR, u < 0.25f ? "stop" : u < 0.55f ? "dissolve" : "fade");
 #endif
