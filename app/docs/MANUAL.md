@@ -221,6 +221,8 @@ Without your touching anything, the set does the following. How often depends on
 - **Muffling.** A loop begins muffled, as if through a wall, and opens up.
 - **Songs ending.** After some minutes a song ends, and the next song of the same kind begins.
 
+On CH 03's programme 1 only, the loops come in an order set for each song. Long loops come first, then a short loop and a stretch cut three beats at a time. Some songs end on a fine stutter.
+
 The picture follows the music. It runs at the music's speed, and when a loop repeats bars, the picture goes back too (a line of noise runs up the screen). It darkens when a song ends, and slips sideways when the tape catches.
 
 Left alone, the set also changes channel or programme now and then (ひとりでに on [GLO](#glo)). The pages' values also drift by themselves, a little at a time (気まぐれ on [GLO](#glo); SEL is left out; set it to しない to stop it).
