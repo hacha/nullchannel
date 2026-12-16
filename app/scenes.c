@@ -2766,6 +2766,101 @@ static void pic_dome(const pic_t *p)
         rect(17, 152, 4, 6, 0xe8fff0u, 220);
     }
 }
+/* CH 12 (6): the night the security cameras show. Four views in green-grey, each with its camera's name and the
+ * time: a corridor, the lifts' hall, the desks (one screen left on), the lobby; a line of interference rolling down
+ * each; now and then a lift's doors open, and no one comes out. Night: darker; morning: the lights on; the broadcast's
+ * end: one camera gone (NO SIGNAL) */
+static uint32_t cc_mono(int32_t v, int hr)        /* (the cameras' green-grey, 0..255) */
+{
+    v = hr == 1 ? v * 3 / 4 : hr == 2 ? 60 + v * 3 / 4 : v;
+    return lerpc(0x08100cu, 0xc4dcc8u, v > 255 ? 255 : v < 0 ? 0 : v);
+}
+static void pic_cctv(const pic_t *p)
+{
+    static const char *const CAM[4] = {"CAM1", "CAM2", "CAM3", "CAM4"};
+    static const uint8_t HR0[4] = {23, 2, 6, 4};
+    const int hr = p->hour & 3;
+    uint32_t cyc = p->t % 40000u, sec = p->t / 1000u + 13u * 60u;
+    float op = cyc < 20000u ? 0.0f : cyc < 21500u ? (float)(cyc - 20000u) / 1500.0f : cyc < 26000u ? 1.0f
+             : cyc < 27500u ? 1.0f - (float)(cyc - 26000u) / 1500.0f : 0.0f;
+    char ts[9];
+    int32_t v, k, x0, y0, y;
+    rect(0, 0, W, H, 0x000000u, 256);
+    for (v = 0; v < 4; v++) {
+        x0 = (v & 1) * 122;
+        y0 = (v >> 1) * 122;
+        if (hr == 3 && v == 2) {                 /* (a camera gone) */
+            rect(x0, y0, 118, 118, 0x10204au, 256);
+            cv_text(x0 + 30, y0 + 54, &FONT_XS, "NO SIGNAL", RGB(200, 210, 230));
+            continue;
+        }
+        rect(x0, y0, 118, 118, cc_mono(70, hr), 256);
+        if (v == 0) {                            /* a corridor, far down */
+            for (y = 0; y < 118; y++) {
+                int32_t d = y < 52 ? 52 - y : y - 66, w = d > 0 ? d * 59 / 52 : 0;
+                if (y < 52)
+                    hspan(x0 + 59 - 15 - w, x0 + 59 + 15 + w, y0 + y, cc_mono(110, hr), 256);
+                else if (y > 66)
+                    hspan(x0 + 59 - 15 - w, x0 + 59 + 15 + w, y0 + y, cc_mono(50, hr), 256);
+            }
+            rect(x0 + 44, y0 + 52, 30, 14, cc_mono(30, hr), 256);
+            for (k = 0; k < 4; k++) {            /* its ceiling's lights */
+                int32_t ly = 6 + k * 11 + k * k, lw = 20 - k * 4;
+                rect(x0 + 59 - lw / 2, y0 + 52 - (52 - ly), lw, 3 - k / 2, cc_mono(hr == 1 ? 120 : 230, hr), 256);
+            }
+            for (k = 0; k < 3; k++) {            /* doors along it */
+                int32_t dx = 6 + k * 12, dh = 40 - k * 10;
+                rect(x0 + dx, y0 + 59 - dh / 2, 4, dh, cc_mono(40, hr), 256);
+                rect(x0 + 112 - dx, y0 + 59 - dh / 2, 4, dh, cc_mono(40, hr), 256);
+            }
+        } else if (v == 1) {                     /* the lifts' hall: two doors, one opening now and then */
+            rect(x0, y0 + 96, 118, 22, cc_mono(45, hr), 256);
+            for (k = 0; k < 2; k++) {
+                int32_t dx = x0 + 14 + k * 54, g = k ? (int32_t)(op * 18.0f) : 0;
+                rect(dx - 3, y0 + 26, 42, 72, cc_mono(60, hr), 256);
+                if (g)
+                    rect(dx + 18 - g, y0 + 30, 2 * g, 66, cc_mono(hr == 1 ? 50 : 150, hr), 256);
+                rect(dx, y0 + 30, 18 - g, 66, cc_mono(135, hr), 256);
+                rect(dx + 18 + g, y0 + 30, 18 - g, 66, cc_mono(125, hr), 256);
+                rect(dx + 14, y0 + 18, 8, 4, cc_mono(k && op > 0.0f ? 240 : 90, hr), 256);
+            }
+        } else if (v == 2) {                     /* the desks: rows, their screens; one left on */
+            rect(x0, y0 + 60, 118, 58, cc_mono(55, hr), 256);
+            for (k = 0; k < 6; k++) {
+                int32_t r = k / 3, dx = x0 + 6 + (k % 3) * 38 + r * 4, dy = y0 + 54 + r * 28, dw = 30 + r * 4;
+                rect(dx, dy + 10, dw, 6, cc_mono(150, hr), 256);
+                rect(dx + dw / 2 - 7, dy - 4, 14, 12, k == 4 ? cc_mono(200 + (int32_t)(p->t / 700u % 2u) * 40, hr)
+                                                           : cc_mono(30, hr), 256);
+                rect(dx + dw / 2 - 1, dy + 8, 2, 2, cc_mono(30, hr), 256);
+            }
+            for (k = 0; k < 5; k++)              /* the windows behind, the city's few lights */
+                rect(x0 + 4 + k * 23, y0 + 8, 19, 30, cc_mono(hr == 2 ? 170 : 25, hr), 256);
+        } else {                                 /* the lobby: the counter, a plant, the glass doors */
+            rect(x0 + 30, y0 + 20, 58, 56, cc_mono(hr == 2 ? 200 : 35, hr), 256);
+            rect(x0 + 58, y0 + 20, 2, 56, cc_mono(90, hr), 256);
+            rect(x0, y0 + 76, 118, 42, cc_mono(60, hr), 256);
+            rect(x0 + 10, y0 + 70, 60, 22, cc_mono(140, hr), 256);
+            rect(x0 + 10, y0 + 70, 60, 3, cc_mono(190, hr), 256);
+            ellipse_fill(x0 + 96, y0 + 66, 12, 16, cc_mono(40, hr), 256);
+            rect(x0 + 90, y0 + 80, 12, 14, cc_mono(100, hr), 256);
+        }
+        y = (int32_t)((p->t / 30u + (uint32_t)v * 37u) % 118u);   /* a line of interference rolling down */
+        rect(x0, y0 + y, 118, 2, 0xffffffu, 36);
+        cv_text(x0 + 4, y0 + 4, &FONT_XS, CAM[v], RGB(220, 236, 222));
+        ts[0] = (char)('0' + HR0[hr] / 10);
+        ts[1] = (char)('0' + HR0[hr] % 10);
+        ts[2] = ':';
+        ts[3] = (char)('0' + sec / 600u % 6u);
+        ts[4] = (char)('0' + sec / 60u % 10u);
+        ts[5] = ':';
+        ts[6] = (char)('0' + sec % 60u / 10u);
+        ts[7] = (char)('0' + sec % 10u);
+        ts[8] = 0;
+        cv_text(x0 + 66, y0 + 106, &FONT_XS, ts, RGB(220, 236, 222));
+    }
+    if (p->t / 600u % 2u)                        /* recording */
+        ellipse_fill(108, 9, 3, 3, 0xff3030u, 256);
+}
 /* the eye-catch (OCT): a card between, then the programme. Flat shapes, near, nothing far off: not a programme */
 static void ec_sun(uint32_t ms)                  /* a sun of bands on a pink sky, its bands rising */
 {
