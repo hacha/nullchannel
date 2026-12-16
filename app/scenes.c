@@ -2949,18 +2949,34 @@ static void pic_pool(const pic_t *p)
 /* CH 06 (6): the island in a CD-ROM. A window on a teal desktop: in it, a tropical island to tour (a sea, sand,
  * two palms, a hut), a hand pointer drifting between the places to click, ◀ ▶ below. Night: the island at night,
  * a moon; morning: bright; the broadcast's end: the window not responding (its title says so, it fades white) */
-static void isle_palm(float x, float y, float h, float lean, uint32_t c)
+static void isle_palm(float x, float y, float h, float lean, uint32_t c, uint32_t tc)   /* c: its leaves; tc: its
+                                                  * trunk */
 {
-    int k;
-    float tx = x + lean, ty = y - h;
-    thick(x, y, tx, ty, c, 256);
-    thick(x + 1.0f, y, tx + 1.0f, ty, c, 256);
-    for (k = 0; k < 6; k++) {                    /* its leaves, drooping */
-        float a = -2.8f + (float)k * 0.95f, ex = tx + 18.0f * fm_cosf(a), ey = ty + 8.0f * fm_sinf(a) + 8.0f;
-        float mx = (tx + ex) * 0.5f, my = ty - 4.0f + (ey - ty) * 0.3f;
-        thick(tx, ty, mx, my, c, 256);
-        thick(mx, my, ex, ey + 4.0f, c, 256);
-        line_a(mx, my + 1.0f, ex, ey + 6.0f, c, 200);
+    static const int8_t FR[8][3] = {{-19, -3, 8}, {-15, -7, 1}, {-8, -9, -5}, {-1, -10, -9}, {6, -9, -6},
+                                    {14, -7, 0}, {19, -3, 7}, {9, -1, 11}};   /* each leaf: how far out, how
+                                                  * high its arch, where its tip falls (from the crown) */
+    int k, s;
+    float px = x, py = y;
+    for (s = 1; s <= 4; s++) {                   /* the trunk, bowed */
+        float u = (float)s * 0.25f, qx = x + lean * u * u, qy = y - h * u;
+        thick(px, py, qx, qy, tc, 256);
+        px = qx;
+        py = qy;
+    }
+    for (k = 0; k < 8; k++) {                    /* its leaves: arching out, the tips falling */
+        float cx = px + (float)FR[k][0] * 0.45f, cy = py + 2.0f * (float)FR[k][1] - 0.5f * (float)FR[k][2];
+        float lx = px, ly = py;
+        for (s = 1; s <= 5; s++) {
+            float u = (float)s * 0.2f, v = 1.0f - u;
+            float qx = v * v * px + 2.0f * v * u * cx + u * u * (px + (float)FR[k][0]);
+            float qy = v * v * py + 2.0f * v * u * cy + u * u * (py + (float)FR[k][2]);
+            if (s <= 3)
+                thick(lx, ly, qx, qy, c, 256);
+            else
+                line_a(lx, ly, qx, qy, c, 256);
+            lx = qx;
+            ly = qy;
+        }
     }
 }
 static void pic_isle(const pic_t *p)
@@ -3004,8 +3020,8 @@ static void pic_isle(const pic_t *p)
     line_a(151.0f, 106.0f, 166.0f, 117.0f, hr == 1 ? 0x3a2a1au : 0x8a5a2au, 256);
     for (y = 107; y < 117; y++)
         hspan(151 - (y - 106) * 15 / 11, 151 + (y - 106) * 15 / 11, y, hr == 1 ? 0x3a2a1au : 0x8a5a2au, 256);
-    isle_palm(92.0f, 136.0f, 34.0f, -6.0f, hr == 1 ? 0x1a2a1au : 0x2a6a3au);
-    isle_palm(108.0f, 138.0f, 26.0f, 5.0f, hr == 1 ? 0x1a2a1au : 0x2a6a3au);
+    isle_palm(92.0f, 136.0f, 34.0f, -7.0f, hr == 1 ? 0x1a2a1au : 0x2a7a3au, hr == 1 ? 0x2a2018u : 0x7a5228u);
+    isle_palm(110.0f, 138.0f, 26.0f, 6.0f, hr == 1 ? 0x1a2a1au : 0x2a7a3au, hr == 1 ? 0x2a2018u : 0x7a5228u);
     rect(wx0 + 3, cy1, wx1 - wx0 - 6, wy1 - 3 - cy1, 0xc8c8c8u, 256);   /* the tour's buttons */
     for (k = 0; k < 2; k++) {
         int32_t bx = k ? wx1 - 34 : wx0 + 8;
