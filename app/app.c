@@ -1008,6 +1008,22 @@ static void draw(uint32_t now)
                 jp(wd, 14, y, 0x6dff8au, 256);
             }
         }
+        if (band == 0 && nc_held) {              /* REC: caught, as a deck shows it recording (top left, white, its
+                                                  * dot red, blinking; under the programme's name while that shows) */
+            static const uint8_t DOT[11] = {2, 4, 4, 5, 5, 5, 5, 5, 4, 4, 2};   /* (a disc: half widths, row by row) */
+            int kd = nc_kind(ui.ch, ui.prog);
+            int32_t ry = prog_on_screen(now) ? (now < ui.saved_until ? 80 : 62) :
+                         kd == 31 ? 62 : kd == 33 ? 46 : 26, x, k;   /* (the waltz's sign, the cameras' CAM1: under
+                                                  * them) */
+            if (now % 1000u < 650u)
+                for (k = 0; k < 11; k++) {
+                    hspan(20 - DOT[k], 20 + DOT[k] + 1, ry - 14 + k, 0x000000u, 154);
+                    hspan(19 - DOT[k], 19 + DOT[k], ry - 15 + k, 0xff3030u, 256);
+                }
+            x = 30;
+            jp(JP_REC, x + 1, ry + 1, 0x000000u, 154);
+            jp(JP_REC, x, ry, 0xffffffu, 256);
+        }
         if (band == 1 && vcr_on(now)) {          /* the rerun: the tape deck's own, as the song starts (white, not
                                                   * the station's green) */
             int32_t y;

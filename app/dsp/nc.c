@@ -993,6 +993,9 @@ static void ev_push(const ev_t *e)
 #define LOGN 640
 #define LOGB 16
 static ev_t lg[LOGN];
+#define HSN 128
+static ev_t hs[HSN];                             /* the notes lately queued: what rings as REC is pressed */
+static uint8_t hs_i;
 static int lg_n, lg_nb;
 static uint16_t lg_bar[LOGB + 1];                /* where each kept bar starts in lg */
 static uint32_t lg_bt[LOGB + 1];                 /* and in time, from the loop's start */
@@ -1003,6 +1006,8 @@ static int pr_mode, pr_bars, pr_passes, pr_pass, pr_qbar;
  * by a silence as long as the other half (2); cut in time, not at a bar: the window and its first pr_hl (4); too
  * short for the room's wobble to fit, left free (8) */
 static int pr_chop;
+static uint8_t pr_win;                           /* REC's: a window from where it was pressed, played again whole each
+                                                  * pass (not bar by bar) */
 static uint8_t pr_pat;
 static uint32_t pr_hl;
 static float pr_drag;                            /* the loop's seams: a drag of this depth each time round (0: none) */
@@ -1049,6 +1054,8 @@ static void ev_add(uint32_t t, int kind, int p, int note, uint32_t dur, float ve
     e->vel = vel;
     e->r = r;
     e->aux = aux;
+    if (kind == K_NOTE || kind == K_VOX)
+        hs[hs_i++ & (HSN - 1)] = *e;
     if (pr_mode == PR_REC && musical(kind) && lg_n < LOGN) {
         lg[lg_n] = *e;
         lg[lg_n++].t = t - pr_t0;
@@ -2854,6 +2861,7 @@ static void fm_begin(uint32_t t0)                /* the section fm_cur from here
     const fsec_t *s = fm_cur == FM_MAX ? &fm_stut : &fm_sec[fm_cur];
     float b4 = 4.0f * (float)s->w - 0.25f * (float)s->cut;   /* (the window, in beats) */
     pr_chop = s->kind == FM_THREE ? 1 | 4 : s->kind == FM_STUT ? 1 | 4 | 8 : 0;
+    pr_win = 0;
     pr_pat = (uint8_t)fm_irand(256);
     if (pr_pat == 0 || pr_pat == 255)
         pr_pat = 0x5A;
@@ -2898,6 +2906,7 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
     while (w < 8 && (float)w * bar_s < 6.0f)
         w *= 2;
     pr_chop = 0;
+    pr_win = 0;
     if (frand() < pd->chop * 0.5f * pmul(P[NC_P_CHOP], 2.5f)) {   /* a chop: two bars (four if fast), many times */
         pr_chop = 1 | (frand() < pd->gap ? 2 : 0);
         w = bar_s < 1.6f ? 4 : 2;
@@ -2937,16 +2946,17 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
 }
 
 #define HELD_PASSES 1000000                      /* (REC: till let go) */
-static void loop_catch(uint32_t t0)              /* REC: the bars from here kept, 6-16 s of them, played over till let
-                                                  * go, as they were (no chop, no drag, no muffle) */
+static int rec_bars(void)                       /* REC: a bar or two (two if they fit in 7 s): shorter than a turn of
+                                                  * the chords, so that they stop going on */
 {
-    float bar_s = 4.0f * c.beat / SR;
-    int w = 4;
-    while (w > 1 && (float)w * bar_s > 16.0f)
-        w /= 2;
-    while (w < 8 && (float)w * bar_s < 6.0f)
-        w *= 2;
+    return 8.0f * c.beat / SR <= 7.0f ? 2 : 1;
+}
+static void loop_catch(uint32_t t0)              /* REC (where it can't be at once): the bars from here kept, played
+                                                  * over till let go, as they were (no chop, no drag, no muffle) */
+{
+    int w = rec_bars();
     pr_chop = 0;
+    pr_win = 0;
     pr_bars = w;
     pr_len = (uint32_t)((float)w * 4.0f * c.beat) & ~(BLK - 1u);
     pr_drag = 0.0f;
@@ -2989,6 +2999,7 @@ static void loop_last(uint32_t base, uint32_t plen)   /* the last time round: th
     fprintf(stderr, "loop ends at %.1f s (bars %d)\n", (base + plen) / SR, lg_nb);
 #endif
     pr_mode = PR_PLAY;
+    pr_win = 0;
     gen_limit = 0;
     fm_from = bar;                               /* (the form's next: plain bars from here) */
 }
@@ -3009,10 +3020,74 @@ static uint32_t loop_queue_cut(void)             /* a chop cut in time: a pass, 
         loop_last(base, plen);
     return base + plen;
 }
+static uint32_t loop_queue_win(void)             /* REC's window, a pass: what rang as it was pressed struck again
+                                                  * at the seam (a splice), then the rest as it was */
+{
+    uint32_t base = pr_base;
+    int i;
+    nc_bars++;
+    seam_at(base, 2);
+    for (i = 0; i < lg_n; i++)
+        if (lg[i].t < pr_len) {
+            ev_t e = lg[i];
+            e.t += base;
+            ev_push(&e);
+        }
+    pr_base = base + pr_len;
+    if (++pr_pass >= pr_passes)
+        loop_last(base, pr_len);
+    return base + pr_len;
+}
+static void rec_now(uint32_t ts)                 /* REC: from this moment, wherever in the bar it falls, a bar or two
+                                                  * kept and played over till let go. The first time round goes on as
+                                                  * it was; from the second, what rang as it was pressed rings again
+                                                  * from the start, cut where the window ends */
+{
+    int i, w = rec_bars();
+    pr_chop = 0;
+    pr_win = 1;
+    pr_bars = w;
+    pr_len = (uint32_t)((float)w * 4.0f * c.beat) & ~(BLK - 1u);
+    pr_drag = 0.0f;
+    pr_passes = HELD_PASSES;
+    pr_t0 = ts;
+    gen_limit = ts + pr_len;
+    lg_n = lg_nb = 0;
+    for (i = 0; i < HSN; i++) {                  /* ringing: struck again at each pass's start, for what is left */
+        const ev_t *h = &hs[i];
+        if (h->dur && (int32_t)(h->t - ts) < 0 && (int32_t)(h->t + h->dur - ts) > (int32_t)(0.08f * SR) &&
+            lg_n < LOGN) {
+            lg[lg_n] = *h;
+            lg[lg_n].dur = h->t + h->dur - ts;
+            lg[lg_n++].t = 0;
+        }
+    }
+    for (i = 0; i < ev_n;) {                     /* queued from here: kept (past the window's end: never heard) */
+        if (musical(ev[i].kind) && (int32_t)(ev[i].t - ts) >= 0) {
+            if ((int32_t)(ev[i].t + (uint32_t)(0.01f * SR) - gen_limit) >= 0) {
+                ev[i] = ev[--ev_n];
+                continue;
+            }
+            if (lg_n < LOGN) {
+                lg[lg_n] = ev[i];
+                lg[lg_n++].t = ev[i].t - ts;
+            }
+        }
+        i++;
+    }
+    pr_mode = PR_REC;
+    nc_loops++;
+    seam_at(ts, 3);                              /* the loop's start (nothing cut: the first time round as it is) */
+#if defined NC_DEBUG
+    fprintf(stderr, "caught now at %.2f s: %d bars, len %.2f s, %d kept so far\n", ts / SR, w, pr_len / SR, lg_n);
+#endif
+}
 static uint32_t loop_queue(void)                 /* the next kept bar, played again; returns when the next is due */
 {
     uint32_t base = pr_base, plen = pr_len;
     int i, half = lg_nb / 2, nb = lg_nb;
+    if (pr_win)
+        return loop_queue_win();
     if (pr_chop & 4)
         return loop_queue_cut();
     nc_bars++;
@@ -3115,6 +3190,14 @@ static uint32_t bar_next(uint32_t t0)
     const style_t *st = st_cur;
     uint32_t len;
     int b;
+    if (pr_mode == PR_REC && pr_win && (int32_t)(t0 - gen_limit) >= 0) {   /* (REC's window ended before this bar:
+                                                  * it plays again from its end, nothing of this bar made) */
+        pr_mode = PR_LOOP;
+        pr_pass = 1;
+        pr_qbar = 0;
+        pr_base = gen_limit;
+        return gen_limit - t0;
+    }
     c.t0 = t0;
     c.r = rate_now();
     c.beat = 60.0f / (float)song.tempo / c.r * SR;
@@ -3603,6 +3686,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     if (lingering)
         linger_stop();
     pr_mode = PR_PLAY;
+    pr_win = 0;
     gen_limit = 0;
     rec_want = 0;                                /* (REC: what was held, let go with the channel) */
     nc_held = 0;
@@ -4261,7 +4345,10 @@ static void chunk(float *l, float *r, uint32_t n)
             if (pr_mode != PR_PLAY) {
                 pr_passes = HELD_PASSES;
                 nc_held = 2;
-            } else {
+            } else if (!lingering && !rec_ending && playing_ok && bar > 0 && !nc_static) {   /* (from now) */
+                rec_now(now);
+                nc_held = 2;
+            } else {                             /* (from the next bar it can) */
                 rec_want = 1;
                 nc_held = 1;
             }
@@ -4297,13 +4384,14 @@ static void chunk(float *l, float *r, uint32_t n)
             int32_t d = (int32_t)(ev[i].t - now);
             if (d < 0)
                 d = 0;
-            seam();
+            if (ev[i].aux != 3)                  /* (3: REC's start, nothing cut) */
+                seam();
             gr_ph = 1.0f;                        /* (the grain's clock from here: each pass the same) */
             if (ev[i].aux == 2 && pr_drag > 0.0f) {   /* (from its start, whatever was dragging) */
                 drag_ph = 1.0f;
                 drag_start(pr_drag, 0.3f);
             }
-            if (ev[i].aux == 1) {
+            if (ev[i].aux == 1 || ev[i].aux == 3) {
                 nc_pass_rec++;
                 pr_clk0 = src_clk + (uint32_t)d;
                 if (pr_chop & 8)                 /* (the room's wobble too: whole turns in it, or, too short,

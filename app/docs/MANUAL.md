@@ -422,7 +422,9 @@ Above the settings, 負荷 (load) shows how hard the set is working. You can ign
 
 REC catches the music that is playing.
 
-Press it, and from the next bar it records 2 to 8 bars (from a few seconds to about 16) and plays them over and over until you press REC again. After the second press, the pass now playing is the last. REC is lit while it waits and while it holds.
+Press it, and from that moment it records one or two bars (about 3 to 7 seconds) and plays them over and over until you press REC again. After the second press, the pass now playing is the last. While it holds, REC is lit and ● REC shows in the top left of the screen.
+
+Press it in the middle of a bar, and the loop starts in the middle of the bar too. At each seam, whatever was sounding when you pressed starts again.
 
 It catches the music as it sounds: without chops, catches or muffling. If the set is already looping, REC keeps that loop going.
 
