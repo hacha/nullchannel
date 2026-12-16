@@ -126,9 +126,9 @@ ALGORITHM is the dial. From low to high it goes CH 02, CH 03, CH 06, CH 09, CH 1
 
 When you change channel, a moment of snow shows, like an old TV, and then the programme. The programme number stays as it was (the same [hour](#the-five-hours) and the same place in the channel).
 
-PRESETS turns the programme within a channel, without snow. Each channel has 25 programmes (programmes 1 to 25; the screen shows them as 番組01 and so on). All but CH 06 have 30.
+PRESETS turns the programme within a channel, without snow. Each channel has 30 programmes (programmes 1 to 30; the screen shows them as 番組01 and so on).
 
-A channel's five kinds of programme come back at five [hours](#the-five-hours). Programmes 1 to 5 are the kinds as they are; 6 to 10, 11 to 15, 16 to 20 and 21 to 25 are the same kinds at other hours. Where a channel has a sixth kind, it is programmes 26 to 30.
+A channel's six kinds of programme come back at five [hours](#the-five-hours). Programmes 1 to 5 are five of the kinds as they are; 6 to 10, 11 to 15, 16 to 20 and 21 to 25 are the same kinds at other hours. The sixth kind is programmes 26 to 30: 26 as it is, 27 at night, 28 in the morning, 29 at the broadcast's end and 30 in the rerun.
 
 A programme plays one song for some minutes. The song ends by fading, by the tape stopping, or by melting, and then the next song of the same kind begins. The songs are made by the set; it isn't playing recordings.
 
@@ -170,8 +170,9 @@ Some pictures answer the sound. Bells sparkle, and the elevator (CH 09, programm
 3. アーチの奥の夕方 (The evening beyond the arches)
 4. 逆回しのこだま (The echo reversed)
 5. 隣りの部屋の番組 (The programme next door)
+6. 天窓の下のプール (The pool under the skylight)
 
-CH 02 also has a sixth kind, 天窓の下のプール (The pool under the skylight). Its numbers are 26 to 30, in the same order as the other sixth kinds. An old ballad echoes round a tiled indoor pool, and the water laps slowly. The water's light wavers on the walls, and at night only the lights under the water are on.
+In the sixth, an old ballad echoes round a tiled indoor pool, and the water laps slowly. The water's light wavers on the walls, and at night only the lights under the water are on.
 
 **CH 03.** NULL CHANNEL's face, mostly slowed songs.
 
@@ -180,8 +181,9 @@ CH 02 also has a sixth kind, 天窓の下のプール (The pool under the skylig
 3. 回る円盤 (The turning disc)
 4. 夜の高速道路 (The highway at night)
 5. 夢の中で思い出せない歌 (The song you can't recall in a dream)
+6. 歌詞だけが進むカラオケ (Karaoke where only the words go on)
 
-CH 03 also has a sixth kind, 歌詞だけが進むカラオケ (Karaoke where only the words go on). Its numbers are 26 to 30: 26 as it is, 27 at night, 28 in the morning, 29 at the broadcast's end, 30 in the rerun. A guide melody plays where the singer would be, and the words on the screen are coloured in, though no one sings them. The credits at the start of each song have no names in them.
+In the sixth, a guide melody plays where the singer would be, and the words on the screen are coloured in, though no one sings them. The credits at the start of each song have no names in them.
 
 **CH 06.** Computer screens, and haze.
 
@@ -190,6 +192,9 @@ CH 03 also has a sixth kind, 歌詞だけが進むカラオケ (Karaoke where on
 3. 雲のデスクトップ (A desktop of clouds)
 4. 誰も見ていないスクリーンセーバー (A screensaver no one watches)
 5. 終わらない読み込み (A loading that never ends)
+6. CD-ROMの中の島 (The island in a CD-ROM)
+
+In the sixth, an old computer's window shows a tropical island, and the arrow pointer moves from place to place on it, though nothing opens. At the broadcast's end, the window stops responding.
 
 **CH 09.** A shopping mall with no one in it.
 
@@ -198,8 +203,9 @@ CH 03 also has a sixth kind, 歌詞だけが進むカラオケ (Karaoke where on
 3. 開かないエレベ (The elevator that won't open)
 4. 閉店後の駐車場の屋上 (The roof of the car park after closing)
 5. 噴水だけが動いている吹き抜け (An atrium where only the fountain moves)
+6. 閉店まぎわのワルツ (The waltz just before closing)
 
-CH 09 also has a sixth kind, 閉店まぎわのワルツ (The waltz just before closing). Its numbers are 26 to 30, in the same order as CH 03's karaoke. A waltz telling the shoppers it is closing time plays from the ceiling's speakers, and over a shop with its shutter half down, a sign spells out its thanks for the day.
+In the sixth, a waltz telling the shoppers it is closing time plays from the ceiling's speakers, and over a shop with its shutter half down, a sign spells out its thanks for the day.
 
 **CH 12.** A company, an office.
 
@@ -208,8 +214,9 @@ CH 09 also has a sixth kind, 閉店まぎわのワルツ (The waltz just before 
 3. 中身のないスライド (Slides with nothing in them)
 4. いつまでも続く電話の保留音 (A phone's hold music, forever)
 5. 誰も来ない受付の午後 (Reception, an afternoon no one comes)
+6. 防犯カメラに映る夜 (The night on the security cameras)
 
-CH 12 also has a sixth kind, 防犯カメラに映る夜 (The night on the security cameras). Its numbers are 26 to 30, in the same order as the other sixth kinds. Music plays to an empty building, and the security cameras' screen, split in four, shows the corridor, the lifts and the rest. Now and then a lift's doors open, but no one comes out.
+In the sixth, music plays to an empty building, and the security cameras' screen, split in four, shows the corridor, the lifts and the rest. Now and then a lift's doors open, but no one comes out.
 
 **CH 62.** Endings that don't end.
 
@@ -218,8 +225,9 @@ CH 12 also has a sixth kind, 防犯カメラに映る夜 (The night on the secur
 3. 眠りかけのラジオ (A radio falling asleep)
 4. 止まりかけのオルゴール (A music box nearly stopping)
 5. エンドロールのあとの客席 (The seats after the end credits)
+6. 夜明けまえのプラネタリウム (The planetarium before dawn)
 
-CH 62 also has a sixth kind, 夜明けまえのプラネタリウム (The planetarium before dawn). Its numbers are 26 to 30, in the same order as the other sixth kinds. Over the projector the stars turn slowly, and the light of dawn climbs the foot of the dome and falls back again. Morning never comes.
+In the sixth, over the projector the stars turn slowly, and the light of dawn climbs the foot of the dome and falls back again. Morning never comes.
 
 ---
 

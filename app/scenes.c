@@ -2925,6 +2925,89 @@ static void pic_pool(const pic_t *p)
         rect(17, 76, 4, 6, 0xe8fff0u, 230);
     }
 }
+/* CH 06 (6): the island in a CD-ROM. A window on a teal desktop: in it, a tropical island to tour (a sea, sand,
+ * two palms, a hut), a hand pointer drifting between the places to click, ◀ ▶ below. Night: the island at night,
+ * a moon; morning: bright; the broadcast's end: the window not responding (its title says so, it fades white) */
+static void isle_palm(float x, float y, float h, float lean, uint32_t c)
+{
+    int k;
+    float tx = x + lean, ty = y - h;
+    thick(x, y, tx, ty, c, 256);
+    thick(x + 1.0f, y, tx + 1.0f, ty, c, 256);
+    for (k = 0; k < 6; k++) {                    /* its leaves, drooping */
+        float a = -2.8f + (float)k * 0.95f, ex = tx + 18.0f * fm_cosf(a), ey = ty + 8.0f * fm_sinf(a) + 8.0f;
+        float mx = (tx + ex) * 0.5f, my = ty - 4.0f + (ey - ty) * 0.3f;
+        thick(tx, ty, mx, my, c, 256);
+        thick(mx, my, ex, ey + 4.0f, c, 256);
+        line_a(mx, my + 1.0f, ex, ey + 6.0f, c, 200);
+    }
+}
+static void pic_isle(const pic_t *p)
+{
+    static const uint32_t SKY[4][2] = {{0x7ad0f0u, 0xe0f6ffu}, {0x0c1440u, 0x2a3070u}, {0xa8e4ffu, 0xf4fcffu},
+                                       {0x7ad0f0u, 0xe0f6ffu}};
+    static const uint32_t SEA[4][2] = {{0x2ac8c8u, 0x0a7aa8u}, {0x123a6au, 0x081a3au}, {0x4ad8d8u, 0x1a8ab8u},
+                                       {0x2ac8c8u, 0x0a7aa8u}};
+    static const int16_t HOT[4][2] = {{84, 128}, {150, 118}, {120, 150}, {178, 140}};
+    const int hr = p->hour & 3, hung = hr == 3;
+    const int32_t wx0 = 14, wy0 = 22, wx1 = 226, wy1 = 210, cy0 = wy0 + 16, cy1 = wy1 - 24, hz = 108;
+    uint32_t seg = hung ? 0u : p->t / 4000u, ph = p->t % 4000u;
+    float f = (float)ph / 4000.0f, mx, my;
+    int32_t y, k;
+    rect(0, 0, W, H, 0x2a8a8au, 256);            /* the desktop */
+    rect(wx0 + 4, wy0 + 4, wx1 - wx0, wy1 - wy0, 0x000000u, 90);   /* (the window's shadow) */
+    rect(wx0, wy0, wx1 - wx0, wy1 - wy0, 0xc8c8c8u, 256);
+    for (y = wy0 + 2; y < wy0 + 14; y++)         /* its title bar */
+        hspan(wx0 + 2, wx1 - 2, y, lerpc(hung ? 0x7a7a7au : 0x0a246au, hung ? 0xb4b4b4u : 0xa6caf0u,
+                                           (y - wy0) * 18), 256);
+    cv_text(wx0 + 6, wy0 + 3, &FONT_XS, "ISLAND", RGB(255, 255, 255));
+    if (hung)
+        jp(JP_HUNG, wx0 + 52, wy0 + 12, 0xffffffu, 256);
+    rect(wx1 - 13, wy0 + 3, 10, 9, 0xc8c8c8u, 256);
+    line_a((float)(wx1 - 11), (float)(wy0 + 5), (float)(wx1 - 6), (float)(wy0 + 10), 0x000000u, 256);
+    line_a((float)(wx1 - 6), (float)(wy0 + 5), (float)(wx1 - 11), (float)(wy0 + 10), 0x000000u, 256);
+    for (y = cy0; y < hz; y++)                   /* the island's sky, its sea */
+        hspan(wx0 + 3, wx1 - 3, y, lerpc(SKY[hr][0], SKY[hr][1], (y - cy0) * 256 / (hz - cy0)), 256);
+    for (y = hz; y < cy1; y++)
+        hspan(wx0 + 3, wx1 - 3, y, lerpc(SEA[hr][0], SEA[hr][1], (y - hz) * 256 / (cy1 - hz)), 256);
+    if (hr == 1)
+        ellipse_fill(186, 62, 9, 9, 0xfff4d0u, 256);
+    else
+        ellipse_fill(186, 62, 10, 10, 0xfffae0u, 200);
+    for (y = hz + 6; y < cy1; y += 7)            /* the sea's glints */
+        hspan(wx0 + 20 + (int32_t)(y * 37 % 140), wx0 + 34 + (int32_t)(y * 37 % 140), y, 0xffffffu, 90);
+    ellipse_fill(120, 140, 70, 16, hr == 1 ? 0x6a6a5au : 0xf4e4b0u, 256);   /* the sand */
+    ellipse_fill(120, 136, 54, 9, hr == 1 ? 0x4a6a3au : 0x6ac46au, 256);
+    rect(140, 116, 22, 14, hr == 1 ? 0x4a3a2au : 0xb08050u, 256);           /* the hut */
+    line_a(136.0f, 117.0f, 151.0f, 106.0f, hr == 1 ? 0x3a2a1au : 0x8a5a2au, 256);
+    line_a(151.0f, 106.0f, 166.0f, 117.0f, hr == 1 ? 0x3a2a1au : 0x8a5a2au, 256);
+    for (y = 107; y < 117; y++)
+        hspan(151 - (y - 106) * 15 / 11, 151 + (y - 106) * 15 / 11, y, hr == 1 ? 0x3a2a1au : 0x8a5a2au, 256);
+    isle_palm(92.0f, 136.0f, 34.0f, -6.0f, hr == 1 ? 0x1a2a1au : 0x2a6a3au);
+    isle_palm(108.0f, 138.0f, 26.0f, 5.0f, hr == 1 ? 0x1a2a1au : 0x2a6a3au);
+    rect(wx0 + 3, cy1, wx1 - wx0 - 6, wy1 - 3 - cy1, 0xc8c8c8u, 256);   /* the tour's buttons */
+    for (k = 0; k < 2; k++) {
+        int32_t bx = k ? wx1 - 34 : wx0 + 8;
+        rect(bx, cy1 + 4, 26, 15, 0xe4e4e4u, 256);
+        rect(bx, cy1 + 18, 26, 1, 0x6a6a6au, 256);
+        for (y = 0; y < 9; y++) {
+            int32_t w = 2 * (4 - (y < 4 ? 4 - y : y - 4));
+            hspan(k ? bx + 10 : bx + 16 - w, k ? bx + 10 + w : bx + 16, cy1 + 7 + y, 0x0a246au, 256);
+        }
+    }
+    mx = (float)HOT[seg % 4u][0] + ((float)HOT[(seg + 1u) % 4u][0] - (float)HOT[seg % 4u][0]) * fm_clampf(f * 1.6f, 0, 1);
+    my = (float)HOT[seg % 4u][1] + ((float)HOT[(seg + 1u) % 4u][1] - (float)HOT[seg % 4u][1]) * fm_clampf(f * 1.6f, 0, 1);
+    for (k = 0; k < 10; k++) {                   /* the pointer, going from place to place, opening none */
+        int32_t w = k < 8 ? k : 7 - 2 * (k - 7);
+        hspan((int32_t)mx, (int32_t)mx + w + 1, (int32_t)my + k, 0x000000u, 256);
+        if (w > 1)
+            hspan((int32_t)mx + 1, (int32_t)mx + w, (int32_t)my + k, 0xffffffu, 256);
+    }
+    rect((int32_t)mx + 3, (int32_t)my + 8, 3, 5, 0x000000u, 256);
+    rect((int32_t)mx + 4, (int32_t)my + 8, 1, 4, 0xffffffu, 256);
+    if (hung)                                    /* (not responding: the window clouding white) */
+        rect(wx0 + 2, wy0 + 15, wx1 - wx0 - 4, wy1 - wy0 - 17, 0xffffffu, 120);
+}
 /* the eye-catch (OCT): a card between, then the programme. Flat shapes, near, nothing far off: not a programme */
 static void ec_sun(uint32_t ms)                  /* a sun of bands on a pink sky, its bands rising */
 {
