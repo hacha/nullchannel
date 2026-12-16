@@ -1236,10 +1236,10 @@ static void pic_elevator(const pic_t *p)
                                                   * and the buttons as they are) */
         for (i = 0; i < 240; i++)
             hspan(0, 240, i, 0x1a1030u, 70 + i * 40 / 240);
-    rect(90, 22, 60, 26, 0x1a1026u, 256);
-    x = jp(JP_N15_0 + fl, 100, 41, 0xff9a6bu, 256);
+    rect(95, 22, 55, 26, 0x1a1026u, 256);   /* (its left edge clear of the programme's name) */
+    x = jp(JP_N15_0 + fl, 102, 41, 0xff9a6bu, 256);
     jp(JP_F, x, 41, 0xff9a6bu, 256);
-    jp(up ? JP_UP : JP_DOWN, 132, 41, 0xff9a6bu, 256);
+    jp(up ? JP_UP : JP_DOWN, 133, 41, 0xff9a6bu, 256);
     rect(206, 110, 18, 46, 0x4a3f5cu, 256);
     for (i = 0; i < 4; i++)
         ellipse_fill(215, 118 + i * 11, 3, 3, 0xffd3a0u, 256);

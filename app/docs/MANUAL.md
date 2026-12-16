@@ -165,7 +165,7 @@ Some pictures answer the sound. Bells sparkle, and the elevator (CH 09, programm
 2. ゴーストの出る夜景 (A night view with ghosts)
 3. アーチの奥の夕方 (The evening beyond the arches)
 4. 逆回しのこだま (The echo reversed)
-5. 壁の向こうの部屋の歌 (The song in the room beyond the wall)
+5. 隣りの部屋の番組 (The programme next door)
 
 **CH 03.** NULL CHANNEL's face, mostly slowed songs.
 
@@ -187,7 +187,7 @@ Some pictures answer the sound. Bells sparkle, and the elevator (CH 09, programm
 
 1. たどり着けない店 (The shop you never reach)
 2. 誰も乗らないエスカレーター (The escalator no one rides)
-3. エレベーター (Elevator)
+3. 開かないエレベ (The elevator that won't open)
 4. 閉店後の駐車場の屋上 (The roof of the car park after closing)
 5. 噴水だけが動いている吹き抜け (An atrium where only the fountain moves)
 
