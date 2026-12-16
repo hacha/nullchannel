@@ -29,7 +29,7 @@ tap OCT-
 wait 100
 expect ec 1
 expect ch 3
-expect prog 11
+expect prog 18
 wait 1500
 tap OCT-
 wait 100
@@ -97,5 +97,5 @@ expect ec 0
 mark
 tap OCT-
 wait 100
-expect ec_kind 1
+expect ec_kind 0
 expect nonfinite 0

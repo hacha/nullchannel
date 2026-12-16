@@ -366,6 +366,8 @@ These settings are kept when the GLO page closes, with no need for SAVE, and the
 
 **ひとりでに.** How often the set changes channel or programme when left alone. 1 is about once in five minutes; 8 is every ten-odd seconds.
 
+The time to the next change counts from when the song begins. When you change the channel or the programme yourself, it counts again from when that song begins.
+
 Touching anything delays the next change. It never changes while a page is open or while REC is holding, and in the middle of a loop or a fragment it waits for it to finish.
 
 **気まぐれ.** How much the set moves the pages' values (except SEL's) by itself. The higher it is, the more often it starts, the farther values move from their defaults, and the more move at once. At any level a value moves slowly, over tens of seconds, never suddenly.

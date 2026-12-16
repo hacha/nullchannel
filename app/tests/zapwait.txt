@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# a change by hand counts the next change by itself again, from when its song begins (later, a hand having just been
+# there): set to change as often as it can (7 to 20 s), the programme turned by hand every 15 s for two minutes, and
+# nothing changed by itself between
+wait 500
+tap GLO
+turn K1 4
+wait 50
+expect autozap 8
+turn K2 -20 12
+tap GLO
+wait 1000
+turn PRESET 1
+wait 15000
+expect ch 0
+expect prog 1
+turn PRESET 1
+wait 15000
+expect ch 0
+expect prog 2
+turn PRESET 1
+wait 15000
+expect ch 0
+expect prog 3
+turn PRESET 1
+wait 15000
+expect ch 0
+expect prog 4
+turn PRESET 1
+wait 15000
+expect ch 0
+expect prog 5
+turn PRESET 1
+wait 15000
+expect ch 0
+expect prog 6
+turn PRESET 1
+wait 15000
+expect ch 0
+expect prog 7
+turn PRESET 1
+wait 15000
+expect ch 0
+expect prog 8

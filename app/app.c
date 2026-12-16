@@ -152,6 +152,8 @@ static struct {
     float s[4];                                  /* the hidden state */
     uint32_t touched;                            /* when a hand was last on it */
     uint32_t next_zap;                           /* when it changes channel by itself */
+    int zap_wait;                                /* a change made, its song not begun: the next by itself counted
+                                                  * from when it does */
     uint32_t btn, keys;
     uint32_t osd_until, roll_until, bars_until, bar_until;
     float kv[NE], bar_v;                         /* the knobs' own values, for their bar only */
@@ -285,6 +287,7 @@ static void tune(int ch, int prog, uint32_t now)
     ui.ch = ch;
     ui.prog = prog;
     ui.osd_until = now + OSD_MS;
+    ui.zap_wait = 1;
     nc_channel(ch, prog);
 }
 
@@ -491,6 +494,7 @@ static void input(uint32_t now)
 #endif
         ui.bars_until = ui.roll_until = 0;
         ui.osd_until = ui.ec_until + OSD_MS;
+        ui.zap_wait = 1;
         nc_catch(ch, pr);
         ui.touched = now;
     }
@@ -1284,12 +1288,24 @@ void app_frame(void)
     if ((ui.page >= 0 || nc_held) && (int32_t)(ui.next_zap - now) < 5000)   /* (not while a page is open, nor while
                                                   * REC holds) */
         ui.next_zap = now + 5000u;
-    if (ui.on && !ui.boot_until && (int32_t)(now - ui.next_zap) >= 0 &&   /* left alone, it changes by itself, */
+    {
+        static uint8_t held;
+        if (held && !nc_held)                    /* REC let go: counted again from here (a hand was just here) */
+            zap_next(now);
+        held = nc_held;
+    }
+    if (ui.zap_wait && !nc_asked() && !nc_first && !nc_static && now >= ui.ec_until) {   /* a change's song begun
+                                                  * (after the static, the eye-catch, what came first): the next
+                                                  * change by itself counted from here, by hand or not */
+        ui.zap_wait = 0;
+        zap_next(now);
+    }
+    if (ui.on && !ui.boot_until && !ui.zap_wait && (int32_t)(now - ui.next_zap) >= 0 &&   /* left alone, it changes
+                                                  * by itself, */
         (!nc_busy || (int32_t)(now - ui.next_zap) >= 120000)) {   /* between things (a loop's end; two minutes at most) */
         int ch, pr;
         pick(ufrand() < 0.6f, &ch, &pr);
         tune(ch, pr, now);
-        zap_next(now);
     }
     kf_update(now, ui.keys);                     /* the keys' marks: how strong; the sound's nudges */
     if (now - ui.last_draw >= 40u) {
