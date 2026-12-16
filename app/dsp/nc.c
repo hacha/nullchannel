@@ -999,9 +999,11 @@ static uint32_t lg_bt[LOGB + 1];                 /* and in time, from the loop's
 enum { PR_PLAY, PR_REC, PR_LOOP };
 static int pr_mode, pr_bars, pr_passes, pr_pass, pr_qbar;
 /* a chop: the passes alternate the kept bars whole and their first half, by a pattern (1); the half may be followed
- * by a silence as long as the other half (2) */
+ * by a silence as long as the other half (2); cut in time, not at a bar: the window and its first pr_hl (4); too
+ * short for the room's wobble to fit, left free (8) */
 static int pr_chop;
 static uint8_t pr_pat;
+static uint32_t pr_hl;
 static float pr_drag;                            /* the loop's seams: a drag of this depth each time round (0: none) */
 static uint32_t pr_base;                         /* the pass now: its start */
 static uint32_t pr_t0, pr_len, gen_limit;        /* the loop's first pass, its length; nothing made from the cut on */
@@ -2396,11 +2398,182 @@ static void arr_end(void)                        /* the melted ending: the last 
         vox(0, key + 12, 0.45f);
 }
 
+/* the form (a song that stays, as written): its loops not drawn at each phrase but placed, record by record, as a
+ * track cut by hand has them. A long one, twice or three times, on a chorus; a long one again, a bar (or a beat and
+ * a half) short; a short one many times; a stretch cut in threes (six beats and their first three by turns: the
+ * bar's four heard as three); and, one record in two, a stutter to close (three quarters of a beat and its first
+ * two, by turns), the tape stopped or the record dissolved after it (else it ends as any). Plain bars between, spread over the record's length. The plan is the record's own chance
+ * (fm_r: the song's notes as they would be); SEQ's LOOP draws the gaps in or out (none at all at 0), its CHOP keeps
+ * or drops the threes and the stutter; the hidden linger adds a pass to the long and the short ones */
+enum { FM_LONG, FM_SHORT, FM_THREE, FM_STUT };
+typedef struct {
+    uint8_t kind, w, passes, gap;                /* bars kept, times round, plain bars before it */
+    uint8_t cut;                                 /* the window this much short of the bars, in quarter beats */
+} fsec_t;
+#define FM_MAX 4
+static fsec_t fm_sec[FM_MAX], fm_stut;
+static int fm_on, fm_n, fm_i, fm_from, fm_cur = -1, fm_close;
+static int fm_closed;                            /* 1: the close come (2: the stutter played: the tape
+                                                  * stopped after it) */
+static uint32_t fm_r;
+static int fm_irand(int n)
+{
+    fm_r = fm_r * 1664525u + 1013904223u;
+    return (int)((fm_r >> 8) % (uint32_t)n);
+}
+static float fm_frand(void)
+{
+    fm_r = fm_r * 1664525u + 1013904223u;
+    return (float)(fm_r >> 8) * (1.0f / 16777216.0f);
+}
+static float fm_est(const fsec_t *s, float bar_s)   /* a section's length (s), about */
+{
+    float win = ((float)s->w - (float)s->cut * 0.0625f) * bar_s;
+    if (s->kind == FM_THREE)                     /* (the window and its half by turns: three quarters of it) */
+        win *= 0.75f;
+    else if (s->kind == FM_STUT)                 /* (and two thirds: five sixths) */
+        win *= 0.8333f;
+    return win * (float)s->passes;
+}
+static void fm_make(uint32_t seed, float bar_s, float secs)   /* the record's plan */
+{
+    static const uint8_t WT[3] = {3, 2, 2};      /* (the plain bars before a long one, a short one, the threes) */
+    fsec_t *s = fm_sec;
+    int n = 0, i, k = 8.0f * bar_s > 28.0f ? 4 : 8, three, pb, ws = 1;
+    float used = 0.0f, avail;
+    fm_r = seed * 2654435761u ^ 0x2545f491u;
+    fm_i = fm_from = fm_closed = 0;
+    fm_cur = -1;
+    s[n].kind = FM_LONG;                         /* on the first chorus, or the second */
+    s[n].w = (uint8_t)k;
+    s[n].cut = 0;
+    s[n].gap = (uint8_t)(8 + 8 * fm_irand(2));
+    s[n].passes = 2;
+    if (fm_frand() < 0.25f)
+        s[n].passes++;
+    n++;
+    s[n].kind = FM_LONG;                         /* again, short of its bars */
+    s[n].w = (uint8_t)k;
+    s[n].cut = fm_frand() < 0.7f ? 16 : 6;
+    s[n].passes = (uint8_t)(2 + (fm_frand() < 0.3f));
+    n++;
+    three = fm_irand(2);                         /* the short one and the threes, in either order */
+    for (i = 0; i < 2; i++, n++) {
+        int th = i == three;
+        s[n].kind = th ? FM_THREE : FM_SHORT;
+        s[n].w = 2;
+        s[n].cut = th ? 8 : 0;
+        s[n].passes = (uint8_t)(th ? 8 + fm_irand(5) : 5 + fm_irand(3));
+    }
+    fm_stut.kind = FM_STUT;
+    fm_stut.w = 1;
+    fm_stut.cut = 13;
+    fm_stut.gap = 0;
+    fm_stut.passes = (uint8_t)(8 + fm_irand(5));
+    fm_close = fm_frand() < 0.5f;                /* (the stutter to close: one record in two) */
+    avail = secs - (float)(s[0].gap + 8) * bar_s - fm_est(&fm_stut, bar_s);   /* (eight plain bars before the close) */
+    for (i = 0; i < n; i++)
+        used += fm_est(&s[i], bar_s);
+    while (n > 2 && used + 8.0f * bar_s * (float)(n - 1) > avail) {   /* a short record: the second long one goes,
+                                                  * then the last */
+        int d = n == 4 ? 1 : n - 1;
+        used -= fm_est(&s[d], bar_s);
+        for (i = d; i < n - 1; i++)
+            s[i] = s[i + 1];
+        n--;
+    }
+    pb = (int)((avail - used) / bar_s);
+    for (i = 1; i < n; i++)
+        ws += WT[s[i].kind];
+    for (i = 1; i < n; i++) {                    /* the plain bars spread, in fours */
+        int g = ((pb > 0 ? pb : 0) * WT[s[i].kind] / ws + 2) / 4 * 4;
+        s[i].gap = (uint8_t)(g < 8 ? 8 : g > 64 ? 64 : g);
+    }
+    fm_n = n;
+#if defined NC_DEBUG
+    fprintf(stderr, "form:");
+    for (i = 0; i < n; i++)
+        fprintf(stderr, " [%d: gap %d, %d bars - %d/4 beat, %d passes]", s[i].kind, s[i].gap, s[i].w, s[i].cut, s[i].passes);
+    fprintf(stderr, " close %d passes (%s); %.0f s, bar %.2f s\n", fm_stut.passes, fm_close ? "on" : "off", (double)secs,
+            (double)bar_s);
+#endif
+}
+static int fm_due(uint32_t t0)                   /* a section from this bar? (fm_cur: which; FM_MAX: the close) */
+{
+    float bar_s = 4.0f * c.beat / SR, lp = pmul(P[NC_P_LOOP], 3.0f), ch = pmul(P[NC_P_CHOP], 2.5f),
+          left = (float)(int32_t)(rec_end - t0) / SR;
+    fm_cur = -1;
+    if (fm_closed || lp <= 0.0f)
+        return 0;
+    if (fm_close && left < fm_est(&fm_stut, bar_s) + bar_s) {   /* the close */
+        fm_closed = 1;
+        if (ch <= 0.0f)
+            return 0;
+        fm_closed = 2;
+        fm_cur = FM_MAX;
+        return 1;
+    }
+    while (fm_i < fm_n) {
+        const fsec_t *s = &fm_sec[fm_i];
+        if (bar % 4 != 0 || bar < fm_from + (int)((float)s->gap / fm_clampf(lp, 0.33f, 3.0f) + 0.5f))
+            return 0;
+        if (fm_est(s, bar_s) + fm_est(&fm_stut, bar_s) + 2.0f * bar_s > left) {   /* (no room left for it) */
+            fm_i++;
+            continue;
+        }
+        if (s->kind == FM_THREE && fm_frand() >= ch) {   /* (CHOP down: the threes the less often, none at 0) */
+            fm_i++;
+            continue;
+        }
+        fm_cur = fm_i++;
+        return 1;
+    }
+    return 0;
+}
+static void fm_begin(uint32_t t0)                /* the section fm_cur from here */
+{
+    const fsec_t *s = fm_cur == FM_MAX ? &fm_stut : &fm_sec[fm_cur];
+    float b4 = 4.0f * (float)s->w - 0.25f * (float)s->cut;   /* (the window, in beats) */
+    pr_chop = s->kind == FM_THREE ? 1 | 4 : s->kind == FM_STUT ? 1 | 4 | 8 : 0;
+    pr_pat = (uint8_t)fm_irand(256);
+    if (pr_pat == 0 || pr_pat == 255)
+        pr_pat = 0x5A;
+    pr_bars = s->w;
+    pr_len = (uint32_t)(b4 * c.beat) & ~(BLK - 1u);
+    pr_hl = (uint32_t)((float)pr_len * (s->kind == FM_STUT ? 0.6667f : 0.5f)) & ~(BLK - 1u);
+    pr_drag = 0.0f;
+    if (s->kind == FM_LONG && fm_frand() < 0.6f * pmul(P[NC_P_DRAG], 1.6f))
+        pr_drag = 0.003f + 0.004f * fm_frand();
+    pr_passes = s->passes + (s->kind <= FM_SHORT && S[1] > 0.6f ? 1 : 0);
+    pr_t0 = t0;
+    gen_limit = t0 + pr_len;
+    lg_n = lg_nb = 0;
+    pr_mode = PR_REC;
+    nc_loops++;
+    if (s->kind == FM_LONG && fm_frand() < pd_cur->muf) {   /* muffled from here, open within half a minute */
+        int k = 1 + fm_irand(pr_passes - 1);
+        while (k > 1 && (float)k * (float)pr_len > 30.0f * SR)
+            k--;
+        ev_add(t0, K_MUF, 0, 0, 0, 1, 1, (uint32_t)(450 + fm_irand(500)));
+        ev_add(t0 + (uint32_t)k * pr_len, K_MUF, 0, 0, 0, 1, 1, 0);
+    }
+#if defined NC_DEBUG
+    fprintf(stderr, "loop at %.1f s: %d bars, len %.2f s, %d passes, chop %d pat %02x beat %.4f odd %.2f drag %.4f "
+            "bar %d form %d\n", t0 / SR, s->w, pr_len / SR, pr_passes, pr_chop, pr_pat, c.beat / SR,
+            (float)s->w * 4.0f - (float)pr_len / c.beat, pr_drag, bar, s->kind);
+#endif
+}
+
 static void loop_begin(uint32_t t0)              /* keep the bars from here: a loop of 11-28 s or so, as played */
 {
     const prod_t *pd = pd_cur;
     float bar_s = 4.0f * c.beat / SR;
-    int w = pd->bars[irand(2)];
+    int w;
+    if (fm_cur >= 0) {                           /* (the form's) */
+        fm_begin(t0);
+        return;
+    }
+    w = pd->bars[irand(2)];
     while (w > 1 && (float)w * bar_s > 28.0f)
         w /= 2;
     while (w < 8 && (float)w * bar_s < 6.0f)
@@ -2484,10 +2657,45 @@ static void seam_at(uint32_t t, uint32_t clk)     /* clk 1: the loop's start (it
 }
 extern volatile uint32_t nc_bars;              /* (bars begun, for the picture: each bar queued, made or
                                                   * played again) */
+static void loop_last(uint32_t base, uint32_t plen)   /* the last time round: the song goes on after it */
+{
+    seam_at(base + plen, 0);
+    busy_until = base + plen;
+    if (!(pr_chop & 8) && frand() < 0.18f && !lingering &&   /* sometimes the tape is stopped first (its last
+                                                  * moment, slowing; */
+        (int32_t)(base + plen + (uint32_t)(4.0f * SR) - rec_end) < 0)   /* not where the record ends) */
+        ev_add(base + plen - (uint32_t)(1.25f * SR), K_LINGER, 32, 0, (uint32_t)(1.25f * SR), 1, 1,
+               (uint32_t)(0.4f * TAPE_SR));   /* (1.2 s to come to rest) */
+#if defined NC_DEBUG
+    fprintf(stderr, "loop ends at %.1f s (bars %d)\n", (base + plen) / SR, lg_nb);
+#endif
+    pr_mode = PR_PLAY;
+    gen_limit = 0;
+    fm_from = bar;                               /* (the form's next: plain bars from here) */
+}
+static uint32_t loop_queue_cut(void)             /* a chop cut in time: a pass, the window whole or its first part */
+{
+    uint32_t base = pr_base, plen = (pr_pat >> (pr_pass & 7)) & 1 ? pr_len : pr_hl;
+    int i;
+    nc_bars++;
+    seam_at(base, 2);
+    for (i = 0; i < lg_n; i++)
+        if (lg[i].t < plen) {
+            ev_t e = lg[i];
+            e.t += base;
+            ev_push(&e);
+        }
+    pr_base = base + plen;
+    if (++pr_pass >= pr_passes)
+        loop_last(base, plen);
+    return base + plen;
+}
 static uint32_t loop_queue(void)                 /* the next kept bar, played again; returns when the next is due */
 {
     uint32_t base = pr_base, plen = pr_len;
     int i, half = lg_nb / 2, nb = lg_nb;
+    if (pr_chop & 4)
+        return loop_queue_cut();
     nc_bars++;
     if (pr_chop && half > 0 && !((pr_pat >> (pr_pass & 7)) & 1)) {   /* a chop: this pass the first half */
         nb = half;
@@ -2510,19 +2718,8 @@ static uint32_t loop_queue(void)                 /* the next kept bar, played ag
     if (nb < lg_nb && plen > lg_bt[half])        /* the half, then a silence */
         seam_at(base + lg_bt[half], 0);
     pr_base = base + plen;
-    if (++pr_pass >= pr_passes) {                /* the last time round: the song goes on after it */
-        seam_at(base + plen, 0);
-        busy_until = base + plen;
-        if (frand() < 0.18f && !lingering &&     /* sometimes the tape is stopped first (its last moment, slowing; */
-            (int32_t)(base + plen + (uint32_t)(4.0f * SR) - rec_end) < 0)   /* not where the record ends) */
-            ev_add(base + plen - (uint32_t)(1.25f * SR), K_LINGER, 32, 0, (uint32_t)(1.25f * SR), 1, 1,
-                   (uint32_t)(0.4f * TAPE_SR));   /* (1.2 s to come to rest) */
-#if defined NC_DEBUG
-        fprintf(stderr, "loop ends at %.1f s (bars %d)\n", (base + plen) / SR, lg_nb);
-#endif
-        pr_mode = PR_PLAY;
-        gen_limit = 0;
-    }
+    if (++pr_pass >= pr_passes)
+        loop_last(base, plen);
     return base + plen;
 }
 
@@ -2617,10 +2814,11 @@ static uint32_t bar_next(uint32_t t0)
         nc_held = 2;
         loop_catch(t0);
         seam_at(t0, 1);
-    } else if (pr_mode == PR_PLAY && bar > 1 && bar % 4 == 0 && !lingering && !rec_ending &&
+    } else if (pr_mode == PR_PLAY && bar > 1 && (fm_on || bar % 4 == 0) && !lingering && !rec_ending &&
         (int32_t)(t0 - rec_end) < 0 && (int32_t)(t0 - linger_plan) > 0 && bar >= intro_bar &&
-        frand() < pd_cur->loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1]) * (bar % 8 == 0 ? 5.0f : 3.0f) *
-                      pmul(P[NC_P_LOOP], 3.0f)) {
+        (fm_on ? fm_due(t0) :                    /* (the form's: placed) */
+                 frand() < pd_cur->loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1]) * (bar % 8 == 0 ? 5.0f : 3.0f) *
+                               pmul(P[NC_P_LOOP], 3.0f))) {
         /* at a phrase's start (most at a section's), by the bar's length (slow programmes as readily, a second, as
          * fast ones) */
         loop_begin(t0);
@@ -2673,9 +2871,11 @@ static uint32_t bar_next(uint32_t t0)
     }
     if (P[NC_P_SPILL] > 0.0f)                    /* ARP */
         spill();
-    if (pr_mode == PR_PLAY && !rec_ending && (int32_t)(t0 - rec_end) < 0) {   /* a fragment may catch: on a beat,
+    if (pr_mode == PR_PLAY && !rec_ending && (int32_t)(t0 - rec_end) < 0 &&   /* a fragment may catch: on a beat,
                                                * a whole number of beats long, as long as the tape (not once the
-                                               * record is to end: its ending would wait for it) */
+                                               * record is to end: its ending would wait for it; */
+        (!fm_on || !fm_close || (int32_t)(rec_end - t0) > (int32_t)(30.0f * SR))) {   /* nor, in the form, where it would be in
+                                               * the close's way) */
         float p = (0.004f + S[1] * 0.025f) * st->lp * pmul(P[NC_P_FRAG], 3.0f);   /* (rarer than the loops: they
                                                   * are the main thing) */
         for (b = 0; b < 4; b++) {
@@ -3161,6 +3361,14 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     intro_bar = st_kind == ST_SONG ? 8 : 0;      /* a song that stays: its first verse heard as it is, the hand in
                                                   * from the chorus (a loop may start on it; a key still catches) */
     rec_end = when + (uint32_t)((180.0f + 180.0f * frand()) * SR);
+    fm_on = st_kind == ST_SONG && hour == 0;     /* (the form: CH 03's first, for now) */
+    fm_cur = -1;
+    fm_closed = 0;
+    if (fm_on) {
+        int k = nc_place(ch, prog), sd = k < 3 ? hour * 3 + k : 12 + (k - 3) * 4 + hour;
+        fm_make((uint32_t)(ch * 100 + sd + 1) + 7919u * trk[rec_slot], 240.0f / (float)song.tempo / rate_now(),
+                (float)(rec_end - when) / SR);
+    }
     rec_next = 0;
     rec_ending = 0;
     g_rec = 1.0f;
@@ -3755,11 +3963,16 @@ static void chunk(float *l, float *r, uint32_t n)
             if (ev[i].aux == 1) {
                 nc_pass_rec++;
                 pr_clk0 = src_clk + (uint32_t)d;
-                plate_lfo_fit(pr_chop ? pr_len / 2u : pr_len);   /* (the room's wobble too) */
+                if (pr_chop & 8)                 /* (the room's wobble too: whole turns in it, or, too short,
+                                                  * left free) */
+                    plate_lfo_free();
+                else
+                    plate_lfo_fit(pr_chop & 4 ? pr_hl : pr_chop ? pr_len / 2u : pr_len);
             } else if (ev[i].aux == 2) {
                 nc_chop = (uint8_t)(pr_chop != 0);
                 nc_pass_again++;
-                plate_lfo_back();
+                if (!(pr_chop & 8))
+                    plate_lfo_back();
                 src_clk = pr_clk0 - (uint32_t)d;   /* (the wow again from the loop's start: the heads jump; */
                 xf_l = tape_wow;                 /* the old ones stay a moment, fading) */
                 xf_r = tape_wow_r;
@@ -3785,15 +3998,16 @@ static void chunk(float *l, float *r, uint32_t n)
         plate_lfo_free();
     if (tape_stale && (int32_t)(now - stale_end) >= 0)
         tape_stale = 0;
-    if (playing_ok && !rec_ending && (int32_t)(now - rec_end) >= 0 && pr_mode == PR_PLAY && !lingering &&
-        !tape_stale && (int32_t)(now - busy_until) >= 0) {
+    if (playing_ok && !rec_ending && ((int32_t)(now - rec_end) >= 0 || fm_closed == 2) &&
+        pr_mode == PR_PLAY && !lingering && !tape_stale && (int32_t)(now - busy_until) >= 0) {
         rec_ending = 1;                          /* the record ends: */
         for (i = 0; i < ev_n;)                   /* (no fragment already planned: the ending is its own) */
             if (ev[i].kind == K_LINGER)
                 ev[i] = ev[--ev_n];
             else
                 i++;
-        float u = frand();
+        float u = fm_closed == 2 ? (fm_frand() < 0.6f ? 0.0f : 0.4f) : frand();   /* (after the form's close: the
+                                                  * tape stopped, or the record dissolved; never a fade) */
 #if defined NC_DEBUG
         fprintf(stderr, "record ends at %.1f s: %s\n", (double)now / SR, u < 0.25f ? "stop" : u < 0.55f ? "dissolve" : "fade");
 #endif
