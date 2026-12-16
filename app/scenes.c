@@ -2550,7 +2550,8 @@ static void pic_seats(const pic_t *p)
 
 /* CH 03 (6): karaoke with no one singing. A ferris wheel turning slowly by the water at dusk, its lights on, a town
  * low beyond; the words below, two lines, coloured in as the line would be sung (two bars a line; no one sings it) */
-static int32_t jp_part(int id, int32_t x, int32_t base, uint32_t c, int32_t a, int32_t x1)   /* jp, left of x1 only */
+static int32_t jp_clip(int id, int32_t x, int32_t base, uint32_t c, int32_t a, int32_t x0, int32_t x1)   /* jp, from x0
+                                                  * to x1 only */
 {
     int32_t w = JP[id].w, h = JP[id].h, y0 = base - JP[id].asc, i, j, bpr = (w + 1) / 2;
     const uint8_t *d = JP_DATA + JP[id].off;
@@ -2559,6 +2560,8 @@ static int32_t jp_part(int id, int32_t x, int32_t base, uint32_t c, int32_t a, i
     for (j = 0; j < h; j++)
         for (i = 0; i < w && x + i < x1; i++) {
             uint32_t v = d[j * bpr + i / 2];
+            if (x + i < x0)
+                continue;
             v = (i & 1) ? (v & 15u) : (v >> 4);
             if (v)
                 pblend(x + i, y0 + j, c, (int32_t)v * a / 15);
@@ -2574,7 +2577,7 @@ static void kara_line(int id, int32_t x, int32_t base, float wipe)   /* a line o
         jp(id, x + E[k][0], base + E[k][1], 0x1a1040u, 256);
     jp(id, x, base, 0xffffffu, 256);
     if (wipe > 0.0f)
-        jp_part(id, x, base, 0xff5ab4u, 256, x + (int32_t)((float)JP[id].w * wipe));
+        jp_clip(id, x, base, 0xff5ab4u, 256, x, x + (int32_t)((float)JP[id].w * wipe));
 }
 static void pic_karaoke(const pic_t *p)
 {
@@ -2621,6 +2624,71 @@ static void pic_karaoke(const pic_t *p)
     kara_line(ln, 14, 204, g < 2u ? ((float)g + p->kfrac) * 0.5f : 1.0f);   /* the words: the first line sung over
                                                   * two bars, the second over the next two, right aligned */
     kara_line(ln + 1, 226 - JP[ln + 1].w, 226, g < 2u ? 0.0f : ((float)(g - 2u) + p->kfrac) * 0.5f);
+}
+/* CH 09 (6): the waltz before closing. A shop's front, its shutter half down, its light still on inside (shelves, a
+ * mannequin), its glow on the polished floor; the ceiling's lights above; on the sign, the day's thanks going by.
+ * Night: half the ceiling's lights off, the shop dimmer; morning: light; the broadcast's end: all off but the exit's
+ * green sign */
+static void pic_waltz(const pic_t *p)
+{
+    static const uint32_t WALL[4][2] = {{0x2e2650u, 0x54407au}, {0x120e24u, 0x221a3cu}, {0xa89ccau, 0xd8cceau},
+                                        {0x0c0a16u, 0x141020u}};
+    static const uint32_t SHOP[4][2] = {{0xffa8d0u, 0xffdcb4u}, {0xa8608cu, 0xc08870u}, {0xfff0f4u, 0xfff4e4u},
+                                        {0x1a1220u, 0x1a1220u}};
+    const int hr = p->hour & 3, dark = hr == 3;
+    const int32_t top = 54, sh = 56, bot = 176;
+    int32_t y, k;
+    for (y = 0; y < bot; y++)
+        hspan(0, W, y, lerpc(WALL[hr][0], WALL[hr][1], y * 256 / bot), 256);
+    for (k = 0; k < 4; k++) {                    /* the ceiling's lights, their light falling */
+        int32_t x = 30 + 60 * k;
+        if (dark || (hr == 1 && (k & 1)))
+            continue;
+        for (y = 4; y < 34; y++)
+            hspan(x - 3 - (y - 4) / 2, x + 3 + (y - 4) / 2, y, 0xfff0e0u, (34 - y) * 2);
+        ellipse_fill(x, 4, 7, 2, 0xfff8ecu, 256);
+    }
+    rect(22, 20, 196, 26, 0x3a3048u, 256);       /* the sign: the day's thanks going by */
+    rect(24, 22, 192, 22, 0x0a0608u, 256);
+    if (!dark) {
+        int32_t w = JP[JP_SIGN].w, x = 214 - (int32_t)((p->t / 24u) % (uint32_t)(w + 190));
+        jp_clip(JP_SIGN, x, 38, 0xff7a3au, 256, 26, 214);
+    }
+    for (y = top; y < bot; y++)                  /* the shop inside, its light */
+        hspan(36, 204, y, lerpc(SHOP[hr][0], SHOP[hr][1], (y - top) * 256 / (bot - top)), 256);
+    if (!dark) {
+        uint32_t sil = hr == 2 ? 0xc8a8c8u : 0x7a4a78u;
+        rect(46, 122, 44, 54, sil, 170);         /* shelves, a mannequin */
+        for (k = 0; k < 3; k++)
+            rect(46, 130 + 15 * k, 44, 2, lerpc(sil, 0xffffffu, 60), 200);
+        rect(150, 116, 46, 60, sil, 170);
+        ellipse_fill(120, 118, 6, 7, sil, 220);
+        rect(113, 126, 14, 30, sil, 220);
+        rect(115, 156, 3, 20, sil, 220);
+        rect(122, 156, 3, 20, sil, 220);
+    }
+    for (y = top; y < top + sh; y++) {           /* the shutter, half down */
+        uint32_t c = (y - top) % 4 == 3 ? 0x5a5070u : (y - top) % 4 < 2 ? 0xbab2cau : 0x9a92b0u;
+        hspan(36, 204, y, dark ? lerpc(c, 0x0c0a16u, 200) : hr == 1 ? lerpc(c, 0x120e24u, 120) : c, 256);
+    }
+    rect(36, top + sh, 168, 4, dark ? 0x1a1626u : 0x4a4262u, 256);
+    rect(28, top - 6, 8, bot - top + 6, dark ? 0x16121eu : 0x8a7aa8u, 256);   /* its frame */
+    rect(204, top - 6, 8, bot - top + 6, dark ? 0x16121eu : 0x8a7aa8u, 256);
+    rect(28, top - 8, 184, 4, dark ? 0x16121eu : 0x9a8ab8u, 256);
+    for (y = bot; y < H; y++)                    /* the floor, polished: the shop's light in it */
+        hspan(0, W, y, lerpc(WALL[hr][1], 0x0a0814u, 70 + (y - bot) * 2), 256);
+    for (k = 0; k < 5; k++)
+        hspan(0, W, bot + 3 + k * (k + 3), 0x000000u, 50);
+    if (!dark)
+        for (y = bot + 1; y < H; y++)
+            hspan(36, 204, y, SHOP[hr][(y & 1)], (H - y) * ((y & 1) ? 1 : 2));
+    if (dark) {                                  /* only the exit's sign */
+        rect(14, 62, 24, 12, 0x2ad070u, 256);
+        rect(18, 64, 5, 8, 0xe8fff0u, 256);
+        rect(25, 66, 9, 2, 0xe8fff0u, 256);
+        for (y = 74; y < 110; y++)
+            hspan(4, 48, y, 0x2ad070u, (110 - y) / 2);
+    }
 }
 /* the eye-catch (OCT): a card between, then the programme. Flat shapes, near, nothing far off: not a programme */
 static void ec_sun(uint32_t ms)                  /* a sun of bands on a pink sky, its bands rising */
