@@ -2449,8 +2449,18 @@ static void fm_sec_set(fsec_t *s, int kind, int w, int cut, int passes)
     s->passes = (uint8_t)passes;
     s->gap = 0;
 }
-static int fm_plan(int kind, int k)              /* the other records of CH 03: each its own way of being cut (the
-                                                  * song's below); their sections, the close's chance. Returns how many */
+static int fm_kind(int k)                        /* a kind whose loops are placed: CH 03's (all, but the dream: its
+                                                  * song breaks off by itself), most; CH 12's, less; CH 09's, least.
+                                                  * CH 06, 02 and 62 keep theirs by chance: the computer idling, the
+                                                  * rooms' echoes (a loop of their own), the endings held */
+{
+    return k == ST_SONG || k == ST_WATER || k == ST_DISC || k == ST_DRIVE || k == ST_CORP || k == ST_CHART ||
+           k == ST_SLIDE || k == ST_HOLD || k == ST_DESK || k == ST_MALL || k == ST_ESCALATOR || k == ST_ELEVATOR ||
+           k == ST_ROOF || k == ST_FOUNT;
+}
+static int fm_plan(int kind, int k)              /* the records other than the song: each kind its own way of being
+                                                  * cut (the song's below); their sections, the close's chance.
+                                                  * Returns how many */
 {
     fsec_t *s = fm_sec;
     int n = 0, i;
@@ -2474,13 +2484,33 @@ static int fm_plan(int kind, int k)              /* the other records of CH 03: 
         i = fm_frand() < 0.5f ? 0 : 16;          /* (whole, or a bar short) */
         fm_sec_set(&s[n++], FM_LONG, k, i, 2 + fm_irand(2));
         fm_close = 0;
-    } else {                                     /* by the water: long ones like the swell (dragged more often, as the
+    } else if (kind == ST_WATER) {               /* by the water: long ones like the swell (dragged more often, as the
                                                   * tape sags), a short one between; seldom a close */
         fm_sec_set(&s[n], FM_LONG, k, 0, 2 + (fm_frand() < 0.4f));
         s[n++].gap = (uint8_t)(8 + 8 * fm_irand(2));
         fm_sec_set(&s[n++], FM_SHORT, 2, 0, 4 + fm_irand(3));
         fm_sec_set(&s[n++], FM_LONG, k, fm_frand() < 0.6f ? 16 : 8, 2);
         fm_close = fm_frand() < 0.25f;
+    } else if (kind == ST_HOLD) {                /* CH 12, less of a hand: the hold music, one stretch round and round,
+                                                  * then a bar or two of it; nothing cut across */
+        fm_sec_set(&s[n], FM_LONG, k, 0, 3 + fm_irand(3));
+        s[n++].gap = (uint8_t)(8 + 8 * fm_irand(2));
+        fm_sec_set(&s[n++], FM_SHORT, 2, 0, 4 + fm_irand(3));
+        fm_close = 0;
+    } else if (kind == ST_CORP || kind == ST_CHART || kind == ST_SLIDE || kind == ST_DESK) {   /* the office's: tidy,
+                                                  * a long one, a short one, the long one again; no threes, no close */
+        fm_sec_set(&s[n], FM_LONG, k, 0, 2 + (fm_frand() < 0.3f));
+        s[n++].gap = (uint8_t)(8 + 8 * fm_irand(2));
+        fm_sec_set(&s[n++], FM_SHORT, 2, 0, 4 + fm_irand(3));
+        fm_sec_set(&s[n++], FM_LONG, k, 0, 2);
+        fm_close = 0;
+    } else {                                     /* CH 09, the least of a hand: the shop's music now and then going
+                                                  * over a stretch again, a long one twice or three times, later
+                                                  * another; nothing short, nothing cut */
+        fm_sec_set(&s[n], FM_LONG, k, 0, 2 + fm_irand(2));
+        s[n++].gap = (uint8_t)(16 + 8 * fm_irand(2));
+        fm_sec_set(&s[n++], FM_LONG, k, 0, 2);
+        fm_close = 0;
     }
     return n;
 }
@@ -3417,8 +3447,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     intro_bar = st_kind == ST_SONG ? 8 : 0;      /* a song that stays: its first verse heard as it is, the hand in
                                                   * from the chorus (a loop may start on it; a key still catches) */
     rec_end = when + (uint32_t)((180.0f + 180.0f * frand()) * SR);
-    fm_on = st_kind == ST_SONG || st_kind == ST_WATER || st_kind == ST_DISC || st_kind == ST_DRIVE;   /* (the form:
-                                                  * CH 03's, but for the dream, whose song breaks off by itself) */
+    fm_on = fm_kind(st_kind);
     fm_cur = -1;
     fm_closed = 0;
     if (fm_on) {

@@ -228,6 +228,8 @@ On CH 03, the loops come in an order set for each song. Each kind of programme h
 - **回る円盤 (The turning disc).** It starts by repeating one bar over and over, like a skipping needle. It usually ends on a fine stutter.
 - **夜の高速道路 (The highway at night).** A long loop goes round many times. It never ends on a stutter.
 
+On CH 12 and CH 09 the loops also come in a set order, but more quietly. On CH 12, long and short loops come in a tidy order, and the hold music goes round the same stretch many times. On CH 09, a long loop just comes now and then.
+
 The picture follows the music. It runs at the music's speed, and when a loop repeats bars, the picture goes back too (a line of noise runs up the screen). It darkens when a song ends, and slips sideways when the tape catches.
 
 Left alone, the set also changes channel or programme now and then (ひとりでに on [GLO](#glo)). The pages' values also drift by themselves, a little at a time (気まぐれ on [GLO](#glo); SEL is left out; set it to しない to stop it).
