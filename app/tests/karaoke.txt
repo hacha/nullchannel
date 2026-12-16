@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# CH 03's sixth kind, karaoke with no one singing: programmes 26-30 (its five hours after the others' 25, so no other
+# programme's number moved). PRESET goes round thirty on CH 03, 25 elsewhere; to another channel, the same hour's
+# last kind there. Its name, its notes, nothing not finite
+tap GLO
+turn K1 -20 12
+turn K2 -20 12
+tap GLO
+wait 3000
+expect ch 0
+expect prog 0
+turn PRESET -5
+wait 600
+expect prog 25
+expect name 30
+mark
+wait 20000
+expect notes > 40
+expect nonfinite 0
+turn PRESET 4
+wait 600
+expect prog 29
+expect name 30
+turn PRESET 1
+wait 600
+expect prog 0
+turn PRESET -1
+wait 600
+expect prog 29
+turn ALGO 1
+wait 3000
+expect ch 1
+expect prog 24
+turn ALGO -1
+wait 3000
+expect ch 0
+expect prog 24
+turn PRESET 2
+wait 600
+expect prog 26
+wait 20000
+expect nonfinite 0

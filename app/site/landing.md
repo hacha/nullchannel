@@ -2,7 +2,7 @@
 
 ![The start-up screen: snow, with NULL CHANNEL in pink letters and うつろみ専門放送 in pale blue over it](manual/img/screen-start.png "NULL CHANNEL")
 
-NULL CHANNEL turns the M-VAVE FM-1 into a television left on late at night. Slow, washed-out music you seem to have heard somewhere plays without end, with pictures on the small screen: a late-night vaporwave station. There are six channels, each with its own world, and twenty-five programmes on each, from the usual to night, morning, the broadcast's end and the rerun after it. The channels and programmes change by themselves if you leave it alone. Everything you hear is made on the device; no recordings are used.
+NULL CHANNEL turns the M-VAVE FM-1 into a television left on late at night. Slow, washed-out music you seem to have heard somewhere plays without end, with pictures on the small screen: a late-night vaporwave station. There are six channels, each with its own world, and twenty-five programmes on each (thirty on CH 03), from the usual to night, morning, the broadcast's end and the rerun after it. The channels and programmes change by themselves if you leave it alone. Everything you hear is made on the device; no recordings are used.
 
 ![The picture of CH 03, programme 1: a bust in profile, a banded setting sun, a glowing grid floor; in green, 番組01 at the top left with ずっといる歌 under it, and CH03 at the top right](manual/img/screen-channel.png "CH 03, programme 1")
 

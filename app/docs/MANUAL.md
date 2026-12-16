@@ -126,7 +126,7 @@ ALGORITHM is the dial. From low to high it goes CH 02, CH 03, CH 06, CH 09, CH 1
 
 When you change channel, a moment of snow shows, like an old TV, and then the programme. The programme number stays as it was (the same [hour](#the-five-hours) and the same place in the channel).
 
-PRESETS turns the programme within a channel, without snow. Each channel has 25 programmes (programmes 1 to 25; the screen shows them as 番組01 and so on).
+PRESETS turns the programme within a channel, without snow. Each channel has 25 programmes (programmes 1 to 25; the screen shows them as 番組01 and so on). CH 03 alone has 30.
 
 A channel's five kinds of programme come back at five [hours](#the-five-hours). Programmes 1 to 5 are the kinds as they are; 6 to 10, 11 to 15, 16 to 20 and 21 to 25 are the same kinds at other hours.
 
@@ -178,6 +178,8 @@ Some pictures answer the sound. Bells sparkle, and the elevator (CH 09, programm
 3. 回る円盤 (The turning disc)
 4. 夜の高速道路 (The highway at night)
 5. 夢の中で思い出せない歌 (The song you can't recall in a dream)
+
+CH 03 also has a sixth kind, 歌詞だけが進むカラオケ (Karaoke where only the words go on). Its numbers are 26 to 30: 26 as it is, 27 at night, 28 in the morning, 29 at the broadcast's end, 30 in the rerun. A guide melody plays where the singer would be, and the words on the screen are coloured in, though no one sings them.
 
 **CH 06.** Computer screens, and haze.
 

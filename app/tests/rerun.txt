@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# The rerun (programmes 21-25): after the broadcast's end, below programme 1. The tape deck's ▶ 再生 as a song starts,
-# white, only there (not at the broadcast's end, nor over a page); gone with the channel's number
+# The rerun (programmes 21-25): after the broadcast's end (CH 03: ten below programme 1, its karaoke's five after).
+# The tape deck's ▶ 再生 as a song starts, white, only there (not at the broadcast's end, nor over a page); gone with
+# the channel's number
 tap GLO
 turn K1 -20 12
 turn K2 -20 12
@@ -9,7 +10,7 @@ tap GLO
 wait 3000
 expect prog 0
 expect vcr 0
-turn PRESET -5
+turn PRESET -10
 wait 1500
 expect prog 20
 expect vcr 1

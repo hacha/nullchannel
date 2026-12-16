@@ -7,21 +7,35 @@
 #include <stdint.h>
 
 #define NC_NCH 6                         /* channels (worlds) */
-#define NC_KMAX 5                        /* kinds a channel, at most; each is heard at the five hours (as written,
-                                          * night, morning, the broadcast's end, the rerun after it): a channel's
-                                          * programmes, hour by hour */
+#define NC_KMAX 6                        /* kinds a channel, at most; each is heard at the five hours (as written,
+                                          * night, morning, the broadcast's end, the rerun after it) */
+#define NC_KBASE 5                       /* the kinds every channel has: its programmes 1-25, hour by hour (1-5 as
+                                          * written, 6-10 night ..); a kind added after (CH 03's sixth) has its five
+                                          * hours after them (26-30), so that no other programme's number moves */
 #define NC_NHOUR 5
 #define NC_RERUN 4                       /* the rerun: the records as written again, off a worn tape */
 #define NC_PROGS_MAX (NC_NHOUR * NC_KMAX)
-#define NC_NKIND 30                      /* kinds in all (a picture each) */
+#define NC_NKIND 31                      /* kinds in all (a picture each) */
 extern const uint8_t nc_kn[NC_NCH];      /* a channel's kinds */
 extern const uint8_t nc_kind_of[NC_NCH][NC_KMAX];   /* and which, in PRESET's order within an hour */
 static inline int nc_progs(int ch) { return NC_NHOUR * nc_kn[ch]; }
-static inline int nc_hour(int ch, int prog) { return prog / nc_kn[ch]; }   /* (0 as written .. 4 the rerun) */
+static inline int nc_hour(int ch, int prog)      /* (0 as written .. 4 the rerun) */
+{
+    (void)ch;
+    return prog < NC_NHOUR * NC_KBASE ? prog / NC_KBASE : (prog - NC_NHOUR * NC_KBASE) % NC_NHOUR;
+}
 static inline int nc_as(int hour) { return hour == NC_RERUN ? 0 : hour; }   /* the hour it was made at (the rerun's:
                                           * as written) */
-static inline int nc_place(int ch, int prog) { return prog % nc_kn[ch]; }   /* (its kind's place in the channel) */
-static inline int nc_kind(int ch, int prog) { return nc_kind_of[ch][prog % nc_kn[ch]]; }
+static inline int nc_place(int ch, int prog)     /* (its kind's place in the channel) */
+{
+    (void)ch;
+    return prog < NC_NHOUR * NC_KBASE ? prog % NC_KBASE : NC_KBASE + (prog - NC_NHOUR * NC_KBASE) / NC_NHOUR;
+}
+static inline int nc_kind(int ch, int prog) { return nc_kind_of[ch][nc_place(ch, prog)]; }
+static inline int nc_prog(int hour, int place)   /* the programme of a kind's place at an hour */
+{
+    return place < NC_KBASE ? hour * NC_KBASE + place : NC_NHOUR * NC_KBASE + (place - NC_KBASE) * NC_NHOUR + hour;
+}
 #define NC_NVOICE 8                      /* FM voices */
 
 void nc_init(void);
@@ -94,3 +108,5 @@ extern volatile uint8_t nc_load;         /* CH 06's loading: how far it has got,
 extern volatile uint8_t nc_door;         /* CH 02's wall: its door open (1) or shut (0) this bar */
 extern volatile uint8_t nc_roll;         /* CH 62's seats: the credits rolling (1) or over (0) */
 extern volatile uint8_t nc_jet;          /* CH 09's fountain: how high its jets this bar, 0..5 (0: only dripping) */
+extern volatile uint32_t nc_sbar, nc_sbar_ms;   /* CH 03's karaoke: the song's bar now (from its record's start), its
+                                          * length (ms): the words coloured in time */

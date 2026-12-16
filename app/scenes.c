@@ -248,6 +248,8 @@ typedef struct {
     int jet;                                     /* CH 09's fountain: how high its jets (0..5) */
     int door;                                    /* CH 02's wall: its door open */
     int roll;                                    /* CH 62's seats: the credits rolling */
+    uint32_t kbar;                               /* CH 03's karaoke: the song's bar now; how far through it (0..1) */
+    float kfrac;
     const float *s;
 } pic_t;
 
@@ -2546,6 +2548,80 @@ static void pic_seats(const pic_t *p)
     }
 }
 
+/* CH 03 (6): karaoke with no one singing. A ferris wheel turning slowly by the water at dusk, its lights on, a town
+ * low beyond; the words below, two lines, coloured in as the line would be sung (two bars a line; no one sings it) */
+static int32_t jp_part(int id, int32_t x, int32_t base, uint32_t c, int32_t a, int32_t x1)   /* jp, left of x1 only */
+{
+    int32_t w = JP[id].w, h = JP[id].h, y0 = base - JP[id].asc, i, j, bpr = (w + 1) / 2;
+    const uint8_t *d = JP_DATA + JP[id].off;
+    if (y0 + h + cv_oy <= cv_y0 || y0 + cv_oy >= cv_y1)
+        return x + w;
+    for (j = 0; j < h; j++)
+        for (i = 0; i < w && x + i < x1; i++) {
+            uint32_t v = d[j * bpr + i / 2];
+            v = (i & 1) ? (v & 15u) : (v >> 4);
+            if (v)
+                pblend(x + i, y0 + j, c, (int32_t)v * a / 15);
+        }
+    return x + w;
+}
+static void kara_line(int id, int32_t x, int32_t base, float wipe)   /* a line of the words: edged, white, the sung
+                                                  * part pink */
+{
+    static const int8_t E[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    int k;
+    for (k = 0; k < 4; k++)
+        jp(id, x + E[k][0], base + E[k][1], 0x1a1040u, 256);
+    jp(id, x, base, 0xffffffu, 256);
+    if (wipe > 0.0f)
+        jp_part(id, x, base, 0xff5ab4u, 256, x + (int32_t)((float)JP[id].w * wipe));
+}
+static void pic_karaoke(const pic_t *p)
+{
+    static const uint32_t SKY[4][3] = {{0x2a1f5au, 0xd86fa0u, 0xffb38au}, {0x0a0820u, 0x1a1440u, 0x3a2a6au},
+                                       {0x8fc8f0u, 0xffd6e6u, 0xfff0d8u}, {0x2a1f5au, 0xd86fa0u, 0xffb38au}};
+    static const uint32_t CAB[6] = {0xff8ac4u, 0x7ad8e0u, 0xffe14au, 0xb9a4ffu, 0xff9a6au, 0x9ff0b0u};
+    static const uint8_t TOWN[10] = {10, 16, 8, 22, 12, 18, 9, 24, 13, 7};
+    const int hr = p->hour & 3, lit = hr != 2 && hr != 3;   /* (the morning: its lights off; the broadcast's end:
+                                                  * closed) */
+    const float cx = 150.0f, cy = 88.0f, R = 58.0f, th = (float)p->t * 0.00011f;
+    uint32_t g = p->kbar % 4u;
+    int32_t y, k, ln = JP_LY_0 + (int)(p->kbar / 4u % 2u) * 2;
+    for (y = 0; y < 150; y++)
+        hspan(0, W, y, grad3(y, 0, 150, SKY[hr][0], SKY[hr][1], SKY[hr][2]), 256);
+    for (y = 150; y < H; y++)                    /* the water: the sky upside down, darker */
+        hspan(0, W, y, lerpc(grad3(299 - y, 0, 150, SKY[hr][0], SKY[hr][1], SKY[hr][2]), 0x0a0820u, 110 + (y - 150)),
+              256);
+    for (k = 0; k < 10; k++)                     /* the town beyond, low */
+        rect(k * 9, 150 - TOWN[k], 9, TOWN[k], 0x1a1030u, 256);
+    if (lit)
+        for (k = 0; k < 10; k += 2)
+            rect(k * 9 + 3, 150 - TOWN[k] + 4, 2, 2, 0xffd08au, 200);
+    thick(cx, cy, cx - 30.0f, 150.0f, 0x3a2a5au, 256);   /* its legs */
+    thick(cx, cy, cx + 30.0f, 150.0f, 0x3a2a5au, 256);
+    for (k = 0; k < 12; k++) {                   /* the spokes, the cars hanging from the rim */
+        float a = th + (float)k * 0.5236f, x = cx + R * fm_cosf(a), yy = cy + R * fm_sinf(a);
+        line_a(cx, cy, x, yy, 0x4a3a6au, 170);
+        rect((int32_t)x - 4, (int32_t)yy + 2, 8, 7, lerpc(CAB[k % 6], 0x2a1f5au, hr == 1 ? 120 : 40), 256);
+        rect((int32_t)x, (int32_t)yy, 1, 3, 0x3a2a5au, 256);
+    }
+    ellipse(cx, cy, R, R, 0x4a3a6au, 256);
+    ellipse(cx, cy, R - 3.0f, R - 3.0f, 0x4a3a6au, 200);
+    ellipse_fill((int32_t)cx, (int32_t)cy, 5, 5, 0x3a2a5au, 256);
+    if (lit)
+        for (k = 0; k < 24; k++) {               /* its lights round the rim, chasing */
+            float a = th + (float)k * 0.2618f;
+            int on = (k + (int)(p->t / 400u)) % 3 == 0;
+            dot(cx + (R - 1.5f) * fm_cosf(a), cy + (R - 1.5f) * fm_sinf(a), 0, on ? 0xfff1b0u : 0xff8ac4u, on ? 256 : 110);
+        }
+    for (y = 156; y < 196; y += 3) {             /* its light on the water, wavering */
+        int32_t off = (int32_t)(4.0f * fm_sinf((float)y * 0.3f + (float)p->t * 0.004f));
+        hspan((int32_t)cx - 26 + off, (int32_t)cx + 26 + off, y, lit ? 0xffb3d9u : 0xe0d0e8u, (196 - y) * 2);
+    }
+    kara_line(ln, 14, 204, g < 2u ? ((float)g + p->kfrac) * 0.5f : 1.0f);   /* the words: the first line sung over
+                                                  * two bars, the second over the next two, right aligned */
+    kara_line(ln + 1, 226 - JP[ln + 1].w, 226, g < 2u ? 0.0f : ((float)(g - 2u) + p->kfrac) * 0.5f);
+}
 /* the eye-catch (OCT): a card between, then the programme. Flat shapes, near, nothing far off: not a programme */
 static void ec_sun(uint32_t ms)                  /* a sun of bands on a pink sky, its bands rising */
 {

@@ -8,7 +8,7 @@ turn K1 -20 12
 turn K2 -20 12
 tap GLO
 wait 3000
-turn PRESET -5
+turn PRESET -10
 wait 1000
 expect prog 20
 expect blue 0

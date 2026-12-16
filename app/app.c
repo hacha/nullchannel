@@ -254,7 +254,7 @@ static int prog_on(int ch, int from, int prog)   /* the programme on ch at the s
                                                   * last kind's) as prog on from */
 {
     int k = nc_place(from, prog);
-    return nc_hour(from, prog) * nc_kn[ch] + (k < nc_kn[ch] ? k : nc_kn[ch] - 1);
+    return nc_prog(nc_hour(from, prog), k < nc_kn[ch] ? k : nc_kn[ch] - 1);
 }
 static void pick(int far, int *ch, int *prog)   /* by chance: another channel and any of its programmes (far), or
                                                   * another programme of this one */
@@ -885,6 +885,17 @@ static void draw(uint32_t now)
     p.jet = nc_jet;
     p.door = nc_door;
     p.roll = nc_roll;
+    {                                            /* (CH 03's karaoke: the song's bar, how far through it) */
+        static uint32_t kb, kb_at;               /* (each bar begun, the song's or a loop's again: its line from
+                                                  * the left again) */
+        uint32_t nb = nc_bars, bl = nc_sbar_ms;
+        if (nb != kb) {
+            kb = nb;
+            kb_at = now;
+        }
+        p.kbar = nc_sbar;
+        p.kfrac = bl ? fm_clampf((float)(now - kb_at) / (float)bl, 0.0f, 1.0f) : 0.0f;
+    }
     p.s = ui.s;
     for (band = 0; band < 2; band++) {
         int32_t y0 = band * 120;
@@ -918,7 +929,8 @@ static void draw(uint32_t now)
             static void (*const PIC[])(const pic_t *) = {pic_song, pic_water, pic_disc, pic_haze,
                 pic_dialogs, pic_desktop, pic_mall, pic_escalator, pic_elevator, pic_corp, pic_chart, pic_slide, pic_echo_tv,
                 pic_echo_ghost, pic_echo_arches, pic_end_sun, pic_end_sea, pic_end_radio,
-                                 pic_drive, pic_saver, pic_roof, pic_hold, pic_rev, pic_box, pic_dream, pic_load, pic_fount, pic_desk, pic_wall, pic_seats};
+                                 pic_drive, pic_saver, pic_roof, pic_hold, pic_rev, pic_box, pic_dream, pic_load, pic_fount, pic_desk, pic_wall, pic_seats,
+                                 pic_karaoke};
             (void)sizeof(char[sizeof PIC / sizeof PIC[0] == NC_NKIND ? 1 : -1]);   /* (all of them) */
             if (now < ui.ec_until)               /* OCT: the eye-catch's card */
                 pic_catch(now - ui.ec_at, ui.ec_kind);
