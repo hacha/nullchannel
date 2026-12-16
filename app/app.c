@@ -278,6 +278,11 @@ static int prog_on_screen(uint32_t now)          /* the programme's line (its nu
 {
     return osd_on(now) && (nc_static || ui.osd_until - now > 1200u);
 }
+static int vcr_on(uint32_t now)                  /* the rerun: the tape deck's ▶ 再生 as a song starts (not over a
+                                                  * page or a knob's bar) */
+{
+    return osd_on(now) && !nc_static && nc_hour(ui.ch, ui.prog) == NC_RERUN && ui.page < 0 && now >= ui.bar_until;
+}
 static void tune(int ch, int prog, uint32_t now)
 {
     if (ch != ui.ch)
@@ -954,6 +959,17 @@ static void draw(uint32_t now)
                 jp(wd, 14, y, 0x6dff8au, 256);
             }
         }
+        if (band == 1 && vcr_on(now)) {          /* the rerun: the tape deck's own, as the song starts (white, not
+                                                  * the station's green) */
+            int32_t y;
+            for (y = 0; y < 13; y++) {           /* ▶ */
+                int32_t w = (y < 7 ? y : 12 - y) * 11 / 6 + 1;
+                hspan(15, 15 + w, 211 + y, 0x000000u, 154);
+                hspan(14, 14 + w, 210 + y, 0xffffffu, 256);
+            }
+            jp(JP_PLAY, 31, 223, 0x000000u, 154);
+            jp(JP_PLAY, 30, 222, 0xffffffu, 256);
+        }
         if (band == 1 && now < ui.bar_until) {   /* a knob: a bar with no name */
             int32_t i, n = (int32_t)(ui.bar_v * 16.0f + 0.5f);
             for (i = 0; i < 16; i++)
@@ -1448,6 +1464,8 @@ int app_expect(const char *what, int *got)
     }
     else if (!strcmp(what, "on"))
         *got = ui.on;
+    else if (!strcmp(what, "vcr"))               /* the rerun's ▶ 再生 shown */
+        *got = vcr_on(plat_ms());
     else if (!strcmp(what, "osd"))               /* the channel's number shown */
         *got = plat_ms() < ui.osd_until && osd_on(plat_ms());
     else if (!strcmp(what, "bar"))               /* a knob's bar shown */
