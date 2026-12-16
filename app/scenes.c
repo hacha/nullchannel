@@ -2743,7 +2743,7 @@ static void pic_dome(const pic_t *p)
         }
     }
     {                                            /* the projector: two globes on a bar, on its stand */
-        uint32_t c = 0x05050au, rim = lerpc(SKY[hr][1], 0xffffffu, off ? 20 : 60);
+        uint32_t c = 0x06060cu, rim = lerpc(SKY[hr][1], 0xffffffu, off ? 20 : 60);
         rect(116, 150, 8, 46, c, 256);
         rect(108, 192, 24, 6, c, 256);
         thick(96.0f, 140.0f, 144.0f, 140.0f, c, 256);
