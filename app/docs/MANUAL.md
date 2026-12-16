@@ -128,7 +128,7 @@ When you change channel, a moment of snow shows, like an old TV, and then the pr
 
 PRESETS turns the programme within a channel, without snow. Each channel has 25 programmes (programmes 1 to 25; the screen shows them as 番組01 and so on). CH 03 alone has 30.
 
-A channel's five kinds of programme come back at five [hours](#the-five-hours). Programmes 1 to 5 are the kinds as they are; 6 to 10, 11 to 15, 16 to 20 and 21 to 25 are the same kinds at other hours.
+A channel's five kinds of programme come back at five [hours](#the-five-hours). Programmes 1 to 5 are the kinds as they are; 6 to 10, 11 to 15, 16 to 20 and 21 to 25 are the same kinds at other hours. CH 03's sixth kind is programmes 26 to 30.
 
 A programme plays one song for some minutes. The song ends by fading, by the tape stopping, or by melting, and then the next song of the same kind begins. The songs are made by the set; it isn't playing recordings.
 

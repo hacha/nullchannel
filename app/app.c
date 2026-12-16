@@ -886,15 +886,20 @@ static void draw(uint32_t now)
     p.door = nc_door;
     p.roll = nc_roll;
     {                                            /* (CH 03's karaoke: the song's bar, how far through it) */
-        static uint32_t kb, kb_at;               /* (each bar begun, the song's or a loop's again: its line from
-                                                  * the left again) */
-        uint32_t nb = nc_bars, bl = nc_sbar_ms;
+        static uint32_t kb, kb_at, ks, kp, kp_at;   /* (each bar begun, the song's or a loop's again: its line from
+                                                  * the left again. A bar is made a quarter second before it is
+                                                  * heard: till then, the bar before) */
+        uint32_t nb = nc_bars, bl = nc_sbar_ms, at;
         if (nb != kb) {
             kb = nb;
+            kp = ks;
+            kp_at = kb_at;
+            ks = nc_sbar;
             kb_at = now;
         }
-        p.kbar = nc_sbar;
-        p.kfrac = bl ? fm_clampf((float)(now - kb_at) / (float)bl, 0.0f, 1.0f) : 0.0f;
+        at = now - kb_at >= 250u ? kb_at : kp_at;
+        p.kbar = now - kb_at >= 250u ? ks : kp;
+        p.kfrac = bl ? fm_clampf((float)(int32_t)(now - at - 250u) / (float)bl, 0.0f, 1.0f) : 0.0f;
     }
     p.s = ui.s;
     for (band = 0; band < 2; band++) {

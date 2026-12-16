@@ -41,3 +41,42 @@ wait 600
 expect prog 26
 wait 20000
 expect nonfinite 0
+# SAVE keeps it across a power cycle
+turn PRESET -1
+wait 600
+expect prog 25
+tap SAVE
+wait 2500
+power
+wait 3000
+expect ch 0
+expect prog 25
+expect name 30
+# OCT- picks from all thirty on CH 03: the twelfth here lands on the karaoke
+tap OCT-
+wait 4000
+tap OCT-
+wait 4000
+tap OCT-
+wait 4000
+tap OCT-
+wait 4000
+tap OCT-
+wait 4000
+tap OCT-
+wait 4000
+tap OCT-
+wait 4000
+tap OCT-
+wait 4000
+tap OCT-
+wait 4000
+tap OCT-
+wait 4000
+tap OCT-
+wait 4000
+tap OCT-
+wait 4000
+expect ch 0
+expect prog 28
+expect name 30
