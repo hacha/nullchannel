@@ -3846,6 +3846,7 @@ static void fire(const ev_t *e, int32_t wait)
 }
 
 /* ------------------------------------------------------------ the room --- */
+static float rr_lp;                              /* the rerun's hiss: duller (a videotape's sound track) */
 static float dist_l, dist_r, crk, crk_s, rum, hiss_lp, tilt_lp, air_lp, horn_lp, horn_lp2, g_horn, horn_k, g_mono, ph_lp[2];
 static int horn_two;
 /* the muffle: two more poles after the distance, at muf_hz (gliding; 0 open) */
@@ -3931,7 +3932,7 @@ static void chunk(float *l, float *r, uint32_t n)
     uint32_t j;
     int i;
     float s0 = S[0], s2 = S[2], s3 = S[3];
-    float wet, dk, mk, mur, wowd, hiss, crackle;
+    float wet, dk, mk, mur, wowd, hiss, crackle, rr_hiss = 0.0f;
     float sat_k, sat_o, gr_rate, gr_q, gr_iq, hzm, wd, nw_ah, nw_al;
     (void)s0;
     {   /* the pages' settings, followed (~60 ms) */
@@ -3943,9 +3944,10 @@ static void chunk(float *l, float *r, uint32_t n)
         dk = 1.0f - fm_expf(-FM_TWO_PI * fm_minf(0.4f * SR, st_cur->dist * (1.0f - s2 * 0.6f) * far) / SR);
         wowd = (0.001f + s3 * 0.003f) * pmul(Q[NC_P_WOW], 2.5f);
         hiss = (0.002f + s3 * 0.01f) * pmul(Q[NC_P_DUST], 2.5f);
-        if (hour == NC_RERUN) {                  /* the rerun's tape, worn: the wow deeper, the hiss up */
+        if (hour == NC_RERUN) {                  /* the rerun's tape, worn: the wow deeper, more hiss, but dull (a
+                                                  * videotape's sound: nothing high) */
             wowd = wowd * 2.2f + 0.0012f;
-            hiss = hiss * 2.0f + 0.004f;
+            rr_hiss = hiss * 1.5f + 0.006f;
         }
         crackle = (0.035f + s3 * 0.07f) * pmul(Q[NC_P_DUST], 2.5f);
         drv = Q[NC_P_DRIVE] == 0.5f ? 1.0f : fm_expf((Q[NC_P_DRIVE] - 0.5f) * 2.77f);   /* 1/4 .. 4 times */
@@ -3962,6 +3964,8 @@ static void chunk(float *l, float *r, uint32_t n)
                                                   * the last to go; below 18 Hz, the rumble's, always) */
         nw_ah = 1.0f - fm_expf(-FM_TWO_PI * f / SR);
         f = 22000.0f * fm_expf(-Q[NC_P_NARROW] * 2.04f);   /* 22 .. 2.9 kHz */
+        if (hour == NC_RERUN)                    /* (the rerun: a videotape's sound track, to 9 kHz or so) */
+            f = fm_minf(f, 9000.0f);
         nw_al = 1.0f - fm_expf(-FM_TWO_PI * fm_minf(f, 0.45f * SR) / SR);
     }
     if (seen_n != req_n) {                       /* the UI asked for a channel or a programme */
@@ -4276,13 +4280,13 @@ static void chunk(float *l, float *r, uint32_t n)
                noise() > 1.0f - (float)n / SR * (0.02f + s3 * 0.06f) * pmul(P[NC_P_DRAG], 3.0f))
         drag_start(0.004f + 0.006f * (0.5f + 0.5f * noise()), 0.35f + 0.4f * (0.5f + 0.5f * noise()));
 #if defined NC_NOCRACKLE
-    hiss = crackle = 0.0f;                       /* (a test: clicks of our own, not the record's) */
+    hiss = crackle = rr_hiss = 0.0f;             /* (a test: clicks of our own, not the record's) */
 #endif
 #if defined NC_DRYTEST
     tape_wow = tape_wow_r = 0.0f;                /* (a test: the loops' exactness without the wow) */
     wet = 0.0f;
     t_rd = 0.0f;
-    hiss = crackle = 0.0f;
+    hiss = crackle = rr_hiss = 0.0f;
 #endif
     mur_ph += 0.13f * (float)n / SR;             /* the murmur's swell */
     if (mur_ph >= 1.0f)
@@ -4462,6 +4466,10 @@ static void chunk(float *l, float *r, uint32_t n)
             rum += 0.002f * (noise() - rum);
             hiss_lp += 0.5f * (nz - hiss_lp);
             x = (crk_s + rum * 0.6f) * crackle + (nz - hiss_lp) * hiss;
+            if (rr_hiss > 0.0f) {
+                rr_lp += 0.35f * (nz - rr_lp);   /* (~3 kHz) */
+                x += rr_lp * rr_hiss;
+            }
         }
         if (wd != 1.0f) {                        /* the width (ENV) */
             float m = 0.5f * (ol + or_), sd = 0.5f * (ol - or_) * wd;
