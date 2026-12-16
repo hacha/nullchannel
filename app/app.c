@@ -868,6 +868,7 @@ static void draw(uint32_t now)
     p.stuck = nc_stuck;
     p.stuck_ms = nc_stuck ? now - stuck_since : 0u;
     p.t = nc_stuck ? stuck_t0 + p.stuck_ms % 500u : pc.t;
+    p.now = now;
     look_make(&lk, now);
     roll = (roll + kf.roll) % 240;               /* (a key's mark: rolling) */
     p.prog = nc_as(nc_hour(ui.ch, ui.prog)) * 3 + nc_place(ui.ch, ui.prog);   /* (as numbered when a channel had three

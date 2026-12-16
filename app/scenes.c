@@ -233,7 +233,7 @@ static void jp_shadow(int id, int32_t x, int32_t base, uint32_t c)   /* the set'
 /* ------------------------------------------------------------- scenes --- */
 /* each draws the whole picture; the band clips. t: the picture's time, ms; prog: the programme; s: the hidden state */
 typedef struct {
-    uint32_t t;
+    uint32_t t, now;                             /* (now: the set's, as the morning's clock in the corner keeps) */
     int prog, hour, stuck;                       /* hour: the programme's (0 as drawn, 1 night, 2 morning, 3 the
                                                   * broadcast's end) */
     float lv, lv_frac, lv_mid, lv_sc;            /* the sound's level lately, 0..1 (eased); how far the chart
@@ -293,9 +293,13 @@ static void stars(uint32_t t)
 }
 /* the morning: a clock in the corner, as the morning's programmes keep (from a little before seven, the
  * programme's own; a minute a minute) */
+static uint32_t morning_min(int place, uint32_t now)   /* (its minute of the day) */
+{
+    return 6u * 60u + 52u + (uint32_t)place * 23u + now / 60000u;
+}
 static void morning_clock(int place, uint32_t now)   /* (place: its kind's in the channel) */
 {
-    uint32_t m = 6u * 60u + 52u + (uint32_t)place * 23u + now / 60000u, hh = m / 60u % 12u, mm = m % 60u;
+    uint32_t m = morning_min(place, now), hh = m / 60u % 12u, mm = m % 60u;
     int32_t x, i, w = 5 + 2 * 11 + (hh >= 10u || !hh ? 2 * 11 : 11);   /* (each figure given the widest's room:
                                                   * the plate still from minute to minute) */
     hh = hh ? hh : 12u;
@@ -2778,9 +2782,11 @@ static uint32_t cc_mono(int32_t v, int hr)        /* (the cameras' green-grey, 0
 static void pic_cctv(const pic_t *p)
 {
     static const char *const CAM[4] = {"CAM1", "CAM2", "CAM3", "CAM4"};
-    static const uint8_t HR0[4] = {23, 2, 6, 4};
+    static const uint8_t HR0[4] = {23, 2, 0, 4};
     const int hr = p->hour & 3;
     uint32_t cyc = p->t % 40000u, sec = p->t / 1000u + 13u * 60u;
+    if (hr == 2)                                 /* (the morning: the time the clock in the corner says) */
+        sec = morning_min(5, p->now) * 60u + p->now / 1000u % 60u;
     float op = cyc < 20000u ? 0.0f : cyc < 21500u ? (float)(cyc - 20000u) / 1500.0f : cyc < 26000u ? 1.0f
              : cyc < 27500u ? 1.0f - (float)(cyc - 26000u) / 1500.0f : 0.0f;
     char ts[9];
@@ -2847,8 +2853,8 @@ static void pic_cctv(const pic_t *p)
         y = (int32_t)((p->t / 30u + (uint32_t)v * 37u) % 118u);   /* a line of interference rolling down */
         rect(x0, y0 + y, 118, 2, 0xffffffu, 36);
         cv_text(x0 + 4, y0 + 4, &FONT_XS, CAM[v], RGB(220, 236, 222));
-        ts[0] = (char)('0' + HR0[hr] / 10);
-        ts[1] = (char)('0' + HR0[hr] % 10);
+        ts[0] = (char)('0' + (HR0[hr] + sec / 3600u) % 24u / 10u);
+        ts[1] = (char)('0' + (HR0[hr] + sec / 3600u) % 24u % 10u);
         ts[2] = ':';
         ts[3] = (char)('0' + sec / 600u % 6u);
         ts[4] = (char)('0' + sec / 60u % 10u);
