@@ -161,9 +161,9 @@ Some pictures answer the sound. Bells sparkle, and the elevator (CH 09, programm
 
 **CH 02.** A big room that echoes.
 
-1. こだまの部屋・歌 (The echoing room: voice)
-2. こだまの部屋・サックス (The echoing room: sax)
-3. こだまの部屋・エレピ (The echoing room: electric piano)
+1. 合わせ鏡の画面 (A screen between two mirrors)
+2. ゴーストの出る夜景 (A night view with ghosts)
+3. アーチの奥の夕方 (The evening beyond the arches)
 4. 逆回しのこだま (The echo reversed)
 5. 壁の向こうの部屋の歌 (The song in the room beyond the wall)
 
@@ -185,8 +185,8 @@ Some pictures answer the sound. Bells sparkle, and the elevator (CH 09, programm
 
 **CH 09.** A shopping mall with no one in it.
 
-1. 遠くの店 (The distant shop)
-2. エスカレーター (Escalator)
+1. たどり着けない店 (The shop you never reach)
+2. 誰も乗らないエスカレーター (The escalator no one rides)
 3. エレベーター (Elevator)
 4. 閉店後の駐車場の屋上 (The roof of the car park after closing)
 5. 噴水だけが動いている吹き抜け (An atrium where only the fountain moves)
