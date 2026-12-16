@@ -15,7 +15,7 @@
 #define NC_NHOUR 5
 #define NC_RERUN 4                       /* the rerun: the records as written again, off a worn tape */
 #define NC_PROGS_MAX (NC_NHOUR * NC_KMAX)
-#define NC_NKIND 34                      /* kinds in all (a picture each) */
+#define NC_NKIND 35                      /* kinds in all (a picture each) */
 extern const uint8_t nc_kn[NC_NCH];      /* a channel's kinds */
 extern const uint8_t nc_kind_of[NC_NCH][NC_KMAX];   /* and which, in PRESET's order within an hour */
 static inline int nc_progs(int ch) { return NC_NHOUR * nc_kn[ch]; }

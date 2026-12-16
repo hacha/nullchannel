@@ -2861,6 +2861,70 @@ static void pic_cctv(const pic_t *p)
     if (p->t / 600u % 2u)                        /* recording */
         ellipse_fill(108, 9, 3, 3, 0xff3030u, 256);
 }
+/* CH 02 (6): the pool under the skylight. An indoor pool from its end: the tiled walls, the skylight's light coming
+ * down in shafts, the lanes' ropes running away, the water's light wavering on the far wall; an empty lifeguard's
+ * chair. Night: the skylight dark, the pool lit from under the water; morning: the sun strong; the broadcast's end:
+ * the water dark, only the exit's green */
+static void pic_pool(const pic_t *p)
+{
+    static const uint32_t WALL[4] = {0x9cc4d4u, 0x2a3a5au, 0xc8e0e8u, 0x141a24u};
+    static const uint32_t WATER[4][2] = {{0x58c8d8u, 0x1e8aa8u}, {0x3ad8f0u, 0x0e4a78u}, {0x7ae0e8u, 0x2aa0c0u},
+                                         {0x0e2230u, 0x060c14u}};
+    const int hr = p->hour & 3, off = hr == 3;
+    const float t = (float)p->t * 0.001f;
+    const int32_t fy = 112;                      /* the far edge of the water */
+    int32_t y, k, x;
+    uint32_t sky = hr == 1 || off ? 0x0a1028u : hr == 2 ? 0xfffcf0u : 0xd8eef8u;
+    for (y = 0; y < 34; y++)                     /* the roof, its skylight */
+        hspan(0, W, y, lerpc(WALL[hr], 0x000000u, 60), 256);
+    for (k = 0; k < 4; k++)
+        rect(28 + k * 48, 6, 40, 22, sky, 256);
+    for (y = 34; y < fy; y++)                    /* the walls, tiled */
+        hspan(0, W, y, (y - 34) % 6 == 5 ? lerpc(WALL[hr], 0x000000u, 40) : WALL[hr], 256);
+    for (x = 3; x < W; x += 6)
+        rect(x, 34, 1, fy - 34, lerpc(WALL[hr], 0x000000u, 40), 256);
+    if (!off)                                    /* the water's light on the far wall, wavering */
+        for (y = 50; y < fy; y += 3) {
+            int32_t o = (int32_t)(10.0f * fm_sinf((float)y * 0.21f + t * 1.3f));
+            for (x = -20 + o + (y % 2) * 14; x < W; x += 28)
+                hspan(x, x + 9 + (int32_t)(4.0f * fm_sinf((float)x * 0.1f + t)), y,
+                      hr == 1 ? 0x6ae8ffu : 0xffffffu, hr == 1 ? 80 : 90);
+        }
+    for (y = fy; y < H; y++) {                   /* the water: the near end deep */
+        int32_t w = 60 + (y - fy) * 150 / (H - fy);
+        hspan(0, W, y, lerpc(WALL[hr], 0x000000u, 30), 256);   /* (its side, the floor) */
+        hspan(120 - w, 120 + w, y, lerpc(WATER[hr][0], WATER[hr][1], (y - fy) * 256 / (H - fy)), 256);
+        if (!off && (y & 1))                     /* (its surface, glinting) */
+            hspan(120 - w + (int32_t)(6.0f * fm_sinf((float)y * 0.5f + t * 2.0f)) + w / 2,
+                  120 - w + (int32_t)(6.0f * fm_sinf((float)y * 0.5f + t * 2.0f)) + w / 2 + w / 3, y, 0xffffffu,
+                  hr == 1 ? 50 : 60);
+    }
+    for (k = 1; k < 5; k++) {                    /* the lanes' ropes, running away */
+        float xf = 60.0f + (float)k * 24.0f, xn = -30.0f + (float)k * 60.0f;
+        line_a(xf, (float)fy, xn, (float)H, off ? 0x1a2430u : 0xe8f4ffu, 200);
+        line_a(xf + 1.0f, (float)fy, xn + 2.0f, (float)H, off ? 0x1a2430u : 0xff6a7au, 120);
+    }
+    if (!off && hr != 1)                         /* the skylight's light coming down */
+        for (k = 0; k < 4; k++)
+            for (y = 28; y < 200; y += 2) {
+                int32_t x0 = 28 + k * 48 + (y - 28) / 4, w = 40 + (y - 28) / 6;
+                hspan(x0, x0 + w, y, 0xffffffu, hr == 2 ? 30 : 22);
+            }
+    rect(196, 70, 3, 52, lerpc(WALL[hr], 0x000000u, 160), 256);   /* the lifeguard's chair, empty */
+    rect(214, 70, 3, 52, lerpc(WALL[hr], 0x000000u, 160), 256);
+    rect(194, 66, 25, 4, lerpc(WALL[hr], 0x000000u, 160), 256);
+    rect(196, 52, 21, 3, lerpc(WALL[hr], 0x000000u, 140), 256);
+    rect(196, 52, 2, 14, lerpc(WALL[hr], 0x000000u, 140), 256);
+    rect(215, 52, 2, 14, lerpc(WALL[hr], 0x000000u, 140), 256);
+    ellipse_fill(40, 52, 7, 7, lerpc(WALL[hr], 0xffffffu, 120), 256);   /* the clock */
+    ellipse(40.0f, 52.0f, 7.0f, 7.0f, lerpc(WALL[hr], 0x000000u, 160), 256);
+    line_a(40.0f, 52.0f, 40.0f + 4.0f * fm_sinf(t * 0.01f), 52.0f - 4.0f * fm_cosf(t * 0.01f), 0x202020u, 256);
+    line_a(40.0f, 52.0f, 40.0f + 5.5f * fm_sinf(t * 0.12f), 52.0f - 5.5f * fm_cosf(t * 0.12f), 0x202020u, 256);
+    if (off) {                                   /* only the exit's sign */
+        rect(14, 74, 22, 10, 0x2ad070u, 220);
+        rect(17, 76, 4, 6, 0xe8fff0u, 230);
+    }
+}
 /* the eye-catch (OCT): a card between, then the programme. Flat shapes, near, nothing far off: not a programme */
 static void ec_sun(uint32_t ms)                  /* a sun of bands on a pink sky, its bands rising */
 {

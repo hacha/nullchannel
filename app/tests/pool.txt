@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# CH 02's sixth kind, the pool under the skylight: programmes 26-30 (after the 25, as the other sixth kinds).
+# PRESET goes round thirty on CH 02; its notes, nothing not finite
+tap GLO
+turn K1 -20 12
+turn K2 -20 12
+tap GLO
+wait 3000
+turn ALGO -1
+wait 4000
+expect ch 4
+expect prog 0
+turn PRESET -5
+wait 600
+expect prog 25
+mark
+wait 20000
+expect notes > 40
+expect nonfinite 0
+turn PRESET 3
+wait 600
+expect prog 28
+wait 15000
+expect nonfinite 0
+turn PRESET 2
+wait 600
+expect prog 0
+turn PRESET -1
+wait 600
+expect prog 29
