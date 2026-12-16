@@ -1264,6 +1264,11 @@ static uint32_t first_until;                     /* tuned in, something first: t
 static uint8_t cm_id;                            /* (what plays: 0 a commercial, 1 the night's station name, 2 the
                                                   * eye-catch's sting) */
 static float jb_g = 0.9f;                        /* the set's sounds' level (a commercial's: as a record's) */
+#define JB_LP_HZ 2400.0f                         /* the set's speaker: its highs taken down after its band (two
+                                                  * poles; its bells were sharp beside the records) */
+#define JB_MAKEUP 1.1f                           /* (its level made up for what that takes: 0.8 dB, as loud as it was
+                                                  * for the most of them, the sharpest a little under) */
+static float jb_k, jb_l1, jb_l2;
 static float cm_g;                               /* (the level it takes when the commercial begins) */
 static uint32_t cm_from;                         /* when it begins: the set's speaker widens then, not before (a
                                                   * jingle's fragment before it stays as it was) */
@@ -3784,6 +3789,8 @@ void nc_init(void)
         P[i] = Q[i] = nc_param_def[i];
     svf_set(&st_bp, 2600.0f, 0.35f);
     svf_set(&jb_bp, 1800.0f, 1.4f);
+    jb_k = 1.0f - fm_expf(-FM_TWO_PI * JB_LP_HZ / SR);
+    jb_l1 = jb_l2 = 0.0f;
     svf_set(&mur_bp, 650.0f, 0.7f);
     svf_set(&wd_bp, 420.0f, 0.6f);
     svf_set(&ft_bp, 900.0f, 0.5f);
@@ -4397,7 +4404,9 @@ static void chunk(float *l, float *r, uint32_t n)
                 }
                 gw *= g_ec;
             }
-            st += svf_bp(&jb_bp, jb[j]) * (jb_g0 == jb_g ? jb_g : jb_g0 + (jb_g - jb_g0) * (float)j / (float)n);
+            jb_l1 += jb_k * (svf_bp(&jb_bp, jb[j]) - jb_l1);
+            jb_l2 += jb_k * (jb_l1 - jb_l2);
+            st += jb_l2 * JB_MAKEUP * (jb_g0 == jb_g ? jb_g : jb_g0 + (jb_g - jb_g0) * (float)j / (float)n);
             out_l = (nw_l2 * gw + st) * g_out * 0.7f;
             out_r = (nw_r2 * gw + st) * g_out * 0.7f;
         }
