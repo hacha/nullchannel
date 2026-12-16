@@ -146,7 +146,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 void app_panic(void) { nc_mute(1); }
 
 /* --------------------------------------------------------------- the set --- */
-#define EC_NKIND 8u                              /* the eye-catch's cards (scenes.c) */
+#define EC_NKIND 11u                             /* the eye-catch's cards (scenes.c) */
 static struct {
     int ch, prog, on;
     float s[4];                                  /* the hidden state */
@@ -830,9 +830,10 @@ static void look_make(look_t *lk, uint32_t now)
 static uint32_t draw_ms;
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
 #include <time.h>
-static double dr_ns[NC_NCH * NC_PROGS_MAX + 7];         /* (after the programmes: the commercials' three, the station's
-                                                  * name, the test card, the weak signal, the weather) */
-static uint32_t dr_n[NC_NCH * NC_PROGS_MAX + 7];
+static double dr_ns[NC_NCH * NC_PROGS_MAX + 7 + EC_NKIND];   /* (after the programmes: the commercials' three, the
+                                                  * station's name, the test card, the weak signal, the weather;
+                                                  * the eye-catch's cards) */
+static uint32_t dr_n[NC_NCH * NC_PROGS_MAX + 7 + EC_NKIND];
 #endif
 static void draw(uint32_t now)
 {
@@ -1336,8 +1337,8 @@ void app_frame(void)
         clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t1);   /* (the drawing's time on the host, by programme: drawstats) */
         if (ui.on && !ui.boot_until && !nc_static) {
             const int X0 = NC_NCH * NC_PROGS_MAX;
-            int k = pc.cm_at ? X0 + (pc.cm_kind == 3 ? 6 : pc.cm_kind) : pc.id_at ? X0 + 3 : pc.card > 0.0f ? X0 + 4 :
-                    nc_weak > 0.01f ? X0 + 5 : ui.ch * NC_PROGS_MAX + ui.prog;
+            int k = now < ui.ec_until ? X0 + 7 + ui.ec_kind : pc.cm_at ? X0 + (pc.cm_kind == 3 ? 6 : pc.cm_kind) :
+                    pc.id_at ? X0 + 3 : pc.card > 0.0f ? X0 + 4 : nc_weak > 0.01f ? X0 + 5 : ui.ch * NC_PROGS_MAX + ui.prog;
             dr_ns[k] += (double)(t1.tv_sec - t0.tv_sec) * 1e9 + (double)(t1.tv_nsec - t0.tv_nsec);
             dr_n[k]++;
         }
@@ -1556,12 +1557,15 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         int k;
         static const char *const X[7] = {"cm pedestal", "cm sphere", "cm window", "station name", "test card",
                                          "weak signal", "weather"};
-        for (k = 0; k < NC_NCH * NC_PROGS_MAX + 7; k++)
+        for (k = 0; k < NC_NCH * NC_PROGS_MAX + 7 + (int)EC_NKIND; k++)
             if (dr_n[k] && k < NC_NCH * NC_PROGS_MAX)
                 printf("draw ch %d prog %2d: %6.0f us over %u\n", k / NC_PROGS_MAX, k % NC_PROGS_MAX, dr_ns[k] / dr_n[k] / 1000.0,
                        dr_n[k]);
-            else if (dr_n[k])
+            else if (dr_n[k] && k < NC_NCH * NC_PROGS_MAX + 7)
                 printf("draw %s: %6.0f us over %u\n", X[k - NC_NCH * NC_PROGS_MAX], dr_ns[k] / dr_n[k] / 1000.0, dr_n[k]);
+            else if (dr_n[k])
+                printf("draw eye-catch %d: %6.0f us over %u\n", k - NC_NCH * NC_PROGS_MAX - 7, dr_ns[k] / dr_n[k] / 1000.0,
+                       dr_n[k]);
 #endif
         return 1;
     }

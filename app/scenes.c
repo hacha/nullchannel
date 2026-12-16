@@ -2728,10 +2728,162 @@ static void ec_globe(uint32_t ms)                /* a globe of lines turning, on
     jp_mid(JP_TITLE, 121, 221, 0xffffffu, cm_in(ms, 250u, 400u));
     jp_mid(JP_TITLE, 120, 220, 0x1a3f6au, cm_in(ms, 250u, 400u));
 }
+static void ec_column(uint32_t ms)              /* a column on a chequered floor, clouds going by behind */
+{
+    static const uint32_t SKY = 0xffd2eau;
+    int32_t y, k, x, a;
+    for (y = 0; y < 146; y++)
+        hspan(0, W, y, grad3(y, 0, 146, 0x9fd8ffu, 0xd6e2ffu, SKY), 256);
+    for (k = 0; k < 2; k++) {                    /* the clouds, slow */
+        int32_t cx = (int32_t)((ms * (uint32_t)(10 + 8 * k) / 1000u + (uint32_t)(150 * k) + 40u) % 340u) - 60,
+                cy = 52 + 40 * k;
+        ellipse_fill(cx, cy, 28, 9, 0xffffffu, 230);
+        ellipse_fill(cx + 20, cy - 6, 18, 9, 0xffffffu, 230);
+        ellipse_fill(cx - 18, cy + 2, 16, 6, 0xffffffu, 230);
+    }
+    for (y = 146; y < H; y++) {                  /* the floor: its squares nearer down the screen, coming on slowly
+                                                  * (far off, the sky's haze over them) */
+        int32_t dy = y - 144, m, iz, mist = dy >= 40 ? 0 : (40 - dy) * 256 / 40;
+        float w = (float)dy * 0.55f, q = 30.0f / (float)dy + (float)ms * 0.0006f;
+        iz = (int32_t)q;
+        for (m = -(int32_t)(120.0f / w) - 1; 120.0f + (float)m * w < (float)W; m++) {
+            int32_t x0 = (int32_t)(120.0f + (float)m * w), x1 = (int32_t)(120.0f + (float)(m + 1) * w);
+            uint32_t c = (m + iz) & 1 ? 0x6a5ad0u : 0xf4f0ffu;
+            hspan(x0 < 0 ? 0 : x0, x1 > W ? W : x1, y, lerpc(c, SKY, mist), 256);
+        }
+    }
+    ellipse_fill(134, 172, 40, 5, 0x2a1a5au, 90);   /* its shadow */
+    for (x = 103; x < 137; x++) {                /* the shaft: round, lit from the right, fluted */
+        float n = (float)(x - 120) / 17.0f;
+        int32_t l = 150 + (int32_t)(90.0f * n), g = (x - 103) % 6 == 0 ? 40 : 0;
+        rect(x, 58, 1, 102, lerpc(0x8a7aa8u, 0xfff8f0u, l - g < 0 ? 0 : l - g > 256 ? 256 : l - g), 256);
+    }
+    rect(100, 51, 40, 7, 0xf4eee8u, 256);        /* the capital: its cushion, its slab, its scrolls */
+    rect(96, 45, 48, 6, 0xfff8f0u, 256);
+    rect(96, 50, 48, 1, 0xb8a8c8u, 256);
+    for (k = 0; k < 2; k++) {
+        int32_t vx = k ? 141 : 99;
+        ellipse_fill(vx, 58, 8, 8, 0xfff8f0u, 256);
+        ellipse((float)vx, 58.0f, 8.0f, 8.0f, 0xa898c0u, 256);
+        ellipse((float)vx + (k ? -1.0f : 1.0f), 58.0f, 5.0f, 5.0f, 0xa898c0u, 200);
+        ellipse((float)vx + (k ? -2.0f : 2.0f), 58.0f, 2.0f, 2.0f, 0xa898c0u, 160);
+    }
+    rect(98, 160, 44, 6, 0xf4eee8u, 256);        /* the base, its plinth */
+    rect(94, 166, 52, 8, 0xe2d8e8u, 256);
+    rect(94, 173, 52, 1, 0x8a7aa8u, 256);
+    a = cm_in(ms, 250u, 400u);
+    if (a) {
+        jp_mid(JP_TITLE, 121, 223, 0x2a1a5au, a);
+        jp_mid(JP_TITLE, 120, 222, 0xffffffu, a);
+    }
+}
+static void ec_pool(uint32_t ms)                 /* a pool at night from above: the light's net on its floor, a ring
+                                                  * drifting, a ladder, neon round its edge */
+{
+    int32_t y, i, k, a;
+    float t = (float)ms * 0.001f, fx = 92.0f + 10.0f * fm_sinf(t * 0.8f), fy = 112.0f + 6.0f * fm_sinf(t * 0.6f);
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0x221a48u, 0x1a1438u, 0x120e28u), 256);
+    for (i = 0; i < W; i += 20)                  /* (the deck's tiles) */
+        rect(i, 0, 1, H, 0x8a7ad8u, 24);
+    for (y = 10; y < H; y += 20)
+        hspan(0, W, y, 0x8a7ad8u, 24);
+    for (k = 0; k < 3; k++) {                    /* the neon's glow, the neon, the coping: rims, each inside the last */
+        int32_t e = 24 + 2 * k, w = 192 - 4 * k, h = 162 - 4 * k, th = k == 2 ? 4 : 2, al = k == 0 ? 60 : k == 1 ? 220 : 256;
+        uint32_t c = k == 2 ? 0xd8d0e8u : 0xff4fd0u;
+        rect(e, e + 10, w, th, c, al);
+        rect(e, e + 10 + h - th, w, th, c, al);
+        rect(e, e + 10 + th, th, h - 2 * th, c, al);
+        rect(e + w - th, e + 10 + th, th, h - 2 * th, c, al);
+    }
+    for (y = 42; y < 188; y++)                   /* the water */
+        hspan(32, 208, y, grad3(y, 42, 188, 0x3ae0e8u, 0x22a8dcu, 0x1a62b8u), 256);
+    ellipse_fill(120, 178, 44, 14, 0x9ff8ffu, 36);   /* (the lamp in its wall, its light) */
+    ellipse_fill(120, 185, 9, 3, 0xe8ffffu, 230);
+    ellipse_fill((int32_t)fx + 8, (int32_t)fy + 10, 19, 17, 0x0a2a6au, 60);   /* the ring's shadow below */
+    for (k = 0; k < 6; k++) {                    /* the light's net: wavy lines both ways, moving */
+        float b = 54.0f + (float)k * 24.0f, px = 32.0f, py = b + 5.0f * fm_sinf(t * 1.6f + (float)k * 1.3f);
+        float qx = 44.0f + (float)k * 30.0f, qy = 42.0f, qq = qx + 5.0f * fm_sinf(t * 1.3f + (float)k * 0.9f);
+        for (i = 1; i <= 16; i++) {
+            float x = 32.0f + (float)i * 11.0f, yy = b + 5.0f * fm_sinf(x * 0.07f + t * 1.6f + (float)k * 1.3f) +
+                                                   3.0f * fm_sinf(x * 0.13f - t * 1.1f + (float)k);
+            float y2 = 42.0f + (float)i * 9.125f, xx = qx + 5.0f * fm_sinf(y2 * 0.08f + t * 1.3f + (float)k * 0.9f) +
+                                                     3.0f * fm_sinf(y2 * 0.12f - t * 0.9f + (float)k * 2.0f);
+            line_a(px, py, x, yy, 0xd8ffffu, 120);
+            line_a(qq, qy, xx, y2, 0xd8ffffu, 120);
+            px = x;
+            py = yy;
+            qq = xx;
+            qy = y2;
+        }
+    }
+    for (k = 13; k <= 19; k++)                   /* the ring, its shine */
+        ellipse(fx, fy, (float)k, (float)k, k == 13 || k == 19 ? 0xd84f98u : 0xff8ac4u, 256);
+    ellipse(fx - 2.0f, fy - 2.0f, 16.0f, 16.0f, 0xffd8ecu, 90);
+    for (k = 0; k < 2; k++) {                    /* the ladder: its rails over the edge, its steps */
+        float lx = 172.0f + 22.0f * (float)k;
+        quad(lx, 30.0f, lx, 44.0f, lx, 70.0f, 1, 0xe8f0ffu, 256);
+    }
+    for (k = 0; k < 2; k++)
+        rect(172, 52 + 14 * k, 23, 2, 0xc8d8f0u, 200);
+    a = cm_in(ms, 250u, 400u);
+    if (a) {
+        jp_mid(JP_TITLE, 121, 224, 0xff4fd0u, a);
+        jp_mid(JP_TITLE, 120, 223, 0xffffffu, a);
+    }
+}
+static void frond(float x0, float y0, float cx, float cy, float x1, float y1, float len)   /* a palm frond's shadow:
+                                                  * its rib, its leaves both sides, drooping, shorter to the tip */
+{
+    int32_t i, k;
+    quad(x0, y0, cx, cy, x1, y1, 1, 0x3a2a5au, 90);
+    for (i = 2; i < 24; i++) {
+        float t = (float)i / 24.0f, u = 1.0f - t, bx = u * u * x0 + 2.0f * u * t * cx + t * t * x1,
+              by = u * u * y0 + 2.0f * u * t * cy + t * t * y1, tx = 2.0f * u * (cx - x0) + 2.0f * t * (x1 - cx),
+              ty = 2.0f * u * (cy - y0) + 2.0f * t * (y1 - cy), n = fm_sqrtf(tx * tx + ty * ty) + 0.001f,
+              l = len * (1.0f - 0.65f * t) * (i & 1 ? 0.85f : 1.0f);
+        tx /= n;
+        ty /= n;
+        for (k = -1; k <= 1; k += 2) {
+            float dx = 0.5f * tx - (float)k * ty, dy = 0.5f * ty + (float)k * tx, m = fm_sqrtf(dx * dx + dy * dy);
+            dx /= m;
+            dy /= m;
+            quad(bx, by, bx + dx * l * 0.5f, by + dy * l * 0.5f + l * 0.05f, bx + dx * l, by + dy * l + l * 0.45f, 1, 0x3a2a5au,
+                 60);
+        }
+    }
+}
+static void ec_blinds(uint32_t ms)               /* a wall in the late afternoon: the sun through the blinds in bars,
+                                                  * a palm's shadow swaying over them */
+{
+    int32_t y, k, a;
+    float t = (float)ms * 0.001f, ph = t * 4.0f, sw = 0.05f * fm_sinf(t * 1.7f);
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, grad3(y, 0, H, 0x7a6aa8u, 0x9a7eb4u, 0xc094acu), 256);
+    for (y = 18; y < 196; y++) {                 /* the window's light, slanting down the wall, in bars */
+        float xl = 36.0f + 0.5f * (float)(y - 18), xr = xl + 128.0f;
+        for (k = -2; k < 20; k++) {              /* (lit where y - x/4 + ph falls in a slat's gap) */
+            float x0 = ((float)y + ph - (float)k * 18.0f - 10.0f) * 4.0f, x1 = x0 + 40.0f;
+            if (x0 < xl)
+                x0 = xl;
+            if (x1 > xr)
+                x1 = xr;
+            if (x1 > x0)
+                hspan((int32_t)x0, (int32_t)x1, y, 0xffd08au, 150);
+        }
+    }
+    frond(-10.0f, 176.0f, 60.0f, 104.0f, 156.0f, 118.0f + 10.0f * sw, 36.0f);   /* the palm's shadow: two fronds */
+    frond(-6.0f, 236.0f, 40.0f, 168.0f, 116.0f + 8.0f * sw, 150.0f, 28.0f);
+    a = cm_in(ms, 250u, 400u);
+    if (a) {
+        jp_mid(JP_TITLE, 121, 223, 0xffe0b0u, a);
+        jp_mid(JP_TITLE, 120, 222, 0x3a2a5au, a);
+    }
+}
 static void pic_catch(uint32_t ms, int kind)
 {
     static void (*const EC[EC_NKIND])(uint32_t) = {ec_sun, ec_shapes, ec_window, ec_tape, ec_nest, ec_wait, ec_moon,
-                                                   ec_globe};
+                                                   ec_globe, ec_column, ec_pool, ec_blinds};
     EC[kind % EC_NKIND](ms);
 }
 

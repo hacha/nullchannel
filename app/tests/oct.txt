@@ -2,7 +2,7 @@
 # Copyright (C) 2026 hacha
 # OCT+: a channel and a programme by chance; OCT-: another programme of this channel. An eye-catch first (a card, a
 # sting through the set, the record's sound shut meanwhile; no static, nothing of the hour's), then the programme, its
-# number shown. Again during the card: from its start. Eight cards, never the same twice running
+# number shown. Again during the card: from its start. Eleven cards, never the same twice running
 # (The whim is put to none first, as it was before it started on: the programmes and the card picked by chance are those
 # of that start; measured again after GLO was opened and closed, and again when a channel came to have
 # twenty-five programmes, the rerun's five after the broadcast's end.)
@@ -95,8 +95,29 @@ expect ec_kind 7
 expect ec 1
 wait 1400
 expect ec 0
+ec 8
+tap OCT+
+wait 1300
+expect ec_kind 8
+expect ec 1
+wait 1400
+expect ec 0
+ec 9
+tap OCT+
+wait 1300
+expect ec_kind 9
+expect ec 1
+wait 1400
+expect ec 0
+ec 10
+tap OCT+
+wait 1300
+expect ec_kind 10
+expect ec 1
+wait 1400
+expect ec 0
 mark
 tap OCT-
 wait 100
-expect ec_kind 0
+expect ec_kind 8
 expect nonfinite 0
