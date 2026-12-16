@@ -2441,48 +2441,97 @@ static float fm_est(const fsec_t *s, float bar_s)   /* a section's length (s), a
         win *= 0.8333f;
     return win * (float)s->passes;
 }
-static void fm_make(uint32_t seed, float bar_s, float secs)   /* the record's plan */
+static void fm_sec_set(fsec_t *s, int kind, int w, int cut, int passes)
 {
-    static const uint8_t WT[3] = {3, 2, 2};      /* (the plain bars before a long one, a short one, the threes) */
+    s->kind = (uint8_t)kind;
+    s->w = (uint8_t)w;
+    s->cut = (uint8_t)cut;
+    s->passes = (uint8_t)passes;
+    s->gap = 0;
+}
+static int fm_plan(int kind, int k)              /* the other records of CH 03: each its own way of being cut (the
+                                                  * song's below); their sections, the close's chance. Returns how many */
+{
+    fsec_t *s = fm_sec;
+    int n = 0, i;
+    fm_sec_set(&fm_stut, FM_STUT, 1, 13, 8 + fm_irand(5));
+    if (kind == ST_DISC) {                       /* a record that skips: a bar caught early and round and round, a long
+                                                  * one, then a skip and the threes in either order; it mostly ends
+                                                  * skipping */
+        fm_sec_set(&s[n], FM_SHORT, 1, 0, 6 + fm_irand(4));
+        s[n++].gap = 8;
+        fm_sec_set(&s[n++], FM_LONG, k, 0, 2);
+        i = fm_irand(2);
+        fm_sec_set(&s[n + i], FM_STUT, 1, 13, 6 + fm_irand(4));
+        fm_sec_set(&s[n + 1 - i], FM_THREE, 2, 8, 8 + fm_irand(5));
+        n += 2;
+        fm_close = fm_frand() < 0.7f;
+    } else if (kind == ST_DRIVE) {               /* the road: a long one many times round, the lamps (a short one), the
+                                                  * long one again; no close, it runs on to its end */
+        fm_sec_set(&s[n], FM_LONG, k, 0, k == 8 ? 3 : 3 + fm_irand(2));   /* (eight bars: three times, the most) */
+        s[n++].gap = (uint8_t)(8 + 8 * fm_irand(2));
+        fm_sec_set(&s[n++], FM_SHORT, 2, 0, 4 + fm_irand(3));
+        i = fm_frand() < 0.5f ? 0 : 16;          /* (whole, or a bar short) */
+        fm_sec_set(&s[n++], FM_LONG, k, i, 2 + fm_irand(2));
+        fm_close = 0;
+    } else {                                     /* by the water: long ones like the swell (dragged more often, as the
+                                                  * tape sags), a short one between; seldom a close */
+        fm_sec_set(&s[n], FM_LONG, k, 0, 2 + (fm_frand() < 0.4f));
+        s[n++].gap = (uint8_t)(8 + 8 * fm_irand(2));
+        fm_sec_set(&s[n++], FM_SHORT, 2, 0, 4 + fm_irand(3));
+        fm_sec_set(&s[n++], FM_LONG, k, fm_frand() < 0.6f ? 16 : 8, 2);
+        fm_close = fm_frand() < 0.25f;
+    }
+    return n;
+}
+static void fm_make(uint32_t seed, float bar_s, float secs, int kind)   /* the record's plan */
+{
+    static const uint8_t WT[4] = {3, 2, 2, 2};   /* (the plain bars before a long one, a short one, the threes,
+                                                  * a skip) */
     fsec_t *s = fm_sec;
     int n = 0, i, k = 8.0f * bar_s > 28.0f ? 4 : 8, three, pb, ws = 1;
     float used = 0.0f, avail;
     fm_r = seed * 2654435761u ^ 0x2545f491u;
     fm_i = fm_from = fm_closed = 0;
     fm_cur = -1;
-    s[n].kind = FM_LONG;                         /* on the first chorus, or the second */
-    s[n].w = (uint8_t)k;
-    s[n].cut = 0;
-    s[n].gap = (uint8_t)(8 + 8 * fm_irand(2));
-    s[n].passes = 2;
-    if (fm_frand() < 0.25f)
-        s[n].passes++;
-    n++;
-    s[n].kind = FM_LONG;                         /* again, short of its bars */
-    s[n].w = (uint8_t)k;
-    s[n].cut = fm_frand() < 0.7f ? 16 : 6;
-    s[n].passes = (uint8_t)(2 + (fm_frand() < 0.3f));
-    n++;
-    three = fm_irand(2);                         /* the short one and the threes, in either order */
-    for (i = 0; i < 2; i++, n++) {
-        int th = i == three;
-        s[n].kind = th ? FM_THREE : FM_SHORT;
-        s[n].w = 2;
-        s[n].cut = th ? 8 : 0;
-        s[n].passes = (uint8_t)(th ? 8 + fm_irand(5) : 5 + fm_irand(3));
+    if (kind != ST_SONG)
+        n = fm_plan(kind, k);
+    else {
+        s[n].kind = FM_LONG;                     /* on the first chorus, or the second */
+        s[n].w = (uint8_t)k;
+        s[n].cut = 0;
+        s[n].gap = (uint8_t)(8 + 8 * fm_irand(2));
+        s[n].passes = 2;
+        if (fm_frand() < 0.25f)
+            s[n].passes++;
+        n++;
+        s[n].kind = FM_LONG;                     /* again, short of its bars */
+        s[n].w = (uint8_t)k;
+        s[n].cut = fm_frand() < 0.7f ? 16 : 6;
+        s[n].passes = (uint8_t)(2 + (fm_frand() < 0.3f));
+        n++;
+        three = fm_irand(2);                     /* the short one and the threes, in either order */
+        for (i = 0; i < 2; i++, n++) {
+            int th = i == three;
+            s[n].kind = th ? FM_THREE : FM_SHORT;
+            s[n].w = 2;
+            s[n].cut = th ? 8 : 0;
+            s[n].passes = (uint8_t)(th ? 8 + fm_irand(5) : 5 + fm_irand(3));
+        }
+        fm_stut.kind = FM_STUT;
+        fm_stut.w = 1;
+        fm_stut.cut = 13;
+        fm_stut.gap = 0;
+        fm_stut.passes = (uint8_t)(8 + fm_irand(5));
+        fm_close = fm_frand() < 0.5f;            /* (the stutter to close: one record in two) */
     }
-    fm_stut.kind = FM_STUT;
-    fm_stut.w = 1;
-    fm_stut.cut = 13;
-    fm_stut.gap = 0;
-    fm_stut.passes = (uint8_t)(8 + fm_irand(5));
-    fm_close = fm_frand() < 0.5f;                /* (the stutter to close: one record in two) */
-    avail = secs - (float)(s[0].gap + 8) * bar_s - fm_est(&fm_stut, bar_s);   /* (eight plain bars before the close) */
+    avail = secs - (float)(s[0].gap + 8) * bar_s - (kind == ST_SONG || fm_close ? fm_est(&fm_stut, bar_s) : 0.0f);
+    /* (eight plain bars before the close) */
     for (i = 0; i < n; i++)
         used += fm_est(&s[i], bar_s);
-    while (n > 2 && used + 8.0f * bar_s * (float)(n - 1) > avail) {   /* a short record: the second long one goes,
-                                                  * then the last */
-        int d = n == 4 ? 1 : n - 1;
+    while (n > 2 && used + 8.0f * bar_s * (float)(n - 1) > avail) {   /* a short record: the song's second long one
+                                                  * goes, then the last (the others': the last) */
+        int d = kind == ST_SONG && n == 4 ? 1 : n - 1;
         used -= fm_est(&s[d], bar_s);
         for (i = d; i < n - 1; i++)
             s[i] = s[i + 1];
@@ -2527,7 +2576,8 @@ static int fm_due(uint32_t t0)                   /* a section from this bar? (fm
             fm_i++;
             continue;
         }
-        if (s->kind == FM_THREE && fm_frand() >= ch) {   /* (CHOP down: the threes the less often, none at 0) */
+        if ((s->kind == FM_THREE || s->kind == FM_STUT) && fm_frand() >= ch) {   /* (CHOP down: the threes and the
+                                                  * skips the less often, none at 0) */
             fm_i++;
             continue;
         }
@@ -2548,7 +2598,7 @@ static void fm_begin(uint32_t t0)                /* the section fm_cur from here
     pr_len = (uint32_t)(b4 * c.beat) & ~(BLK - 1u);
     pr_hl = (uint32_t)((float)pr_len * (s->kind == FM_STUT ? 0.6667f : 0.5f)) & ~(BLK - 1u);
     pr_drag = 0.0f;
-    if (s->kind == FM_LONG && fm_frand() < 0.6f * pmul(P[NC_P_DRAG], 1.6f))
+    if (s->kind == FM_LONG && fm_frand() < (st_kind == ST_WATER ? 0.9f : 0.6f) * pmul(P[NC_P_DRAG], 1.6f))
         pr_drag = 0.003f + 0.004f * fm_frand();
     pr_passes = s->passes + (s->kind <= FM_SHORT && S[1] > 0.6f ? 1 : 0);
     pr_t0 = t0;
@@ -3367,13 +3417,14 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     intro_bar = st_kind == ST_SONG ? 8 : 0;      /* a song that stays: its first verse heard as it is, the hand in
                                                   * from the chorus (a loop may start on it; a key still catches) */
     rec_end = when + (uint32_t)((180.0f + 180.0f * frand()) * SR);
-    fm_on = st_kind == ST_SONG && hour == 0;     /* (the form: CH 03's first, for now) */
+    fm_on = st_kind == ST_SONG || st_kind == ST_WATER || st_kind == ST_DISC || st_kind == ST_DRIVE;   /* (the form:
+                                                  * CH 03's, but for the dream, whose song breaks off by itself) */
     fm_cur = -1;
     fm_closed = 0;
     if (fm_on) {
         int k = nc_place(ch, prog), sd = k < 3 ? hour * 3 + k : 12 + (k - 3) * 4 + hour;
         fm_make((uint32_t)(ch * 100 + sd + 1) + 7919u * trk[rec_slot], 240.0f / (float)song.tempo / rate_now(),
-                (float)(rec_end - when) / SR);
+                (float)(rec_end - when) / SR, st_kind);
     }
     rec_next = 0;
     rec_ending = 0;

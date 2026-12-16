@@ -221,7 +221,12 @@ Without your touching anything, the set does the following. How often depends on
 - **Muffling.** A loop begins muffled, as if through a wall, and opens up.
 - **Songs ending.** After some minutes a song ends, and the next song of the same kind begins.
 
-On CH 03's programme 1 only, the loops come in an order set for each song. Long loops come first, then a short loop and a stretch cut three beats at a time. Some songs end on a fine stutter.
+On CH 03, the loops come in an order set for each song. Each kind of programme has its own order. Only 夢の中で思い出せない歌 (The song you can't recall in a dream) has none.
+
+- **ずっといる歌 (The song that stays).** Long loops come first, then a short loop and a stretch cut three beats at a time. Some songs end on a fine stutter.
+- **水面とイルカ (Water and dolphins).** A short loop comes between the long ones.
+- **回る円盤 (The turning disc).** It starts by repeating one bar over and over, like a skipping needle. It usually ends on a fine stutter.
+- **夜の高速道路 (The highway at night).** A long loop goes round many times. It never ends on a stutter.
 
 The picture follows the music. It runs at the music's speed, and when a loop repeats bars, the picture goes back too (a line of noise runs up the screen). It darkens when a song ends, and slips sideways when the tape catches.
 
