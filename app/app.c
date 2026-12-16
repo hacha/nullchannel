@@ -962,8 +962,13 @@ static void draw(uint32_t now)
                 jp_num(JP_N11_0, (uint32_t)(ui.prog + 1), 2, x, 27, 0x000000u, 154);
                 x = jp(JP_PROG, 14, 26, 0x6dff8au, 256);
                 jp_num(JP_N11_0, (uint32_t)(ui.prog + 1), 2, x, 26, 0x6dff8au, 256);
-                jp(nm, 15, 45, 0x000000u, 154);
-                jp(nm, 14, 44, 0x6dff8au, 256);
+                x = jp(nm, 15, 45, 0x000000u, 154);
+                if (nc_hour(ui.ch, ui.prog) == NC_RERUN)   /* (the rerun: （再）, as a paper's listings mark
+                                                  * one) */
+                    jp(JP_RERUN, x, 45, 0x000000u, 154);
+                x = jp(nm, 14, 44, 0x6dff8au, 256);
+                if (nc_hour(ui.ch, ui.prog) == NC_RERUN)
+                    jp(JP_RERUN, x, 44, 0x6dff8au, 256);
             }
             if (now < ui.saved_until) {          /* SAVE: kept (or forgotten), under the name */
                 int32_t y = 62;
