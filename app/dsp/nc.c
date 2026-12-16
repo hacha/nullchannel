@@ -2744,7 +2744,8 @@ static float g_src, t_src;                       /* the source's gate (off betwe
 static svf_t st_bp, jb_bp, mur_bp, wd_bp, ft_bp, pj_bp;
 static float g_mur, mur_ph, wd_ph[2];        /* (the roof's wind: its two swells) */
 static float g_ft, ft_e;                     /* (the fountain: how high its water, as heard; its splash's flicker) */
-static float g_wl, wl_k = 1.0f, wl_l[2], wl_r[2];   /* (the wall: the door, as heard; its lowpass; its state) */
+static float g_wl, wl_k = 1.0f, wl_g = 1.0f, wl_l[2], wl_r[2];   /* (the wall: the door, as heard; its lowpass; its
+                                                  * level; its state) */
 static float pj_ph;                          /* (the projector: its frames going by) */
 static float g_drop = 1.0f, t_drop = 1.0f;
 static uint32_t drop_end;
@@ -3995,6 +3996,7 @@ static void chunk(float *l, float *r, uint32_t n)
     } else if (st_kind == ST_WALL) {             /* the wall: its lowpass, ~500 Hz; through the door ~8 kHz */
         g_wl += ((nc_door ? 1.0f : 0.0f) - g_wl) * 0.02f;
         wl_k = 1.0f - fm_expf(-FM_TWO_PI * 500.0f * fm_expf(2.77f * g_wl) / SR);
+        wl_g = 1.0f + 0.26f * (1.0f - g_wl);     /* (shut, 2 dB up: still the quieter by 2 dB or so, not by 4) */
     } else if (st_kind == ST_SEATS)              /* the projector, not a crowd: steady */
         mur = g_mur;
     else if (st_kind == ST_FOUNT) {              /* the fountain's water, not a crowd: as high as its jets */
@@ -4131,8 +4133,8 @@ static void chunk(float *l, float *r, uint32_t n)
             wl_l[1] += wl_k * (wl_l[0] - wl_l[1]);
             wl_r[0] += wl_k * (or_ - wl_r[0]);
             wl_r[1] += wl_k * (wl_r[0] - wl_r[1]);
-            ol = wl_l[1];
-            or_ = wl_r[1];
+            ol = wl_l[1] * wl_g;
+            or_ = wl_r[1] * wl_g;
         }
         {   /* the record: a click now and then (a little ringing), a low rumble; the hiss */
             float nz = noise();
