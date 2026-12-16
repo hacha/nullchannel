@@ -140,13 +140,14 @@ A programme plays one song for some minutes. The song ends by fading, by the tap
 - **Programmes 16 to 20: the broadcast's end.** Far and dull. Thin snow lies over the picture, and now and then the signal weakens for a moment. The shops are closed, and the office has finished for the day.
 - **Programmes 21 to 25: the rerun.** Late at night, after the broadcast has ended, the songs of programmes 1 to 5 play again off a worn videotape. A little slow and muffled, the sound wavers and now and then drops out for a moment. The picture's colours are faded, its red and blue a little apart, and the tape's band drifts slowly over it. As each song starts, the tape deck's own ▶ 再生 (play) shows at the lower left.
 
-At night, in the morning and at the broadcast's end, something comes on between songs, depending on the hour. It may also come on as you arrive at a programme. Then the programme's and the channel's numbers show when it is over and the song begins.
+At night, in the morning, at the broadcast's end and in the rerun, something comes on between songs, depending on the hour. It may also come on as you arrive at a programme. Then the programme's and the channel's numbers show when it is over and the song begins.
 
 - **Night.** A station ident. Bells rise slowly, and a chord stays. The picture is an orbit around nothing, or a radio tower, with the station's name.
 - **Morning.** A short commercial. The picture is an empty pedestal (with a NEW badge), a floating sphere or a morning window, and it ends with a little sung "la la la laa".
 
   Instead of a commercial, there may be a weather forecast: きょうの天気 (today's weather) for 朝・昼・夜 (morning, noon, night). Only the night's weather is one of しずか (quiet), なつかしい (nostalgic) or とおい (far).
 - **The broadcast's end.** In the silence, a test card (colour bars or a circle pattern) with 本日の放送は終了しました (today's broadcast has ended).
+- **The rerun.** When a song ends, the tape deck's blue screen: the blank stretch of tape between two recordings.
 
 ![CH 03, programme 6, at night: a thin moon instead of the sun, stars in the dark sky, the bust pale blue](img/screen-night.png "Night")
 

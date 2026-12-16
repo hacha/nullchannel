@@ -597,6 +597,8 @@ static struct {
     int32_t tear_y, tear_h, tear_s;
     uint8_t dragging;
     float card;                                  /* the broadcast's end: the test card between records, 0..1 */
+    uint8_t blue;                                /* the rerun: the deck's blue between records (the tape blank) */
+    uint32_t blue_off;                           /* (when it went: the picture rolling in) */
     uint32_t card_seq;                           /* (the cards shown: the bars and the pattern in turn) */
     int src;                                     /* the picture whose sounds are counted */
     uint32_t bars;                               /* the bars begun, seen */
@@ -649,6 +651,13 @@ static void picture_time(uint32_t now)
         if (on && pc.card <= 0.0f)
             pc.card_seq++;
         pc.card = fm_clampf(pc.card + (on ? rdt / 1200.0f : -rdt / 400.0f), 0.0f, 1.0f);
+    }
+    {                                            /* (the rerun's blue: cut in once the record has gone quiet, cut out
+                                                  * as the next begins) */
+        int on = nc_between && nc_fade < 0.1f && nc_hour(ui.ch, ui.prog) == NC_RERUN;
+        if (!on && pc.blue)
+            pc.blue_off = now;
+        pc.blue = (uint8_t)on;
     }
     {
         int pic = nc_kind(ui.ch, ui.prog), hr = nc_hour(ui.ch, ui.prog);   /* (the water: its cymbal, at night when it rests every fourth bar;
@@ -726,7 +735,7 @@ static void look_make(look_t *lk, uint32_t now)
     look_clear(lk);
     if (v && now >= ui.ec_until) {               /* the programme's hour (not over an eye-catch) */
         grade_make(v);
-        lk->gk = v == NC_RERUN ? 165 : 176;
+        lk->gk = v != NC_RERUN ? 176 : pc.blue ? 0 : 165;   /* (the deck's blue: not on the tape, not worn) */
         if (v == 3) {                            /* (more while the signal is weak; the hour's tint goes with its
                                                   * colour: grey) */
             lk->snow = 22 + (int32_t)(fm_clampf(nc_weak, 0.0f, 1.0f) * 110.0f);
@@ -788,7 +797,7 @@ static void look_make(look_t *lk, uint32_t now)
         muf += (m - muf) * dt / (dt + (m > muf ? 100.0f : 250.0f));
         if (muf < 0.002f && m == 0.0f)
             muf = 0.0f;
-        lk->keep = (int32_t)(256.0f * (0.3f + 0.7f * fm_clampf(fm_maxf(fm_maxf(nc_fade, pc.card * 0.85f), pc.cm_at || pc.id_at ? 1.0f : 0.0f), 0.0f, 1.0f)) *
+        lk->keep = (int32_t)(256.0f * (0.3f + 0.7f * fm_clampf(fm_maxf(fm_maxf(nc_fade, pc.card * 0.85f), pc.cm_at || pc.id_at || pc.blue ? 1.0f : 0.0f), 0.0f, 1.0f)) *
                              (1.0f - 0.35f * muf));
         if (muf > 0.05f && lk->bleed > 256 - (int32_t)(muf * 150.0f))
             lk->bleed = 256 - (int32_t)(muf * 150.0f);
@@ -814,7 +823,9 @@ static void look_make(look_t *lk, uint32_t now)
     lk->band_a = w > 0.35f ? (int32_t)((w - 0.35f) * 0.18f * 256.0f) : 0;
     if (pc.again_at && now - pc.again_at < 500u)
         lk->track_y = 240 - (int32_t)((now - pc.again_at) * 260u / 500u);
-    if (v == NC_RERUN && now >= ui.ec_until) {   /* the rerun: a worn tape's picture, whatever the pages ask (its
+    if (v == NC_RERUN && pc.blue_off && now - pc.blue_off < 600u)   /* (the rerun's next record: in, rolling up) */
+        lk->track_y = 240 - (int32_t)((now - pc.blue_off) * 260u / 600u);
+    if (v == NC_RERUN && now >= ui.ec_until && !pc.blue) {   /* the rerun: a worn tape's picture, whatever the pages ask (its
                                                   * colours come apart, a little unsteady, the wear's band rolling up
                                                   * all the while; faded by its grade. The smear, the colour taken
                                                   * down and snow too were a third of its drawing more, unseen) */
@@ -913,6 +924,8 @@ static void draw(uint32_t now)
                 pic_catch(now - ui.ec_at, ui.ec_kind);
             else if (pc.card >= 1.0f)            /* the test card, whole: nothing under it drawn */
                 testcard(256, (int)((pc.card_seq + 1u) & 1u));
+            else if (pc.blue)                    /* the rerun between records: the deck's blue, the tape blank */
+                rect(0, 0, 240, 240, 0x1430c8u, 256);
             else {
                 if (pc.cm_at)                    /* the morning's commercial: a cut to it, and back */
                     pic_cm(now - pc.cm_at, pc.cm_kind, pc.cm_seed);
@@ -1464,6 +1477,8 @@ int app_expect(const char *what, int *got)
     }
     else if (!strcmp(what, "on"))
         *got = ui.on;
+    else if (!strcmp(what, "blue"))              /* the rerun's blue between records shown */
+        *got = pc.blue;
     else if (!strcmp(what, "vcr"))               /* the rerun's ▶ 再生 shown */
         *got = vcr_on(plat_ms());
     else if (!strcmp(what, "osd"))               /* the channel's number shown */
