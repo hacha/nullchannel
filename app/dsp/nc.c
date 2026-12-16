@@ -1172,7 +1172,7 @@ ST_ROWS(STYLE);
 /* the source's level a programme (those without drums a little up, to sit near the others) */
 /* the record's air: a second lift above ~3.5 kHz (the hats, the breath: an old record's top, slowed) */
 static const float AIR[] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .4f, 0, 0, 0, 0, 0, .4f, 0, 0, 0, 0, 0,
-                            .4f};
+                            0};
 ST_ROWS(AIR);
 static const float LVL[] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f, 1.35f, 2, 2, 2.4f, .85f, 1.2f, 1.6f, 1.5f, 1.8f, 3.2f, 2, 2.3f, .62f, 2, 1.95f, 1.5f, 1.15f, 2,
                             1.03f};
@@ -1713,7 +1713,7 @@ static void arr_karaoke(void)                    /* karaoke with no one singing:
     drum(3, K_SNARE, 0, 0.85f, 0);
     for (i = 0; i < 8; i++)
         if (bar % 8 != 7 || i < 6)
-            drum(sw(0.5f * (float)i), K_HIT, H_HAT, i & 1 ? 0.3f : 0.55f, 0);
+            drum(sw(0.5f * (float)i), K_HIT, H_HAT, i & 1 ? 0.24f : 0.44f, 0);
     if (chorus()) {                              /* (the chorus: a tambourine on two and four) */
         drum(1, K_HIT, H_SHAKER, 0.5f, 0);
         drum(3, K_HIT, H_SHAKER, 0.5f, 0);
