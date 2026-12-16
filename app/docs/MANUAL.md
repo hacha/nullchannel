@@ -139,7 +139,7 @@ A programme plays one song for some minutes. The song ends by fading, by the tap
 - **Programmes 11 to 15: morning.** A little brighter. Warm light comes from the upper left, and a clock sits at the upper right, like a morning show (hidden while the channel's number shows).
 - **Programmes 16 to 20: the broadcast's end.** Far and dull. Thin snow lies over the picture, and now and then the signal weakens for a moment. The shops are closed, and the office has finished for the day.
 
-At night, in the morning and at the broadcast's end, something comes on between songs, depending on the hour. It may also come on as you arrive at a programme.
+At night, in the morning and at the broadcast's end, something comes on between songs, depending on the hour. It may also come on as you arrive at a programme. Then the programme's and the channel's numbers show when it is over and the song begins.
 
 - **Night.** A station ident. Bells rise slowly, and a chord stays. The picture is an orbit around nothing, or a radio tower, with the station's name.
 - **Morning.** A short commercial. The picture is an empty pedestal (with a NEW badge), a floating sphere or a morning window, and it ends with a little sung "la la la laa".

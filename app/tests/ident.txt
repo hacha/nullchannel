@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# the night (CH03 programmes 5, 6): tuned in, now and then the station's name first, then the record. (Measured
+# the night (CH03 programmes 5, 6): tuned in, now and then the station's name first, then the record (the channel and
+# the programme shown when the record begins, not over the name). (Measured
 # when this was written: from programme 5 to 6 at 3.5 s, the name; if the chances change, sample "expect id <0". The
 # detent more than CH 03's three kinds took goes at once: the last falls where it did, the chances with it.)
 wait 500
@@ -15,8 +16,10 @@ expect prog 5
 wait 1500
 expect id 1
 expect ids 1
+expect osd 0
 wait 5000
 expect id 0
+expect osd 1
 mark
 wait 10000
 expect rms_pm >15

@@ -1258,6 +1258,7 @@ static int hour;                                 /* the programme's (0: as writt
 static uint32_t cm_end;                          /* the morning: a commercial plays until (0: none) */
 static uint8_t cm_had;                           /* (this gap has had one) */
 static uint32_t card_until;                      /* the broadcast's end, tuned in: the test card until (0: none) */
+static uint32_t first_until;                     /* tuned in, something first: the record from (0: nothing first) */
 static uint8_t cm_id;                            /* (what plays: 0 a commercial, 1 the night's station name, 2 the
                                                   * eye-catch's sting) */
 static float jb_g = 0.9f;                        /* the set's sounds' level (a commercial's: as a record's) */
@@ -2755,7 +2756,7 @@ volatile uint8_t nc_stuck, nc_static, nc_busy, nc_chop;
 volatile uint32_t nc_lingers, nc_notes;
 volatile float nc_level, nc_speed = 1.0f, nc_fade = 1.0f, nc_drag, nc_muf;
 volatile uint32_t nc_pass_rec, nc_pass_again, nc_records, nc_bells, nc_keys, nc_crashes, nc_bars, nc_sung, nc_leads;
-volatile uint8_t nc_between, nc_card;
+volatile uint8_t nc_between, nc_card, nc_first;
 
 static int playable(int ch, int prog) { (void)ch; (void)prog; return 1; }
 
@@ -3591,6 +3592,7 @@ void nc_channel(int ch, int prog)
     req_prog = prog;
     req_n++;
 }
+int nc_asked(void) { return seen_n != req_n; }
 void nc_catch(int ch, int prog)
 {
     req_ec = 1;
@@ -3678,6 +3680,11 @@ static void chunk(float *l, float *r, uint32_t n)
             late = (uint32_t)(4.9f * SR);
         } else if (hr == 3 && (u >> 8 & 255u) < 90u)   /* at the broadcast's end: a third, the test card first */
             late = (uint32_t)(5.5f * SR);
+        first_until = 0;                         /* (what comes first: till the record begins) */
+        if (late && !ec) {
+            first_until = (zapped ? now + (uint32_t)(0.7f * SR) : now + 64u) + late;
+            first_until += !first_until;
+        }
         if (zapped)
             zap(ch, pr, late);
         else {
@@ -4192,6 +4199,9 @@ static void chunk(float *l, float *r, uint32_t n)
     nc_between = rec_next != 0 && !lingering;    /* (a dissolve's smear, a stopped tape's last moment: still the
                                                   * record) */
     nc_card = card_until != 0;
+    if (first_until && (int32_t)(now - first_until) >= 0)
+        first_until = 0;
+    nc_first = first_until != 0;
     nc_speed = rate_now() / song.r * (frz && frz_dec ? frz_vs : 1.0f);
     nc_fade = g_rec * g_end * (frz && frz_dec ? stop_g : 1.0f);
     nc_drag = drag_ph < 1.0f ? fm_minf(1.0f, drag_dep * 100.0f * (0.5f - 0.5f * sine(drag_ph + 0.25f))) : 0.0f;

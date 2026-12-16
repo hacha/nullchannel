@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
 # the morning (CH03 programmes 11, 12): tuned in, now and then the day's weather first (a third of what comes first
-# there), then the record. (Measured when this was written: the fourth tune-in, at 32 s, the weather, about 9.5 s;
+# there), then the record (the channel and the programme shown when it begins, not over the weather). (Measured when this was written: the fourth tune-in, at 32 s, the weather, about 9.5 s;
 # if the chances change, sample "expect fc <0". The
 # detents more than CH 03's three kinds took go at once: the last falls where it did, the chances with it.)
 wait 500
@@ -24,10 +24,12 @@ expect cm 1
 mark
 wait 7000
 expect fc 1
+expect osd 0
 expect nonfinite 0
 expect peak_pm <930
 wait 2500
 expect fc 0
+expect osd 1
 expect cm 0
 mark
 wait 10000

@@ -267,9 +267,10 @@ static void pick(int far, int *ch, int *prog)   /* by chance: another channel an
 }
 #define OSD_MS 3500u                             /* a change shown: the channel this long, the programme (its
                                                   * number, its name) 1.2 s less */
-static int osd_on(uint32_t now)                  /* the channel and the programme shown (not over an eye-catch) */
+static int osd_on(uint32_t now)                  /* the channel and the programme shown (not over an eye-catch, nor
+                                                  * over what comes before a programme tuned in: shown when it begins) */
 {
-    return (now < ui.osd_until || nc_static) && now >= ui.ec_until;
+    return (now < ui.osd_until || nc_static) && now >= ui.ec_until && !nc_first && !nc_asked();
 }
 static int prog_on_screen(uint32_t now)          /* the programme's line (its number, its name) */
 {
@@ -1269,11 +1270,14 @@ void app_frame(void)
     tweak(now);
     {
         static uint32_t records;
-        if (records != nc_records) {             /* the programme's next record: its channel and number, a moment */
+        static uint8_t first;
+        if (records != nc_records || (first && !nc_first)) {   /* the programme's next record, or its first after
+                                                  * what came before it: its channel and number, a moment */
             records = nc_records;
             if (ui.on && !ui.boot_until)
                 ui.osd_until = now + OSD_MS;
         }
+        first = nc_first;
     }
     if (!set.autozap)
         ui.next_zap = now + 60000u;
@@ -1413,7 +1417,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "on"))
         *got = ui.on;
     else if (!strcmp(what, "osd"))               /* the channel's number shown */
-        *got = plat_ms() < ui.osd_until && plat_ms() >= ui.ec_until;
+        *got = plat_ms() < ui.osd_until && osd_on(plat_ms());
     else if (!strcmp(what, "bar"))               /* a knob's bar shown */
         *got = plat_ms() < ui.bar_until;
     else if (!strcmp(what, "saved"))             /* SAVE's word shown */

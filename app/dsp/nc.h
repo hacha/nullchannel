@@ -69,6 +69,9 @@ extern volatile uint32_t nc_weaks;       /* such moments, since boot */
 extern volatile uint32_t nc_records;     /* records begun after another ended (a programme's next), since boot */
 extern volatile uint8_t nc_between;      /* a record has ended, the next not begun */
 extern volatile uint8_t nc_card;         /* the broadcast's end, just tuned in: the test card before the record */
+extern volatile uint8_t nc_first;        /* tuned in: something before the record (a commercial, the station's name, the
+                                          * test card), the record not begun */
+int nc_asked(void);                      /* a change asked for, not yet taken */
 extern volatile uint8_t nc_cm;           /* the morning: a commercial on now */
 extern volatile uint8_t nc_fc;           /* (it is the day's weather) */
 extern volatile uint32_t nc_cms;         /* such commercials, since boot */
