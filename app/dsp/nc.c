@@ -1264,9 +1264,9 @@ static uint32_t first_until;                     /* tuned in, something first: t
 static uint8_t cm_id;                            /* (what plays: 0 a commercial, 1 the night's station name, 2 the
                                                   * eye-catch's sting) */
 static float jb_g = 0.9f;                        /* the set's sounds' level (a commercial's: as a record's) */
-#define JB_LP_HZ 2400.0f                         /* the set's speaker: its highs taken down after its band (two
+#define JB_LP_HZ 2100.0f                         /* the set's speaker: its highs taken down after its band (two
                                                   * poles; its bells were sharp beside the records) */
-#define JB_MAKEUP 1.1f                           /* (its level made up for what that takes: 0.8 dB, as loud as it was
+#define JB_MAKEUP 1.12f                          /* (its level made up for what that takes: 1 dB, as loud as it was
                                                   * for the most of them, the sharpest a little under) */
 static float jb_k, jb_l1, jb_l2;
 static float cm_g;                               /* (the level it takes when the commercial begins) */
