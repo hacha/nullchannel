@@ -2819,9 +2819,9 @@ static void pic_cctv(const pic_t *p)
                 int32_t dx = x0 + 14 + k * 54, g = k ? (int32_t)(op * 18.0f) : 0;
                 rect(dx - 3, y0 + 26, 42, 72, cc_mono(60, hr), 256);
                 if (g)
-                    rect(dx + 18 - g, y0 + 30, 2 * g, 66, cc_mono(hr == 1 ? 50 : 150, hr), 256);
-                rect(dx, y0 + 30, 18 - g, 66, cc_mono(135, hr), 256);
-                rect(dx + 18 + g, y0 + 30, 18 - g, 66, cc_mono(125, hr), 256);
+                    rect(dx + 18 - g, y0 + 30, 2 * g, 66, cc_mono(hr == 1 ? 170 : 240, hr), 256);   /* (lit, empty) */
+                rect(dx, y0 + 30, 18 - g, 66, cc_mono(110, hr), 256);
+                rect(dx + 18 + g, y0 + 30, 18 - g, 66, cc_mono(100, hr), 256);
                 rect(dx + 14, y0 + 18, 8, 4, cc_mono(k && op > 0.0f ? 240 : 90, hr), 256);
             }
         } else if (v == 2) {                     /* the desks: rows, their screens; one left on */
