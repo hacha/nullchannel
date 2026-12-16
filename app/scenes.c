@@ -2883,6 +2883,9 @@ static void pic_pool(const pic_t *p)
         hspan(0, W, y, (y - 34) % 6 == 5 ? lerpc(WALL[hr], 0x000000u, 40) : WALL[hr], 256);
     for (x = 3; x < W; x += 6)
         rect(x, 34, 1, fy - 34, lerpc(WALL[hr], 0x000000u, 40), 256);
+    rect(0, fy - 9, W, 6, off ? 0x2a1a24u : hr == 1 ? 0x8a4a8au : 0xf4a6c8u, 256);   /* a band of pink tiles */
+    for (x = 3; x < W; x += 6)
+        rect(x, fy - 9, 1, 6, lerpc(off ? 0x2a1a24u : 0xf4a6c8u, 0x000000u, 50), 256);
     if (!off)                                    /* the water's light on the far wall, wavering */
         for (y = 50; y < fy; y += 3) {
             int32_t o = (int32_t)(10.0f * fm_sinf((float)y * 0.21f + t * 1.3f));
@@ -2910,6 +2913,18 @@ static void pic_pool(const pic_t *p)
                 int32_t x0 = 28 + k * 48 + (y - 28) / 4, w = 40 + (y - 28) / 6;
                 hspan(x0, x0 + w, y, 0xffffffu, hr == 2 ? 30 : 22);
             }
+    {                                            /* a palm in a pot by the water */
+        uint32_t pc = off ? 0x0e1a14u : hr == 1 ? 0x1a3a3au : 0x2a7a5au;
+        rect(16, 98, 18, 14, off ? 0x2a2024u : 0xe8d0c0u, 256);
+        thick(24.0f, 98.0f, 27.0f, 64.0f, pc, 256);
+        thick(26.0f, 98.0f, 29.0f, 64.0f, pc, 256);
+        for (k = 0; k < 7; k++) {
+            float a = -2.9f + (float)k * 0.72f, ex = 28.0f + 22.0f * fm_cosf(a), ey = 70.0f + 10.0f * fm_sinf(a) + 8.0f;
+            thick(28.0f, 64.0f, (28.0f + ex) * 0.5f, 62.0f + (ey - 64.0f) * 0.2f, pc, 256);
+            thick((28.0f + ex) * 0.5f, 62.0f + (ey - 64.0f) * 0.2f, ex, ey, pc, 256);
+            thick((28.0f + ex) * 0.5f, 63.0f + (ey - 64.0f) * 0.2f, ex, ey + 2.0f, pc, 256);
+        }
+    }
     rect(196, 70, 3, 52, lerpc(WALL[hr], 0x000000u, 160), 256);   /* the lifeguard's chair, empty */
     rect(214, 70, 3, 52, lerpc(WALL[hr], 0x000000u, 160), 256);
     rect(194, 66, 25, 4, lerpc(WALL[hr], 0x000000u, 160), 256);
