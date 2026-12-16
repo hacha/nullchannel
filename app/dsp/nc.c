@@ -2303,7 +2303,8 @@ static void arr_slide(void)                      /* a slide with nothing on it: 
         note(0, P_PAD, fold(key + 24 + tone(deg, 2), 64, 82), 7.6f, 1);
     } else
         for (i = 0; i < 4; i++)
-            note(3.0f + 0.25f * (float)i, P_BELL, fold(key + 24 + tone(deg, 2 * i), 72, 96), 1, 0.7f);
+            note(3.0f + 0.25f * (float)i, P_BELL, fold(key + 24 + tone(deg, 2 * i), 72, 96), 1, 0.45f);   /* (soft:
+                                                  * high, four quick, they were sharp on the small speaker) */
     note(0, P_BASS2, fold(key - 12 + tone(deg, 0), 33, 45), 1.8f, 0.8f);
     note(2, P_BASS2, fold(key - 12 + tone(deg, 0), 33, 45), 1.8f, 0.7f);
     drum(0, K_KICK, 0, 0.4f, 0);
