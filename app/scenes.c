@@ -2966,7 +2966,7 @@ static void pic_isle(const pic_t *p)
     static const int16_t HOT[4][2] = {{84, 128}, {150, 118}, {120, 150}, {178, 140}};
     const int hr = p->hour & 3, hung = hr == 3;
     const int32_t wx0 = 14, wy0 = 22, wx1 = 226, wy1 = 210, cy0 = wy0 + 16, cy1 = wy1 - 24, hz = 108;
-    uint32_t seg = hung ? 0u : p->t / 4000u, ph = p->t % 4000u;
+    uint32_t seg = hung ? 0u : p->t / 4000u, ph = hung ? 0u : p->t % 4000u;
     float f = (float)ph / 4000.0f, mx, my;
     int32_t y, k;
     rect(0, 0, W, H, 0x2a8a8au, 256);            /* the desktop */
@@ -3012,16 +3012,26 @@ static void pic_isle(const pic_t *p)
     }
     mx = (float)HOT[seg % 4u][0] + ((float)HOT[(seg + 1u) % 4u][0] - (float)HOT[seg % 4u][0]) * fm_clampf(f * 1.6f, 0, 1);
     my = (float)HOT[seg % 4u][1] + ((float)HOT[(seg + 1u) % 4u][1] - (float)HOT[seg % 4u][1]) * fm_clampf(f * 1.6f, 0, 1);
-    for (k = 0; k < 10; k++) {                   /* the pointer, going from place to place, opening none */
-        int32_t w = k < 8 ? k : 7 - 2 * (k - 7);
-        hspan((int32_t)mx, (int32_t)mx + w + 1, (int32_t)my + k, 0x000000u, 256);
-        if (w > 1)
-            hspan((int32_t)mx + 1, (int32_t)mx + w, (int32_t)my + k, 0xffffffu, 256);
+    if (hung) {                                  /* (not responding: an hourglass, still) */
+        rect((int32_t)mx - 1, (int32_t)my, 10, 2, 0x000000u, 256);
+        rect((int32_t)mx - 1, (int32_t)my + 12, 10, 2, 0x000000u, 256);
+        for (k = 0; k < 5; k++) {
+            hspan((int32_t)mx + k, (int32_t)mx + 8 - k, (int32_t)my + 2 + k, 0x000000u, 256);
+            hspan((int32_t)mx + k + 1, (int32_t)mx + 7 - k, (int32_t)my + 2 + k, k < 2 ? 0xffffffu : 0xe8c890u, 256);
+            hspan((int32_t)mx + 4 - k, (int32_t)mx + 4 + k + 1, (int32_t)my + 7 + k, 0x000000u, 256);
+            hspan((int32_t)mx + 5 - k, (int32_t)mx + 4 + k, (int32_t)my + 7 + k, k > 2 ? 0xe8c890u : 0xffffffu, 256);
+        }
+        rect(wx0 + 2, wy0 + 15, wx1 - wx0 - 4, wy1 - wy0 - 17, 0xffffffu, 120);   /* (the window clouding white) */
+    } else {
+        for (k = 0; k < 10; k++) {               /* the pointer, going from place to place, opening none */
+            int32_t w = k < 8 ? k : 7 - 2 * (k - 7);
+            hspan((int32_t)mx, (int32_t)mx + w + 1, (int32_t)my + k, 0x000000u, 256);
+            if (w > 1)
+                hspan((int32_t)mx + 1, (int32_t)mx + w, (int32_t)my + k, 0xffffffu, 256);
+        }
+        rect((int32_t)mx + 3, (int32_t)my + 8, 3, 5, 0x000000u, 256);
+        rect((int32_t)mx + 4, (int32_t)my + 8, 1, 4, 0xffffffu, 256);
     }
-    rect((int32_t)mx + 3, (int32_t)my + 8, 3, 5, 0x000000u, 256);
-    rect((int32_t)mx + 4, (int32_t)my + 8, 1, 4, 0xffffffu, 256);
-    if (hung)                                    /* (not responding: the window clouding white) */
-        rect(wx0 + 2, wy0 + 15, wx1 - wx0 - 4, wy1 - wy0 - 17, 0xffffffu, 120);
 }
 /* the eye-catch (OCT): a card between, then the programme. Flat shapes, near, nothing far off: not a programme */
 static void ec_sun(uint32_t ms)                  /* a sun of bands on a pink sky, its bands rising */
