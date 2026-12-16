@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# CH 62's sixth kind, the planetarium before dawn: programmes 26-30 (after the 25, as CH 03's and CH 09's sixth).
+# PRESET goes round thirty on CH 62; its notes, nothing not finite
+tap GLO
+turn K1 -20 12
+turn K2 -20 12
+tap GLO
+wait 3000
+turn ALGO 4
+wait 4000
+expect ch 5
+expect prog 0
+turn PRESET -5
+wait 600
+expect prog 25
+mark
+wait 30000
+expect notes > 40
+expect nonfinite 0
+turn PRESET 1
+wait 600
+expect prog 26
+wait 20000
+expect nonfinite 0
+turn PRESET 3
+wait 600
+expect prog 29
+turn PRESET 1
+wait 600
+expect prog 0
+turn PRESET -1
+wait 600
+expect prog 29

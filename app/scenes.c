@@ -2694,6 +2694,78 @@ static void pic_waltz(const pic_t *p)
             hspan(4, 48, y, 0x2ad070u, (110 - y) / 2);
     }
 }
+/* CH 62 (6): the planetarium before dawn. The dome's sky turning slowly about its pole, the projector's dark
+ * dumbbell in the middle, the seats' backs low; the dawn's glow coming up the dome over eight bars as the strings
+ * swell, and falling back (it never comes). Night: the stars brighter, the glow less; morning: the house lights
+ * half up, the stars faint; the broadcast's end: the projector off, the dome dark, only the exit's green */
+static void pic_dome(const pic_t *p)
+{
+    static const uint32_t SKY[4][2] = {{0x070a26u, 0x1c1a4au}, {0x03040fu, 0x0c0c28u}, {0x4a4a72u, 0x6e6488u},
+                                       {0x060608u, 0x0c0a10u}};
+    const int hr = p->hour & 3, off = hr == 3;
+    const float th = (float)p->t * 0.00002f, px = 150.0f, py = 18.0f;
+    float dawn = off ? 0.0f : ((float)(p->kbar % 8u) + p->kfrac) / 8.0f;
+    int32_t y, k, hz = 168, ga;
+    dawn = dawn * dawn * (hr == 1 ? 0.6f : 1.0f);
+    for (y = 0; y < hz; y++) {                   /* the dome; the dawn's glow from its foot */
+        uint32_t c = lerpc(SKY[hr][0], SKY[hr][1], y * 256 / hz);
+        ga = y > hz - 70 ? (int32_t)(dawn * (float)((y - (hz - 70)) * 3)) : 0;
+        hspan(0, W, y, ga > 0 ? lerpc(c, y > hz - 25 ? 0xff9a6au : 0xd86fa0u, ga) : c, 256);
+    }
+    if (!off)
+        for (k = 0; k < 160; k++) {              /* the stars, turning about the pole */
+            uint32_t h = (uint32_t)(k + 1) * 2654435761u;
+            h ^= h >> 15;
+            h *= 0x2c1b3c6du;
+            h ^= h >> 12;
+            float r = 6.0f + (float)(h >> 24) * 0.66f, a = (float)(h & 0xffffu) * 0.0000959f + th;
+            float x = px + r * fm_cosf(a), yy = py + r * fm_sinf(a) * 0.8f;
+            int32_t al = (int32_t)((h >> 20) & 3u) * 55 + 110;
+            if (yy < 0.0f || yy >= (float)(hz - 6) || x < 0.0f || x >= (float)W)
+                continue;
+            al = hr == 2 ? al / 3 : hr == 1 ? al + 40 : al;
+            al -= (int32_t)(dawn * (float)al * fm_clampf((yy - 60.0f) / 100.0f, 0.0f, 1.0f));
+            if (al > 0)
+                dot(x, yy, (h >> 18 & 7u) < 2 ? 1 : 0, (h >> 17 & 1u) ? 0xfff4e0u : 0xd8e4ffu, al > 256 ? 256 : al);
+        }
+    for (y = hz; y < H; y++)                     /* the floor, the seats' backs in rows */
+        hspan(0, W, y, lerpc(SKY[hr][0], 0x000000u, 160), 256);
+    ellipse(120.0f, (float)hz + 60.0f, 170.0f, 64.0f, lerpc(SKY[hr][1], 0x000000u, 80), 256);   /* the dome's rim */
+    for (k = 0; k < 2; k++) {
+        int32_t yy = hz + 16 + k * 34, sw = 24 + k * 16, n = W / sw + 2, i;
+        uint32_t c = lerpc(SKY[hr][1], 0x000000u, 150 - k * 30), rim = lerpc(SKY[hr][1], 0xffb08au,
+                                                                                   (int32_t)(dawn * 200.0f) + 40);
+        for (i = 0; i < n; i++) {
+            int32_t x = i * sw - (k & 1) * sw / 2;
+            ellipse_fill(x + sw / 2, yy, sw / 2 - 1, 7 + 4 * k, c, 256);
+            rect(x + 1, yy, sw - 2, 40, c, 256);
+            rect(x + 6, yy - 6 - 4 * k, sw - 12, 1, rim, off ? 0 : 110);   /* (the glow on its top) */
+        }
+    }
+    {                                            /* the projector: two globes on a bar, on its stand */
+        uint32_t c = 0x05050au, rim = lerpc(SKY[hr][1], 0xffffffu, off ? 20 : 60);
+        rect(116, 150, 8, 46, c, 256);
+        rect(108, 192, 24, 6, c, 256);
+        thick(96.0f, 140.0f, 144.0f, 140.0f, c, 256);
+        ellipse_fill(92, 138, 13, 13, c, 256);
+        ellipse_fill(148, 138, 13, 13, c, 256);
+        ellipse_fill(120, 146, 7, 7, c, 256);
+        ellipse(92.0f, 138.0f, 13.0f, 13.0f, rim, 120);
+        ellipse(148.0f, 138.0f, 13.0f, 13.0f, rim, 120);
+        if (!off)
+            for (k = 0; k < 16; k++) {           /* (its lenses, faint) */
+                float lx = (float)(k % 4) * 6.0f - 9.0f, ly = (float)(k / 4) * 6.0f - 9.0f;
+                if (lx * lx + ly * ly > 100.0f)
+                    continue;
+                dot(92.0f + lx, 138.0f + ly, 0, 0xfff0d0u, 80);
+                dot(148.0f + lx, 138.0f + ly, 0, 0xfff0d0u, 80);
+            }
+    }
+    if (off) {                                   /* only the exit's sign */
+        rect(14, 150, 22, 10, 0x2ad070u, 200);
+        rect(17, 152, 4, 6, 0xe8fff0u, 220);
+    }
+}
 /* the eye-catch (OCT): a card between, then the programme. Flat shapes, near, nothing far off: not a programme */
 static void ec_sun(uint32_t ms)                  /* a sun of bands on a pink sky, its bands rising */
 {

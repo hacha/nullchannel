@@ -6,7 +6,7 @@ A late-night channel for the M-VAVE FM-1.
 
 NULL CHANNEL turns the FM-1 into a television left on late at night. Slow, washed-out music you seem to have heard
 somewhere plays without end, with pictures on the small screen. There are six channels (CH 02, 03, 06, 09, 12 and 62),
-each with its own world, and twenty-five programmes on each (thirty on CH 03 and CH 09), at five hours: the usual,
+each with its own world, and twenty-five programmes on each (thirty on CH 03, 09 and 62), at five hours: the usual,
 night, morning, the broadcast's end and the rerun after it. The channels and programmes change by themselves if you
 leave it alone. Everything you hear is made on the device; no recordings are used. You never need to play the keys
 (pressing one leaves a mark on the picture). REC catches a moment of the music and repeats it, OCT jumps somewhere by

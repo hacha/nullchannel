@@ -126,9 +126,9 @@ ALGORITHM is the dial. From low to high it goes CH 02, CH 03, CH 06, CH 09, CH 1
 
 When you change channel, a moment of snow shows, like an old TV, and then the programme. The programme number stays as it was (the same [hour](#the-five-hours) and the same place in the channel).
 
-PRESETS turns the programme within a channel, without snow. Each channel has 25 programmes (programmes 1 to 25; the screen shows them as 番組01 and so on). CH 03 and CH 09 have 30.
+PRESETS turns the programme within a channel, without snow. Each channel has 25 programmes (programmes 1 to 25; the screen shows them as 番組01 and so on). CH 03, 09 and 62 have 30.
 
-A channel's five kinds of programme come back at five [hours](#the-five-hours). Programmes 1 to 5 are the kinds as they are; 6 to 10, 11 to 15, 16 to 20 and 21 to 25 are the same kinds at other hours. The sixth kinds of CH 03 and CH 09 are programmes 26 to 30.
+A channel's five kinds of programme come back at five [hours](#the-five-hours). Programmes 1 to 5 are the kinds as they are; 6 to 10, 11 to 15, 16 to 20 and 21 to 25 are the same kinds at other hours. The sixth kinds of CH 03, 09 and 62 are programmes 26 to 30.
 
 A programme plays one song for some minutes. The song ends by fading, by the tape stopping, or by melting, and then the next song of the same kind begins. The songs are made by the set; it isn't playing recordings.
 
@@ -214,6 +214,8 @@ CH 09 also has a sixth kind, 閉店まぎわのワルツ (The waltz just before 
 3. 眠りかけのラジオ (A radio falling asleep)
 4. 止まりかけのオルゴール (A music box nearly stopping)
 5. エンドロールのあとの客席 (The seats after the end credits)
+
+CH 62 also has a sixth kind, 夜明けまえのプラネタリウム (The planetarium before dawn). Its numbers are 26 to 30, in the same order as the other sixth kinds. Over the projector the stars turn slowly, and the light of dawn climbs the foot of the dome and falls back again. Morning never comes.
 
 ---
 
