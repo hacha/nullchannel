@@ -1173,38 +1173,39 @@ static const float LVL[] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1,
 ST_ROWS(LVL);
 /* and each programme's own (a kind at its hour), on the whole of it (its dust and air too, as it was mixed; not the
  * set's sounds): all as loud as the song that stays at the same hour (BS.1770, gated, ten minutes of each from
- * power-on; the song's own as they were) */
-static const float LVT[][4] = {
-    {1, 1, 1, 1},
-    {1.015f, 0.965f, 1.049f, 1.232f},
-    {0.910f, 0.851f, 0.846f, 0.939f},
-    {1.365f, 1.408f, 1.483f, 1.309f},
-    {1.372f, 1.238f, 1.431f, 1.432f},
-    {1.543f, 1.254f, 1.539f, 1.415f},
-    {1.255f, 1.274f, 1.185f, 1.220f},
-    {1.180f, 1.146f, 1.205f, 1.250f},
-    {1.244f, 1.252f, 1.167f, 1.192f},
-    {1.317f, 1.158f, 1.327f, 1.477f},
-    {1.415f, 1.367f, 1.339f, 1.714f},
-    {1.457f, 1.632f, 1.441f, 1.581f},
-    {0.798f, 0.823f, 0.851f, 0.878f},
-    {1.301f, 1.187f, 1.173f, 1.201f},
-    {1.121f, 1.074f, 1.050f, 1.008f},
-    {1.033f, 1.040f, 0.969f, 0.991f},
-    {0.907f, 0.747f, 0.769f, 0.827f},
-    {0.826f, 1.026f, 0.941f, 1.237f},
-    {1.060f, 1.072f, 0.987f, 1.036f},
-    {1.267f, 1.282f, 1.317f, 1.344f},
-    {1.276f, 1.283f, 1.145f, 1.329f},
-    {1.534f, 1.580f, 1.327f, 1.604f},
-    {1.155f, 1.104f, 1.247f, 1.234f},
-    {1.107f, 1.103f, 1.120f, 1.166f},
-    {0.886f, 0.784f, 0.888f, 0.843f},
-    {1.373f, 1.322f, 1.191f, 1.364f},
-    {1.331f, 1.267f, 1.215f, 1.088f},
-    {1.531f, 1.501f, 1.488f, 1.566f},
-    {0.796f, 0.797f, 0.750f, 0.868f},
-    {0.857f, 0.895f, 0.899f, 0.956f},
+ * power-on; the song's own as they were; the rerun's, as their as written, but where seven minutes of the two were
+ * more than a decibel apart) */
+static const float LVT[][NC_NHOUR] = {
+    {1, 1, 1, 1, 1},
+    {1.015f, 0.965f, 1.049f, 1.232f, 1.015f},
+    {0.910f, 0.851f, 0.846f, 0.939f, 0.910f},
+    {1.365f, 1.408f, 1.483f, 1.309f, 1.365f},
+    {1.372f, 1.238f, 1.431f, 1.432f, 1.372f},
+    {1.543f, 1.254f, 1.539f, 1.415f, 1.543f},
+    {1.255f, 1.274f, 1.185f, 1.220f, 1.255f},
+    {1.180f, 1.146f, 1.205f, 1.250f, 1.180f},
+    {1.244f, 1.252f, 1.167f, 1.192f, 1.244f},
+    {1.317f, 1.158f, 1.327f, 1.477f, 1.317f},
+    {1.415f, 1.367f, 1.339f, 1.714f, 1.415f},
+    {1.457f, 1.632f, 1.441f, 1.581f, 1.457f},
+    {0.798f, 0.823f, 0.851f, 0.878f, 0.895f},
+    {1.301f, 1.187f, 1.173f, 1.201f, 1.301f},
+    {1.121f, 1.074f, 1.050f, 1.008f, 1.121f},
+    {1.033f, 1.040f, 0.969f, 0.991f, 1.033f},
+    {0.907f, 0.747f, 0.769f, 0.827f, 0.907f},
+    {0.826f, 1.026f, 0.941f, 1.237f, 1.040f},
+    {1.060f, 1.072f, 0.987f, 1.036f, 1.060f},
+    {1.267f, 1.282f, 1.317f, 1.344f, 1.267f},
+    {1.276f, 1.283f, 1.145f, 1.329f, 1.276f},
+    {1.534f, 1.580f, 1.327f, 1.604f, 1.534f},
+    {1.155f, 1.104f, 1.247f, 1.234f, 1.155f},
+    {1.107f, 1.103f, 1.120f, 1.166f, 1.107f},
+    {0.886f, 0.784f, 0.888f, 0.843f, 0.772f},
+    {1.373f, 1.322f, 1.191f, 1.364f, 1.373f},
+    {1.331f, 1.267f, 1.215f, 1.088f, 1.331f},
+    {1.531f, 1.501f, 1.488f, 1.566f, 1.531f},
+    {0.796f, 0.797f, 0.750f, 0.868f, 0.796f},
+    {0.857f, 0.895f, 0.899f, 0.956f, 0.857f},
 };
 ST_ROWS(LVT);
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
@@ -1243,18 +1244,20 @@ ST_ROWS(PROD);
  * darker room, the haze's heads, half time, the chords moved (the tonic to the sixth, most others a third below;
  * the second up to the fourth, so none lands on the seventh's), the brass and marimba softer; morning: a little less slowed, a smaller and brighter room, the tonic
  * and the fourth exchanged, the line on the vibraphone; the broadcast's end: far and dull, the kick gone, caught and
- * chopped more. r: the slowing (times); wet, heads, swing: added; dist, lp (a fragment's chance), loop, chop, muf,
+ * chopped more; the rerun, after it: the records as written again (their songs the same), off a worn tape, a little
+ * slow and dull, the hats and the cymbals down, caught and muffled more (the wear's own below). r: the slowing (times); wet, heads, swing: added; dist, lp (a fragment's chance), loop, chop, muf,
  * lvl: times; the drums' levels (0: gone); deg: the chords' degrees mapped */
 typedef struct {
     float r, wet, dist, heads, swing, lp, loop, chop, muf, lvl;
     float kick, snare, hat, crash;
     int8_t deg[7], key;
 } hour_t;
-static const hour_t HOUR[4] = {
+static const hour_t HOUR[NC_NHOUR] = {
     {1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, {0, 1, 2, 3, 4, 5, 6}, 0},
     {.9f, .12f, .65f, .1f, .03f, 1, 1.2f, 1, 1.5f, .92f, .85f, .75f, .55f, 0, {5, 3, 0, 1, 2, 3, 4}, -2},
     {1.07f, -.06f, 1.4f, -.1f, -.02f, .8f, .8f, .8f, .5f, 1, 1, .9f, 1, .8f, {3, 1, 2, 0, 4, 5, 6}, 1},
     {.95f, .05f, .5f, .1f, 0, 2, 1.3f, 1.5f, 1.2f, 1, 0, .85f, .7f, .6f, {0, 1, 2, 3, 4, 5, 6}, -1},
+    {.97f, 0, .62f, 0, 0, 1.4f, 1, 1, 1.4f, 1, 1, 1, .8f, .8f, {0, 1, 2, 3, 4, 5, 6}, 0},
 };
 static int hour;                                 /* the programme's (0: as written) */
 static uint32_t cm_end;                          /* the morning: a commercial plays until (0: none) */
@@ -2993,14 +2996,16 @@ static uint32_t bar_next(uint32_t t0)
             break;
         }
     }
-    if ((hour == 3 || st_kind == ST_END_RADIO) && !weak_len && frand() < 4.0f * c.beat / SR * (1.0f / 70.0f)) {
-                                                  /* the broadcast's end, and the radio falling asleep: now
-                                                  * and then the signal weakens a moment (about once a minute) */
+    if ((hour == 3 || st_kind == ST_END_RADIO || hour == NC_RERUN) && !weak_len &&
+        frand() < 4.0f * c.beat / SR * (1.0f / 70.0f)) {   /* the broadcast's end, and the radio falling asleep: now
+                                                  * and then the signal weakens a moment (about once a minute); the
+                                                  * rerun: its tracking lost a moment */
         weak_at = at((float)irand(4));
         weak_len = (uint32_t)((0.2f + 0.4f * frand()) * SR);
         nc_weaks++;
     }
-    if (frand() < S[3] * 0.4f)                   /* the wear: now and then the sound drops out */
+    if (frand() < S[3] * 0.4f + (hour == NC_RERUN ? 0.12f : 0.0f))   /* the wear: now and then the sound drops out
+                                                  * (the rerun's tape: more often) */
         ev_add(at((float)irand(4)), K_DROP, 0, 0, (uint32_t)((0.06f + 0.15f * frand()) * SR), 1, c.r, 0);
     bar++;
     len = (uint32_t)(4.0f * c.beat);
@@ -3441,7 +3446,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     rec_slot = ch * NC_PROGS_MAX + prog;
     {                                            /* (its song's seed: the first three kinds' as when a channel had
                                                   * three, hour by hour; a kind added after, its own) */
-        int k = nc_place(ch, prog), sd = k < 3 ? hour * 3 + k : 12 + (k - 3) * 4 + hour;
+        int k = nc_place(ch, prog), sd = k < 3 ? nc_as(hour) * 3 + k : 12 + (k - 3) * 4 + nc_as(hour);
         song_make((uint32_t)(ch * 100 + sd + 1) + 7919u * trk[rec_slot], st_cur);
     }
     intro_bar = st_kind == ST_SONG ? 8 : 0;      /* a song that stays: its first verse heard as it is, the hand in
@@ -3451,7 +3456,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     fm_cur = -1;
     fm_closed = 0;
     if (fm_on) {
-        int k = nc_place(ch, prog), sd = k < 3 ? hour * 3 + k : 12 + (k - 3) * 4 + hour;
+        int k = nc_place(ch, prog), sd = k < 3 ? nc_as(hour) * 3 + k : 12 + (k - 3) * 4 + nc_as(hour);
         fm_make((uint32_t)(ch * 100 + sd + 1) + 7919u * trk[rec_slot], 240.0f / (float)song.tempo / rate_now(),
                 (float)(rec_end - when) / SR, st_kind);
     }
@@ -3937,6 +3942,10 @@ static void chunk(float *l, float *r, uint32_t n)
         dk = 1.0f - fm_expf(-FM_TWO_PI * fm_minf(0.4f * SR, st_cur->dist * (1.0f - s2 * 0.6f) * far) / SR);
         wowd = (0.001f + s3 * 0.003f) * pmul(Q[NC_P_WOW], 2.5f);
         hiss = (0.002f + s3 * 0.01f) * pmul(Q[NC_P_DUST], 2.5f);
+        if (hour == NC_RERUN) {                  /* the rerun's tape, worn: the wow deeper, the hiss up */
+            wowd = wowd * 2.2f + 0.0012f;
+            hiss = hiss * 2.0f + 0.004f;
+        }
         crackle = (0.035f + s3 * 0.07f) * pmul(Q[NC_P_DUST], 2.5f);
         drv = Q[NC_P_DRIVE] == 0.5f ? 1.0f : fm_expf((Q[NC_P_DRIVE] - 0.5f) * 2.77f);   /* 1/4 .. 4 times */
         sat_k = 1.21f * drv;                     /* (the same level, small; the more, the sooner it bends) */
@@ -4249,7 +4258,8 @@ static void chunk(float *l, float *r, uint32_t n)
     flut_ph = (float)(src_clk % 7230u) * (1.0f / 7230.0f);    /* 6.1 Hz */
     src_clk += n;
     tape_wow = wowd * 0.5f * sine(wow_ph) +
-               0.00006f * pmul(Q[NC_P_FLUTTER], 4.0f) *   /* the flutter: a capstan's, and a faster, smaller one */
+               0.00006f * (hour == NC_RERUN ? 2.5f : 1.0f) * pmul(Q[NC_P_FLUTTER], 4.0f) *   /* the flutter: a
+                                                  * capstan's, and a faster, smaller one (the rerun's worn) */
                    (sine(flut_ph) + 0.4f * sine((float)(src_clk % 3903u) * (1.0f / 3903.0f))) +
                0.0008f * pmul(Q[NC_P_DRIFT], 3.0f) *
                    sine((float)(src_clk % 339231u) * (1.0f / 339231.0f));   /* and a drift, 0.13 Hz */
@@ -4283,7 +4293,8 @@ static void chunk(float *l, float *r, uint32_t n)
         horn_k = st_kind == ST_ROOF ? 0.0212f : 0.0419f;   /* (~150 Hz; ~300 Hz) */
         horn_two = st_kind == ST_HOLD;
     }
-    g_mono += ((st_kind == ST_HOLD ? 1.0f : 0.0f) - g_mono) * 0.05f;   /* (the phone: one side) */
+    g_mono += ((st_kind == ST_HOLD ? 1.0f : hour == NC_RERUN ? 0.7f : 0.0f) - g_mono) * 0.05f;   /* (the phone: one
+                                                  * side; the rerun's tape: near one) */
     g_rev += ((st_kind == ST_REV ? 0.7f : 0.0f) - g_rev) * 0.05f;   /* (the reversed echoes) */
     mur = g_mur * (1.0f + 0.5f * sine(mur_ph));
     if (st_kind == ST_ROOF) {                    /* the roof's wind, not a crowd: gusts (two slow swells out of step,

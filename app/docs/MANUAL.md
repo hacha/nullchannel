@@ -124,20 +124,21 @@ Now and then a key's light comes on. The way depends on the channel, and how muc
 
 ALGORITHM is the dial. From low to high it goes CH 02, CH 03, CH 06, CH 09, CH 12, CH 62, and after the last it wraps to the first.
 
-When you change channel, a moment of snow shows, like an old TV, and then the programme. The programme number stays as it was (the same [hour](#the-four-hours) and the same place in the channel).
+When you change channel, a moment of snow shows, like an old TV, and then the programme. The programme number stays as it was (the same [hour](#the-five-hours) and the same place in the channel).
 
-PRESETS turns the programme within a channel, without snow. Each channel has 20 programmes (programmes 1 to 20; the screen shows them as 番組01 and so on).
+PRESETS turns the programme within a channel, without snow. Each channel has 25 programmes (programmes 1 to 25; the screen shows them as 番組01 and so on).
 
-A channel's five kinds of programme come back at four [hours](#the-four-hours). Programmes 1 to 5 are the kinds as they are; 6 to 10, 11 to 15 and 16 to 20 are the same kinds at other hours.
+A channel's five kinds of programme come back at five [hours](#the-five-hours). Programmes 1 to 5 are the kinds as they are; 6 to 10, 11 to 15, 16 to 20 and 21 to 25 are the same kinds at other hours.
 
 A programme plays one song for some minutes. The song ends by fading, by the tape stopping, or by melting, and then the next song of the same kind begins. The songs are made by the set; it isn't playing recordings.
 
-### The four hours
+### The five hours
 
 - **Programmes 1 to 5.** Each kind as it is.
 - **Programmes 6 to 10: night.** Slower, darker, with more echo. The drums go half-time, and the picture has a moon and stars.
 - **Programmes 11 to 15: morning.** A little brighter. Warm light comes from the upper left, and a clock sits at the upper right, like a morning show (hidden while the channel's number shows).
 - **Programmes 16 to 20: the broadcast's end.** Far and dull. Thin snow lies over the picture, and now and then the signal weakens for a moment. The shops are closed, and the office has finished for the day.
+- **Programmes 21 to 25: the rerun.** Late at night, after the broadcast has ended, the songs of programmes 1 to 5 play again off a worn videotape. A little slow and muffled, the sound wavers and now and then drops out for a moment. The picture's colours are faded and bleed, and the tape's band drifts slowly over it.
 
 At night, in the morning and at the broadcast's end, something comes on between songs, depending on the hour. It may also come on as you arrive at a programme. Then the programme's and the channel's numbers show when it is over and the song begins.
 
@@ -153,9 +154,11 @@ At night, in the morning and at the broadcast's end, something comes on between 
 
 ![CH 03, programme 16, at the broadcast's end: blue-green colours, the sun sunk to a trace on the horizon, thin snow over everything](img/screen-end.png "The broadcast's end")
 
+![The rerun: CH 03 programme 21. The same sunset and bust as programme 1, faded, the red and blue a little apart](img/screen-rerun.png "The rerun")
+
 ### The channels
 
-Each channel has five kinds. The numbers below are programmes 1 to 5. The same kind at night is +5, in the morning +10, and at the broadcast's end +15.
+Each channel has five kinds. The numbers below are programmes 1 to 5. The same kind at night is +5, in the morning +10, at the broadcast's end +15, and in the rerun +20.
 
 Some pictures answer the sound. Bells sparkle, and the elevator (CH 09, programme 3) rises floor by floor with its chime.
 

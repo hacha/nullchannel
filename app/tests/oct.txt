@@ -4,7 +4,8 @@
 # sting through the set, the record's sound shut meanwhile; no static, nothing of the hour's), then the programme, its
 # number shown. Again during the card: from its start. Eight cards, never the same twice running
 # (The whim is put to none first, as it was before it started on: the programmes and the card picked by chance are those
-# of that start; measured again after GLO was opened and closed.)
+# of that start; measured again after GLO was opened and closed, and again when a channel came to have
+# twenty-five programmes, the rerun's five after the broadcast's end.)
 tap GLO
 turn K2 -20 12
 tap GLO
@@ -20,7 +21,7 @@ expect ecs 1
 expect static 0
 expect osd 0
 expect ch 3
-expect prog 7
+expect prog 2
 wait 2600
 expect ec 0
 expect ec_sting 0
@@ -29,7 +30,7 @@ tap OCT-
 wait 100
 expect ec 1
 expect ch 3
-expect prog 18
+expect prog 15
 wait 1500
 tap OCT-
 wait 100

@@ -179,7 +179,7 @@ def subsections(page):
 
 
 def sub_links(page):
-    """links to a subsection as GitHub writes them (#the-four-hours, #時間帯) -> its id here (base's, or subsections')"""
+    """links to a subsection as GitHub writes them (#the-five-hours, #時間帯) -> its id here (base's, or subsections')"""
     for hid, text in re.findall(r'<h3 id="([^"]+)">([^<]+)</h3>', page):
         slug = gh_slug(text)
         if slug and slug != hid:

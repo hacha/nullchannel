@@ -2791,14 +2791,16 @@ static void look_clear(look_t *lk)
 static uint32_t grade_lut[256];                  /* the grade: a colour for each lightness */
 static int grade_of;
 static void grade_make(int v)                    /* the hours: 1 night (violet to ice), 2 morning (rose to cream),
-                                                  * 3 the broadcast's end (teal to pink) */
+                                                  * 3 the broadcast's end (teal to pink), 4 the rerun (a tape's faded
+                                                  * plum to its yellowed white) */
 {
-    static const uint32_t STOP[3][4] = {{0x0a0820u, 0x4a2f8au, 0x7fd8f0u, 0xf0f8ffu},
+    static const uint32_t STOP[4][4] = {{0x0a0820u, 0x4a2f8au, 0x7fd8f0u, 0xf0f8ffu},
                                         {0x2e2140u, 0xc77a9au, 0xffc8a8u, 0xfff6e6u},
-                                        {0x061418u, 0x2a6f80u, 0xff7ab8u, 0xfff0f8u}};
+                                        {0x061418u, 0x2a6f80u, 0xff7ab8u, 0xfff0f8u},
+                                        {0x140e1au, 0x5a4664u, 0xd8a0a4u, 0xf4e8d2u}};
     static const int16_t AT[4] = {0, 90, 180, 255};
     int l, k;
-    if (v == grade_of || v < 1 || v > 3)
+    if (v == grade_of || v < 1 || v > 4)
         return;
     grade_of = v;
     for (l = 0; l < 256; l++) {

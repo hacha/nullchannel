@@ -721,7 +721,7 @@ static void look_make(look_t *lk, uint32_t now)
     look_clear(lk);
     if (v && now >= ui.ec_until) {               /* the programme's hour (not over an eye-catch) */
         grade_make(v);
-        lk->gk = 176;
+        lk->gk = v == NC_RERUN ? 132 : 176;
         if (v == 3) {                            /* (more while the signal is weak; the hour's tint goes with its
                                                   * colour: grey) */
             lk->snow = 22 + (int32_t)(fm_clampf(nc_weak, 0.0f, 1.0f) * 110.0f);
@@ -809,6 +809,25 @@ static void look_make(look_t *lk, uint32_t now)
     lk->band_a = w > 0.35f ? (int32_t)((w - 0.35f) * 0.18f * 256.0f) : 0;
     if (pc.again_at && now - pc.again_at < 500u)
         lk->track_y = 240 - (int32_t)((now - pc.again_at) * 260u / 500u);
+    if (v == NC_RERUN && now >= ui.ec_until) {   /* the rerun: a worn tape's picture, whatever the pages ask (its
+                                                  * colours faded and come apart, a little unsteady, the wear's band
+                                                  * rolling up all the while, a little snow) */
+        if (lk->bleed > 150)
+            lk->bleed = 150;
+        if (lk->split < 2)
+            lk->split = 2;
+        if (lk->wob < 1.2f)
+            lk->wob = 1.2f;
+        if (lk->jit < 0.6f)
+            lk->jit = 0.6f;
+        lk->sat = lk->sat * 210 >> 8;
+        if (lk->band_a < 64) {
+            lk->band_a = 64;
+            lk->band_h = 18;
+        }
+        if (lk->snow < 12)
+            lk->snow = 12;
+    }
     kf_look(lk, now);                            /* the keys' marks */
 }
 
@@ -837,9 +856,9 @@ static void draw(uint32_t now)
     p.t = nc_stuck ? stuck_t0 + p.stuck_ms % 500u : pc.t;
     look_make(&lk, now);
     roll = (roll + kf.roll) % 240;               /* (a key's mark: rolling) */
-    p.prog = nc_hour(ui.ch, ui.prog) * 3 + nc_place(ui.ch, ui.prog);   /* (as numbered when a channel had three kinds:
-                                                  * a picture's own touches stay where they were) */
-    p.hour = nc_hour(ui.ch, ui.prog);
+    p.prog = nc_as(nc_hour(ui.ch, ui.prog)) * 3 + nc_place(ui.ch, ui.prog);   /* (as numbered when a channel had three
+                                                  * kinds: a picture's own touches stay where they were) */
+    p.hour = nc_as(nc_hour(ui.ch, ui.prog));     /* (the rerun: the picture as written, worn by the glass below) */
     p.lv = pc.lv;
     p.lv_hist = pc.lv_hist;
     p.lv_mid = pc.lv_mid;
