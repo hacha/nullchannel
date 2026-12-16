@@ -2549,7 +2549,8 @@ static void pic_seats(const pic_t *p)
 }
 
 /* CH 03 (6): karaoke with no one singing. A ferris wheel turning slowly by the water at dusk, its lights on, a town
- * low beyond; the words below, two lines, coloured in as the line would be sung (two bars a line; no one sings it) */
+ * low beyond; the words below, two lines, coloured in as the line would be sung (two bars a line; no one sings it):
+ * the verse's two pairs, the chorus's one; at a song's start, who wrote it (no one) */
 static int32_t jp_clip(int id, int32_t x, int32_t base, uint32_t c, int32_t a, int32_t x0, int32_t x1)   /* jp, from x0
                                                   * to x1 only */
 {
@@ -2588,8 +2589,9 @@ static void pic_karaoke(const pic_t *p)
     const int hr = p->hour & 3, lit = hr != 2 && hr != 3;   /* (the morning: its lights off; the broadcast's end:
                                                   * closed) */
     const float cx = 150.0f, cy = 88.0f, R = 58.0f, th = (float)p->t * 0.00011f;
-    uint32_t g = p->kbar % 4u;
-    int32_t y, k, ln = JP_LY_0 + (int)(p->kbar / 4u % 2u) * 2;
+    static const uint8_t PAIR[3][2] = {{JP_LY_0, JP_LY_1}, {JP_LY_4, JP_LY_5}, {JP_LY_3, JP_LY_2}};
+    uint32_t g = p->kbar % 4u, pr = p->kbar / 8u % 2u ? 2u : p->kbar / 4u % 2u;
+    int32_t y, k;
     for (y = 0; y < 150; y++)
         hspan(0, W, y, grad3(y, 0, 150, SKY[hr][0], SKY[hr][1], SKY[hr][2]), 256);
     for (y = 150; y < H; y++)                    /* the water: the sky upside down, darker */
@@ -2621,9 +2623,11 @@ static void pic_karaoke(const pic_t *p)
         int32_t off = (int32_t)(4.0f * fm_sinf((float)y * 0.3f + (float)p->t * 0.004f));
         hspan((int32_t)cx - 26 + off, (int32_t)cx + 26 + off, y, lit ? 0xffb3d9u : 0xe0d0e8u, (196 - y) * 2);
     }
-    kara_line(ln, 14, 204, g < 2u ? ((float)g + p->kfrac) * 0.5f : 1.0f);   /* the words: the first line sung over
-                                                  * two bars, the second over the next two, right aligned */
-    kara_line(ln + 1, 226 - JP[ln + 1].w, 226, g < 2u ? 0.0f : ((float)(g - 2u) + p->kfrac) * 0.5f);
+    if (p->kbar < 2u)                            /* (a song's start: who wrote it) */
+        kara_line(JP_CREDIT, 120 - JP[JP_CREDIT].w / 2, 176, 0.0f);
+    kara_line(PAIR[pr][0], 14, 204, g < 2u ? ((float)g + p->kfrac) * 0.5f : 1.0f);   /* the words: the first line
+                                                  * sung over two bars, the second over the next two, right aligned */
+    kara_line(PAIR[pr][1], 226 - JP[PAIR[pr][1]].w, 226, g < 2u ? 0.0f : ((float)(g - 2u) + p->kfrac) * 0.5f);
 }
 /* CH 09 (6): the waltz before closing. A shop's front, its shutter half down, its light still on inside (shelves, a
  * mannequin), its glow on the polished floor; the ceiling's lights above; on the sign, the day's thanks going by.

@@ -179,7 +179,7 @@ Some pictures answer the sound. Bells sparkle, and the elevator (CH 09, programm
 4. 夜の高速道路 (The highway at night)
 5. 夢の中で思い出せない歌 (The song you can't recall in a dream)
 
-CH 03 also has a sixth kind, 歌詞だけが進むカラオケ (Karaoke where only the words go on). Its numbers are 26 to 30: 26 as it is, 27 at night, 28 in the morning, 29 at the broadcast's end, 30 in the rerun. A guide melody plays where the singer would be, and the words on the screen are coloured in, though no one sings them.
+CH 03 also has a sixth kind, 歌詞だけが進むカラオケ (Karaoke where only the words go on). Its numbers are 26 to 30: 26 as it is, 27 at night, 28 in the morning, 29 at the broadcast's end, 30 in the rerun. A guide melody plays where the singer would be, and the words on the screen are coloured in, though no one sings them. The credits at the start of each song have no names in them.
 
 **CH 06.** Computer screens, and haze.
 
