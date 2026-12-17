@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# HOME takes away at once what is drawn over the picture (the page, the channel's number, a knob's bar). SAVE keeps
-# the set as it is (the channel, the programme, the pages' settings, the knobs' hidden state), says so and lights its
-# button; a power-on starts there. SAVE held forgets it, at once (says so): a power-on at CH 03 again
+# HOME takes away at once what is drawn over the picture (the page, the channel's number, a knob's bar; the number
+# shown once the picture begins, after the static and the colour bars). SAVE keeps the set as it is (the channel, the
+# programme, the pages' settings, the knobs' hidden state), says so and lights its button; a power-on starts there.
+# SAVE held forgets it, at once (says so): a power-on at CH 03 again
 wait 500
 expect ch 0
 expect prog 0
@@ -12,6 +13,8 @@ turn PRESET 3
 wait 50
 expect ch 2
 expect prog 3
+expect osd 0
+wait 1000
 expect osd 1
 tap FX
 turn K1 4

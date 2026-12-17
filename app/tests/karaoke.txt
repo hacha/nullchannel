@@ -52,17 +52,27 @@ expect prog 5
 tap SAVE
 wait 2500
 power
-wait 3000
+wait 2000
 expect ch 0
 expect prog 5
 expect name 30
-# OCT- picks from all thirty on CH 03: the third here lands on the karaoke (as written)
+wait 1000
+# OCT- picks from all thirty on CH 03: the seventh here lands on the karaoke (the rerun's, as written; its name shown
+# a while after the eye-catch)
 tap OCT-
 wait 5500
 tap OCT-
 wait 5500
 tap OCT-
 wait 5500
+tap OCT-
+wait 5500
+tap OCT-
+wait 5500
+tap OCT-
+wait 5500
+tap OCT-
+wait 4000
 expect ch 0
-expect prog 5
+expect prog 29
 expect name 30

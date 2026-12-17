@@ -4319,6 +4319,7 @@ void nc_init(void)
     svf_set(&pj_bp, 700.0f, 0.9f);
     tape_len = tape_len_t = 0.5f * TAPE_SR;
     now = 0;
+    static_end = gate_open_at = 0;               /* (the clock from 0 again: no static left from before) */
     req_n = 0;
     seen_n = -1;
 }

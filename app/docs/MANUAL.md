@@ -79,7 +79,7 @@ The picture fills the screen. It moves with the music, and goes dark when a song
 ![The picture of CH 03, programme 1: a bust in profile, a banded setting sun, a glowing grid floor; in green, 番組01 at the top left with ずっといる歌 under it, and CH03 at the top right](img/screen-channel.png "CH 03, programme 1")
 
 - **The picture.** It is different for each programme (see [Channels and programmes](#5-channels-and-programmes)).
-- **The green numbers, at the top.** The programme at the top left (番組01), the channel at the top right (CH03). The programme at the top left goes with the left knob, PRESETS; the channel at the top right goes with the right knob, ALGORITHM. They show for a few seconds each time the channel or the programme changes.
+- **The green numbers, at the top.** The programme at the top left (番組01), the channel at the top right (CH03). The programme at the top left goes with the left knob, PRESETS; the channel at the top right goes with the right knob, ALGORITHM. They show for a few seconds each time the channel or the programme changes. After a change of channel, they wait for the static to end and the programme's picture to appear.
 - **The page, along the bottom.** When you open a page such as FX, it appears at the bottom (see [Pages](#7-pages)).
 - **Messages.** Words such as 保存しました (saved) show under the programme's number.
 

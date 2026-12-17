@@ -284,14 +284,20 @@ static void pick(int far, int *ch, int *prog)   /* by chance: another channel an
 }
 #define OSD_MS 3500u                             /* a change shown: the channel this long, the programme (its
                                                   * number, its name) 1.2 s less */
-static int osd_on(uint32_t now)                  /* the channel and the programme shown (not over an eye-catch, nor
-                                                  * over what comes before a programme tuned in: shown when it begins) */
+static int pic_ready(uint32_t now)               /* the programme's picture on (not the static, nor the colour bars
+                                                  * after it) */
 {
-    return (now < ui.osd_until || nc_static) && now >= ui.ec_until && !nc_first && !nc_asked();
+    return !nc_static && now >= ui.bars_until;
+}
+static int osd_on(uint32_t now)                  /* the channel and the programme shown (not over the static, an
+                                                  * eye-catch, nor what comes before a programme tuned in: shown when
+                                                  * its picture begins) */
+{
+    return now < ui.osd_until && pic_ready(now) && now >= ui.ec_until && !nc_first && !nc_asked();
 }
 static int prog_on_screen(uint32_t now)          /* the programme's line (its number, its name) */
 {
-    return osd_on(now) && (nc_static || ui.osd_until - now > 1200u);
+    return osd_on(now) && ui.osd_until - now > 1200u;
 }
 static int vcr_on(uint32_t now)                  /* the rerun: the tape deck's ▶ 再生 as a song starts (not over a
                                                   * page or a knob's bar) */
@@ -1394,6 +1400,15 @@ void app_frame(void)
         }
         first = nc_first;
     }
+    {
+        static uint8_t ready = 1;
+        int r = pic_ready(now);
+        if (r && !ready && ui.on && !ui.boot_until && ui.osd_until)   /* a channel's picture begun (after the
+                                                  * static and the bars): its channel and programme from here (not
+                                                  * if HOME took them away meanwhile) */
+            ui.osd_until = now + OSD_MS;
+        ready = (uint8_t)r;
+    }
     if (!set.autozap)
         ui.next_zap = now + 60000u;
     if ((ui.page >= 0 || nc_held) && (int32_t)(ui.next_zap - now) < 5000)   /* (not while a page is open, nor while
@@ -1593,6 +1608,11 @@ int app_expect(const char *what, int *got)
     else
         return 0;
     return 1;
+}
+void app_host_reboot(void)                       /* (the host: a restart forgets the RAM, as the device's does) */
+{
+    memset(&ui, 0, sizeof ui);
+    memset(&pc, 0, sizeof pc);
 }
 int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
 {
