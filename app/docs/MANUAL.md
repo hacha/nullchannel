@@ -451,7 +451,7 @@ Either way, an eye-catch comes first: a short card, like the one between TV prog
 
 The previous programme's sound stops for the card. Press again during the eye-catch and it picks again and starts over.
 
-There are 8 cards: a banded sun, turning shapes, a loading window, a cassette tape, a set showing itself in its own screen, a flower in a vase with しばらくお待ちください (please wait a moment), a moon with clouds drifting by, and a turning globe of lines. The same card never comes twice running. There are 6 jingles.
+There are 11 cards: a banded sun, turning shapes, a loading window, a cassette tape, a set showing itself in its own screen, a flower in a vase with しばらくお待ちください (please wait a moment), a moon with clouds drifting by, a turning globe of lines, a column on a chequered floor, a pool at night seen from above, and the late sun through blinds. The same card never comes twice running. There are 6 jingles.
 
 ---
 
