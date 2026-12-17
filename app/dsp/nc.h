@@ -48,6 +48,8 @@ void nc_rec_catch(void);                 /* REC let go soon after: a bar or two 
                                           * loop of the set's on: that one kept) */
 void nc_rec_clear(void);                 /* REC held: the section forgotten (its loop's pass playing the last) */
 void nc_mute(int on);
+void nc_form(int lv);                    /* GLO's 筋書き, 0 .. 8: how often a record's loops follow a form (0 never,
+                                          * 4 as each kind has it, 8 every record); from the next record */
 void nc_snow(int on);                    /* only the snow while on (the set warming up) */
 
 /* the panel's pages, four settings each, 0..1; nc_param_def: where each starts (0.5: as the programme has it, but the

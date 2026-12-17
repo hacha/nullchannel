@@ -42,16 +42,19 @@ static int ch_turn(int ch, int32_t d)           /* the channel d along the dial 
 }
 
 /* -------------------------------------------------------------- settings --- */
-#define SET_MAGIC 0x4E434834u                    /* "NCH4" (NCH1 had a level: MASTER's, not the set's; NCH2 where a
-                                                  * power-on started; NCH3 four steps, the lights on or off) */
+#define SET_MAGIC 0x4E434835u                    /* "NCH5" (NCH1 had a level: MASTER's, not the set's; NCH2 where a
+                                                  * power-on started; NCH3 four steps, the lights on or off; NCH4 no
+                                                  * 筋書き) */
 #define SET_MAGIC3 0x4E434833u
+#define SET_MAGIC4 0x4E434834u
 #define GLO_MAX 8                                /* GLO's settings: 0 none, 1 .. 8 */
 typedef struct {
     uint32_t magic;
     uint8_t autozap;                             /* how often it changes by itself: 0 never .. 8 (4 where it starts) */
     uint8_t lights;                              /* how much the keys' lights come on: 0 never .. 8 (4) */
     uint8_t tweak;                               /* how much it moves the pages' settings by itself: 0 never .. 8 */
-    uint8_t rsv;
+    uint8_t form;                                /* 筋書き: how often a record's loops follow a form, 0 never .. 8 (4:
+                                                  * as each kind has it) */
 } settings_t;
 static settings_t set;
 static void settings_defaults(void)
@@ -60,7 +63,7 @@ static void settings_defaults(void)
     set.autozap = 4;
     set.lights = 4;
     set.tweak = 4;
-    set.rsv = 0;
+    set.form = 4;
 }
 
 /* the pages' settings: the engine's (FX, LFO, ENV, SEQ, ARP), then EDIT's, the picture's own (brightness, colour,
@@ -213,9 +216,16 @@ void app_init(void)
         set.autozap = (uint8_t)(set.autozap * 2u);
         set.tweak = (uint8_t)(set.tweak * 2u);
         set.lights = set.lights ? 4u : 0u;
+        set.magic = SET_MAGIC4;
     }
-    if (!got || set.magic != SET_MAGIC || set.autozap > GLO_MAX || set.lights > GLO_MAX || set.tweak > GLO_MAX)
+    if (got && set.magic == SET_MAGIC4) {        /* (no 筋書き then: as it starts) */
+        set.magic = SET_MAGIC;
+        set.form = 4;
+    }
+    if (!got || set.magic != SET_MAGIC || set.autozap > GLO_MAX || set.lights > GLO_MAX || set.tweak > GLO_MAX ||
+        set.form > GLO_MAX)
         settings_defaults();
+    nc_form(set.form);
     nc_snow(1);
     ui.ch = 0;
     ui.prog = 0;
@@ -412,13 +422,12 @@ static void input(uint32_t now)
             ui.touched = now;
             if (ui.page == PG_GLO) {             /* GLO's settings, each under its knob: K1 how often it changes
                                                   * channel by itself, K2 how much the settings move by themselves,
-                                                  * K3 how much the keys light (K4: none) */
-                uint8_t *v = col == 0 ? &set.autozap : col == 1 ? &set.tweak : col == 2 ? &set.lights : 0;
-                if (v) {
-                    int n = (int)*v + (int)d;
-                    *v = (uint8_t)(n < 0 ? 0 : n > GLO_MAX ? GLO_MAX : n);
-                    ui.set_dirty = 1;
-                }
+                                                  * K3 how much the keys light, K4 how often the loops follow a form */
+                uint8_t *v = col == 0 ? &set.autozap : col == 1 ? &set.tweak : col == 2 ? &set.lights : &set.form;
+                int n = (int)*v + (int)d;
+                *v = (uint8_t)(n < 0 ? 0 : n > GLO_MAX ? GLO_MAX : n);
+                ui.set_dirty = 1;
+                nc_form(set.form);
             } else if (ui.page >= 0) {           /* a page's setting, plainly: 40 steps across */
                 int id = ui.page * 4 + col;
                 ui.pv[id] = fm_clampf(ui.pv[id] + (float)d * 0.025f, 0.0f, 1.0f);
@@ -1096,8 +1105,8 @@ static void draw(uint32_t now)
             }
         }
         if (ui.page == PG_GLO) {                 /* GLO: the set's settings; the load above them */
-            static const uint8_t LABEL[3] = {JP_G_AUTO, JP_G_WHIM, JP_G_LIGHT};
-            const uint8_t val[3] = {set.autozap, set.tweak, set.lights}, def[3] = {4, 4, 4};
+            static const uint8_t LABEL[4] = {JP_G_AUTO, JP_G_WHIM, JP_G_LIGHT, JP_G_FORM};
+            const uint8_t val[4] = {set.autozap, set.tweak, set.lights, set.form}, def[4] = {4, 4, 4, 4};
             int32_t col;
             {
                 char t[40];
@@ -1119,20 +1128,17 @@ static void draw(uint32_t now)
                 uint32_t vc = col == ui.page_row ? 0xffffffu : 0xb9a4ffu;
                 if (col)
                     rect(col * 60, 196, 1, 36, 0x3a2f4fu, 256);
-                if (col < 3) {                   /* its name; none, or a notch bar rising, 1 .. 8 (a mark under
-                                                  * where it starts) */
-                    jp_mid(LABEL[col], cx, 210, 0xd9d2eau, 256);
-                    if (!val[col])
-                        jp_mid(JP_G_OFF, cx, 230, vc, 256);
-                    else {
-                        int32_t i;
-                        for (i = 0; i < GLO_MAX; i++)
-                            rect(cx - 19 + i * 5, 227 - i, 4, 3 + i, i < val[col] ? vc : 0x3a2f4fu, 256);
-                        if (def[col])
-                            rect(cx - 19 + (def[col] - 1) * 5 + 1, 232, 2, 2, 0x8f86a8u, 256);
-                    }
-                } else
-                    hspan(cx - 6, cx + 6, 222, 0x3a2f4fu, 256);
+                jp_mid(LABEL[col], cx, 210, 0xd9d2eau, 256);   /* its name; none, or a notch bar rising, 1 .. 8
+                                                  * (a mark under where it starts) */
+                if (!val[col])
+                    jp_mid(JP_G_OFF, cx, 230, vc, 256);
+                else {
+                    int32_t i;
+                    for (i = 0; i < GLO_MAX; i++)
+                        rect(cx - 19 + i * 5, 227 - i, 4, 3 + i, i < val[col] ? vc : 0x3a2f4fu, 256);
+                    if (def[col])
+                        rect(cx - 19 + (def[col] - 1) * 5 + 1, 232, 2, 2, 0x8f86a8u, 256);
+                }
             }
         }
         if (band == 0 && ui.msg_until && now < ui.msg_until)
@@ -1411,12 +1417,14 @@ void app_frame(void)
     }
     if (!set.autozap)
         ui.next_zap = now + 60000u;
-    if ((ui.page >= 0 || nc_held) && (int32_t)(ui.next_zap - now) < 5000)   /* (not while a page is open, nor while
-                                                  * REC holds) */
+    if ((ui.page >= 0 || nc_held == 1 || nc_held == 2) && (int32_t)(ui.next_zap - now) < 5000)   /* (not while a
+                                                  * page is open, nor while REC catches; a section kept does not hold
+                                                  * it: a change by itself forgets it, as one by hand) */
         ui.next_zap = now + 5000u;
     {
         static uint8_t held;
-        if (held && !nc_held)                    /* REC let go: counted again from here (a hand was just here) */
+        if (held != nc_held && (nc_held == 0 || nc_held == 3))   /* REC's catch done, or what it kept forgotten:
+                                                  * counted again from here (a hand was just here) */
             zap_next(now);
         held = nc_held;
     }
@@ -1497,6 +1505,8 @@ int app_expect(const char *what, int *got)
         *got = set.autozap;
     else if (!strcmp(what, "tweak"))
         *got = set.tweak;
+    else if (!strcmp(what, "form"))              /* GLO's 筋書き */
+        *got = set.form;
     else if (!strcmp(what, "tw_begun"))          /* settings begun moving on a whim, since boot */
         *got = (int)tw.begun;
     else if (!strcmp(what, "tw_moving"))

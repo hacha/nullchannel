@@ -2721,6 +2721,23 @@ static int fm_kind(int k)                        /* a kind whose loops are place
            k == ST_CHART || k == ST_SLIDE || k == ST_HOLD || k == ST_DESK || k == ST_MALL || k == ST_ESCALATOR ||
            k == ST_ELEVATOR || k == ST_ROOF || k == ST_FOUNT || k == ST_WALTZ || k == ST_CCTV;
 }
+static int form_lv = 4;                          /* GLO's 筋書き: 0 none .. 4 as each kind .. 8 every record */
+static int fm_pick(int kind, uint32_t seed)      /* this record's loops placed? The kinds above, always (at 4); the
+                                                  * others now and then, faintly (the dream the least): a record in
+                                                  * five or ten. Drawn from the record's seed (nothing else draws) */
+{
+    float base = fm_kind(kind) ? 1.0f : kind == ST_DREAM ? 0.1f : 0.2f, p;
+    uint32_t x = seed;
+    p = form_lv <= 4 ? base * (float)form_lv * 0.25f : base + (1.0f - base) * (float)(form_lv - 4) * 0.25f;
+    if (p >= 1.0f || p <= 0.0f)
+        return p >= 1.0f;
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return (float)(x >> 8) * (1.0f / 16777216.0f) < p;
+}
 static int fm_plan(int kind, int k)              /* the records other than the song: each kind its own way of being
                                                   * cut (the song's below); their sections, the close's chance.
                                                   * Returns how many */
@@ -3917,13 +3934,17 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     intro_bar = st_kind == ST_SONG ? 8 : 0;      /* a song that stays: its first verse heard as it is, the hand in
                                                   * from the chorus (a loop may start on it; a key still catches) */
     rec_end = when + (uint32_t)((180.0f + 180.0f * frand()) * SR);
-    fm_on = fm_kind(st_kind);
     fm_cur = -1;
     fm_closed = 0;
-    if (fm_on) {
+    {
         int k = nc_place(ch, prog), sd = k < 3 ? nc_as(hour) * 3 + k : 12 + (k - 3) * 4 + nc_as(hour);
-        fm_make((uint32_t)(ch * 100 + sd + 1) + 7919u * trk[rec_slot], 240.0f / (float)song.tempo / rate_now(),
-                (float)(rec_end - when) / SR, st_kind);
+        uint32_t seed = (uint32_t)(ch * 100 + sd + 1) + 7919u * trk[rec_slot];
+        fm_on = fm_pick(st_kind, seed);
+        if (fm_on)
+            fm_make(seed, 240.0f / (float)song.tempo / rate_now(), (float)(rec_end - when) / SR, st_kind);
+#if defined NC_DEBUG
+        fprintf(stderr, "form %s (kind %d, 筋書き %d)\n", fm_on ? "on" : "off", st_kind, form_lv);
+#endif
     }
     rec_next = 0;
     rec_ending = 0;
@@ -4386,6 +4407,7 @@ void nc_param(int id, float v)
 }
 static volatile int snow;
 void nc_snow(int on) { snow = on; }
+void nc_form(int lv) { form_lv = lv < 0 ? 0 : lv > 8 ? 8 : lv; }
 
 static void chunk(float *l, float *r, uint32_t n)
 {

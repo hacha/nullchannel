@@ -252,6 +252,8 @@ On CH 03, the loops come in an order set for each song. Each kind of programme h
 
 On CH 12 and CH 09 the loops also come in a set order, but more quietly. On CH 12, long and short loops come in a tidy order, and the hold music goes round the same stretch many times. On CH 09, a long loop just comes now and then.
 
+On CH 06, CH 02 and CH 62, and in 夢の中で思い出せない歌, the loops usually come by chance. Now and then a song has its long loops in a set order. How much of this there is can be changed with 筋書き on [GLO](#glo).
+
 The picture follows the music. It runs at the music's speed, and when a loop repeats bars, the picture goes back too (a line of noise runs up the screen). It darkens when a song ends, and slips sideways when the tape catches.
 
 Left alone, the set also changes channel or programme now and then (ひとりでに on [GLO](#glo)). The pages' values also drift by themselves, a little at a time (気まぐれ on [GLO](#glo); SEL is left out; set it to しない to stop it).
@@ -388,6 +390,7 @@ GLO is the page of settings.
 | K1 | ひとりでに (by itself) | しない (never) / 1 to 8 | 4 |
 | K2 | 気まぐれ (whim) | しない / 1 to 8 | 4 |
 | K3 | 明かり (lights) | しない / 1 to 8 | 4 |
+| K4 | 筋書き (the plot) | しない / 1 to 8 | 4 |
 
 On screen, 0 shows as しない. Otherwise a row of 8 notches rising from left to right is lit up to the setting, with a small mark under the default.
 
@@ -397,7 +400,7 @@ These settings are kept when the GLO page closes, with no need for SAVE, and the
 
 The time to the next change counts from when the song begins. When you change the channel or the programme yourself, it counts again from when that song begins.
 
-Touching anything delays the next change. It never changes while a page is open or while REC keeps a stretch, and in the middle of a loop or a fragment it waits for it to finish.
+Touching anything delays the next change. It never changes while a page is open or while REC is catching, and in the middle of a loop or a fragment it waits for it to finish. It does change while REC keeps a stretch, and the stretch is forgotten.
 
 **気まぐれ.** How much the set moves the pages' values (except SEL's) by itself. The higher it is, the more often it starts, the farther values move from their defaults, and the more move at once. At any level a value moves slowly, over tens of seconds, never suddenly.
 
@@ -413,6 +416,10 @@ It doesn't begin until 20 seconds after you last touched anything, and it stops 
 - CH 09: slowly brightens and slowly fades.
 - CH 12: blinks evenly for a while.
 - CH 62: rarely, faintly, for long.
+
+**筋書き.** How often the loops come in an order set for each song (see [What the set does by itself](#6-what-the-set-does-by-itself)). At 4, each channel and kind of programme has its own measure. It takes effect from the next song.
+
+Lower, fewer songs have their loops in a set order; at しない the loops come by chance in every song. Higher, more songs do; at 8 every song does.
 
 Above the settings, 負荷 (load) shows how hard the set is working. You can ignore it.
 
@@ -430,7 +437,7 @@ The stretch is used after that, too. When the set loops by itself, it plays the 
 
 Press it while the set is looping, and it keeps that loop as the stretch. Pressing it while the stretch itself is playing does nothing; press it after that, and a new stretch takes its place.
 
-While a stretch is kept, REC is lit and the set doesn't change channel by itself. Hold REC down to forget the stretch; the pass now playing is the last. Changing channel or programme forgets it too, but the same programme's next record keeps it.
+While a stretch is kept, REC is lit. Hold REC down to forget the stretch; the pass now playing is the last. A change of channel or programme forgets it too (one the set makes by itself as well), but the same programme's next record keeps it.
 
 ---
 

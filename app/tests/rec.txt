@@ -4,8 +4,14 @@
 # soon as it is whole; REC lit while the section is kept, the screen's mark while it is caught; the picture goes back
 # with it. The set's own loops after play the section; REC held forgets it at once (its loop's pass playing the
 # last), held again with nothing kept does nothing. In the snow after a channel change it waits for the next bar it
-# can; a channel changed forgets the section
+# can; a channel changed forgets the section. A section kept does not hold the change by itself: it comes (set as
+# often as it can) and forgets it. (Until then, set not to change by itself)
 wait 500
+tap GLO
+turn K1 -20 12
+tap GLO
+wait 50
+expect autozap 0
 expect held 0
 expect lit_rec 0
 mark
@@ -54,6 +60,18 @@ wait 8000
 expect held 3
 turn ALGO 1
 wait 50
+expect held 0
+expect lit_rec 0
+tap GLO
+turn K1 20
+tap GLO
+wait 50
+expect autozap 8
+tap REC
+wait 14000
+expect held 3
+expect lit_rec 1
+wait 120000
 expect held 0
 expect lit_rec 0
 expect nonfinite 0

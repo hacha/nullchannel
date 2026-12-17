@@ -2,7 +2,7 @@
 # Copyright (C) 2026 hacha
 # between records. CH06 programme 13 (the morning): tuned in, a commercial first, then the record; later, between
 # records, another. Each comes and goes; nothing not finite, nothing clipped. (The waits are where these fell when
-# this was written, measured: a commercial at 1-7 s and 293-299 s. If the chances change, measure again: sample
+# this was written, measured: a commercial at 1-7 s and 492-501 s. If the chances change, measure again: sample
 # "expect cm <0" each second. The detents more than the turn first took go at once: the last falls where it did,
 # the chances with it.)
 wait 500
@@ -19,7 +19,7 @@ expect cm 1
 expect cms 1
 wait 8000
 expect cm 0
-wait 285000
+wait 486000
 expect cm 1
 expect cms 2
 wait 9000
