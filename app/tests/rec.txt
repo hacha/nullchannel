@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# REC catches: from the moment it is pressed, a bar or two (at most 7 s) kept and played over, past where a loop of
-# the set's own would end, REC lit; the picture goes back with it; REC again lets go (the pass playing its last); a
-# channel changed lets go too; pressed in the snow after it, it waits for the next bar it can, the same length
+# REC tapped: a bar or two from when it went down kept, REC's section, played over a few times (about 20 s in all) as
+# soon as it is whole; REC lit while the section is kept, the screen's mark while it is caught; the picture goes back
+# with it. The set's own loops after play the section; REC held forgets it at once (its loop's pass playing the
+# last), held again with nothing kept does nothing. In the snow after a channel change it waits for the next bar it
+# can; a channel changed forgets the section
 wait 500
 expect held 0
 expect lit_rec 0
@@ -13,33 +15,46 @@ expect held 2
 expect lit_rec 1
 expect loops_new 1
 expect passes 0
-wait 16000
-expect held 2
-expect passes >1
-expect pic_backs >1
-wait 90000
-expect held 2
+wait 8000
+expect held 3
+expect lit_rec 1
+expect passes >0
+wait 20000
+expect passes 3
+expect pic_backs >2
 expect loops_new 1
-expect passes >14
-tap REC
-wait 50
+expect rs_plays 0
+wait 200000
+expect held 3
+expect lit_rec 1
+expect rs_plays >0
+expect passes >6
+press REC
+wait 800
 expect held 0
 expect lit_rec 0
-wait 30000
-tap REC
+release REC
 wait 50
-expect held 2
-wait 8000
-expect held 2
+expect held 0
+press REC
+wait 800
+release REC
+wait 50
+expect held 0
+wait 1000
 turn ALGO 1
 wait 50
-expect held 0
-expect lit_rec 0
 tap REC
 wait 50
 expect held 1
 expect lit_rec 1
 wait 6000
-expect held 2
+expect held >1
+wait 8000
+expect held 3
+turn ALGO 1
+wait 50
+expect held 0
+expect lit_rec 0
 expect nonfinite 0
 expect peak_pm <930

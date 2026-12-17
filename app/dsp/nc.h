@@ -42,8 +42,11 @@ void nc_channel(int ch, int prog);       /* change channel (static between) or p
 void nc_catch(int ch, int prog);         /* the eye-catch, then ch's programme (no static; nothing of the hour's
                                           * before it) */
 void nc_state(const float s[4]);         /* the hidden state, 0..1 each: sink, linger, distance, wear */
-void nc_rec(int on);                     /* REC: 1 the bars from the next kept and played over till let go (a loop
-                                          * on now: that one, kept going); 0 let go (the pass playing is its last) */
+void nc_rec_down(void);                  /* REC down: when, noted */
+void nc_rec_catch(void);                 /* REC let go soon after: a bar or two from when it went down kept, REC's
+                                          * section, played over a few times; the set's loops play it after (a
+                                          * loop of the set's on: that one kept) */
+void nc_rec_clear(void);                 /* REC held: the section forgotten (its loop's pass playing the last) */
 void nc_mute(int on);
 void nc_snow(int on);                    /* only the snow while on (the set warming up) */
 
@@ -62,7 +65,9 @@ void nc_param(int id, float v);
 
 /* (UI) read only */
 extern volatile uint8_t nc_stuck;        /* a fragment is looping */
-extern volatile uint8_t nc_held;         /* REC: 0 nothing held, 1 waiting for a bar to start on, 2 a loop held */
+extern volatile uint8_t nc_held;         /* REC: 0 no section, 1 waiting for a bar to start on, 2 being caught, 3 a
+                                          * section kept */
+extern volatile uint32_t nc_rs_plays;    /* loops of the set's own played with REC's section, since boot */
 extern volatile uint8_t nc_static;       /* the static between channels is on */
 extern volatile uint32_t nc_lingers;     /* fragments caught since boot */
 extern volatile uint32_t nc_loops;       /* bars kept and played again, since boot */

@@ -184,6 +184,9 @@ static struct {
     int saved_word;                              /* (which: 1 kept, 2 forgotten) */
     uint8_t save_wait;                           /* SAVE down: kept on its release, forgotten once held */
     uint32_t save_at;
+    uint8_t rec_wait;                            /* REC down: a catch on its release (from when it went down), the
+                                                  * section forgotten once held */
+    uint32_t rec_at;
     uint32_t ec_at, ec_until;                    /* OCT: the eye-catch's card, from, till */
     int ec_kind;                                 /* (which card: never the last one again) */
 } ui;
@@ -490,9 +493,19 @@ static void input(uint32_t now)
         if (plat_store_save(OBJ_SAVED, &sv, sizeof sv) == 0)
             save_said(1, now);
     }
-    if (down & (1u << B_REC)) {                  /* REC: caught (the light on); again, let go */
-        nc_rec(!nc_held);
+    if (down & (1u << B_REC)) {                  /* REC: tapped, a section caught; held, forgotten */
+        nc_rec_down();
+        ui.rec_wait = 1;
+        ui.rec_at = now;
         ui.touched = now;
+    }
+    if (ui.rec_wait && (b >> B_REC & 1u) && now - ui.rec_at >= 700u) {   /* held: at once */
+        ui.rec_wait = 0;
+        nc_rec_clear();
+    }
+    if (ui.rec_wait && !(b >> B_REC & 1u)) {     /* released before */
+        ui.rec_wait = 0;
+        nc_rec_catch();
     }
     if (down & ((1u << B_OCTDN) | (1u << B_OCTUP))) {   /* the octaves: OCT+ a channel and a programme by chance,
                                                   * OCT- another programme here; an eye-catch first (again during
@@ -1008,8 +1021,9 @@ static void draw(uint32_t now)
                 jp(wd, 14, y, 0x6dff8au, 256);
             }
         }
-        if (band == 0 && nc_held) {              /* REC: caught, as a deck shows it recording (top left, white, its
-                                                  * dot red, blinking; under the programme's name while that shows) */
+        if (band == 0 && (nc_held == 1 || nc_held == 2)) {   /* REC: being caught, as a deck shows it recording (top
+                                                  * left, white, its dot red, blinking; under the programme's name
+                                                  * while that shows) */
             static const uint8_t DOT[11] = {2, 4, 4, 5, 5, 5, 5, 5, 4, 4, 2};   /* (a disc: half widths, row by row) */
             int kd = nc_kind(ui.ch, ui.prog);
             int32_t ry = prog_on_screen(now) ? (now < ui.saved_until ? 80 : 62) :
@@ -1506,6 +1520,10 @@ int app_expect(const char *what, int *got)
         *got = (int)(pc.card * 100.0f);
     else if (!strcmp(what, "weaks"))             /* the broadcast's end's weak moments, since boot */
         *got = (int)nc_weaks;
+    else if (!strcmp(what, "rs_plays"))          /* loops of the set's own played with REC's section, since boot */
+        *got = (int)nc_rs_plays;
+    else if (!strcmp(what, "busy"))              /* a loop, a fragment or the like playing now */
+        *got = nc_busy;
     else if (!strcmp(what, "passes"))            /* passes played again (loops', chops'), since boot */
         *got = (int)nc_pass_again;
     else if (!strcmp(what, "pic_backs"))         /* the picture gone back with a loop, since boot */

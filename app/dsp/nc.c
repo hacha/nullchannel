@@ -993,9 +993,18 @@ static void ev_push(const ev_t *e)
 #define LOGN 640
 #define LOGB 16
 static ev_t lg[LOGN];
-#define HSN 128
-static ev_t hs[HSN];                             /* the notes lately queued: what rings as REC is pressed */
-static uint8_t hs_i;
+#define HRN 256
+static ev_t hr[HRN];                             /* what was lately queued (the music's own, not a loop's): what
+                                                  * rang as REC went down, and what played since */
+static uint8_t hr_i;
+static int hr_cnt;                               /* (how many of them are there: none since a new channel) */
+static int rs_n;                                 /* REC's section: its events (lg from 0; 0: none) */
+static uint32_t rs_len;                          /* its length */
+static uint8_t rs_pending;                       /* the loop being kept becomes REC's section when whole */
+static uint8_t pr_rs;                            /* the loop now: REC's own (1), or the set's with the section (2) */
+volatile uint32_t nc_rs_plays;                   /* loops of the set's own played with REC's section, since boot */
+static int rs_skip = -1;                         /* (the bar a loop of the set's began on with the section: not again
+                                                  * at once, when the song goes on from it) */
 static int lg_n, lg_nb;
 static uint16_t lg_bar[LOGB + 1];                /* where each kept bar starts in lg */
 static uint32_t lg_bt[LOGB + 1];                 /* and in time, from the loop's start */
@@ -1054,8 +1063,11 @@ static void ev_add(uint32_t t, int kind, int p, int note, uint32_t dur, float ve
     e->vel = vel;
     e->r = r;
     e->aux = aux;
-    if (kind == K_NOTE || kind == K_VOX)
-        hs[hs_i++ & (HSN - 1)] = *e;
+    if (musical(kind)) {
+        hr[hr_i++] = *e;
+        if (hr_cnt < HRN)
+            hr_cnt++;
+    }
     if (pr_mode == PR_REC && musical(kind) && lg_n < LOGN) {
         lg[lg_n] = *e;
         lg[lg_n++].t = t - pr_t0;
@@ -1476,7 +1488,8 @@ static uint32_t now, next_bar, linger_plan;      /* samples; the last planned fr
 static int intro_bar;                            /* no loop nor fragment of the hand's own before this bar (the
                                                   * record's start heard as it is) */
 static int bar, playing_ok = 1;
-static volatile int rec_catches, rec_lets;       /* (UI) REC pressed to catch, to let go */
+static volatile int rec_downs, rec_catches, rec_clears;   /* (UI) REC down; let go soon after (a catch); held (the
+                                                  * section forgotten) */
 static int rec_want;                             /* REC: a loop to start at the next bar it can */
 volatile uint8_t nc_held;
 static int lingering;
@@ -2945,14 +2958,19 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
 #endif
 }
 
-#define HELD_PASSES 1000000                      /* (REC: till let go) */
+static int rec_passes(uint32_t len)             /* REC: the section's times round as it is caught (the first, as it
+                                                  * was, with them): about 20 s of it */
+{
+    int n = (int)(20.0f * SR / (float)len + 0.5f);
+    return n < 3 ? 3 : n > 6 ? 6 : n;
+}
 static int rec_bars(void)                       /* REC: a bar or two (two if they fit in 7 s): shorter than a turn of
                                                   * the chords, so that they stop going on */
 {
     return 8.0f * c.beat / SR <= 7.0f ? 2 : 1;
 }
-static void loop_catch(uint32_t t0)              /* REC (where it can't be at once): the bars from here kept, played
-                                                  * over till let go, as they were (no chop, no drag, no muffle) */
+static void loop_catch(uint32_t t0)              /* REC (where it can't be at once): the bars from here kept, the
+                                                  * section, played over as they were (no chop, no drag, no muffle) */
 {
     int w = rec_bars();
     pr_chop = 0;
@@ -2960,7 +2978,10 @@ static void loop_catch(uint32_t t0)              /* REC (where it can't be at on
     pr_bars = w;
     pr_len = (uint32_t)((float)w * 4.0f * c.beat) & ~(BLK - 1u);
     pr_drag = 0.0f;
-    pr_passes = HELD_PASSES;
+    pr_passes = rec_passes(pr_len);
+    rs_n = 0;
+    rs_pending = 1;
+    pr_rs = 1;
     pr_t0 = t0;
     gen_limit = t0 + pr_len;
     lg_n = lg_nb = 0;
@@ -3000,8 +3021,28 @@ static void loop_last(uint32_t base, uint32_t plen)   /* the last time round: th
 #endif
     pr_mode = PR_PLAY;
     pr_win = 0;
+    pr_rs = 0;
     gen_limit = 0;
     fm_from = bar;                               /* (the form's next: plain bars from here) */
+}
+static void loop_end_now(void)                   /* (REC held: the section forgotten) whole passes queued: the loop
+                                                  * ends where the one queued ends */
+{
+    seam_at(pr_base, 0);
+    busy_until = pr_base;
+    pr_mode = PR_PLAY;
+    pr_win = 0;
+    pr_rs = 0;
+    gen_limit = 0;
+    fm_from = bar;
+}
+static void rs_store(void)                       /* the loop kept, whole: REC's section from now */
+{
+    rs_n = lg_n;
+    rs_len = pr_len;
+    rs_pending = 0;
+    if (nc_held == 2)
+        nc_held = 3;
 }
 static uint32_t loop_queue_cut(void)             /* a chop cut in time: a pass, the window whole or its first part */
 {
@@ -3038,10 +3079,10 @@ static uint32_t loop_queue_win(void)             /* REC's window, a pass: what r
         loop_last(base, pr_len);
     return base + pr_len;
 }
-static void rec_now(uint32_t ts)                 /* REC: from this moment, wherever in the bar it falls, a bar or two
-                                                  * kept and played over till let go. The first time round goes on as
-                                                  * it was; from the second, what rang as it was pressed rings again
-                                                  * from the start, cut where the window ends */
+static void rec_now(uint32_t ts)                 /* REC: from when it went down (just now), wherever in the bar it
+                                                  * falls, a bar or two kept: the section, played over a few times. The
+                                                  * first time round goes on as it was; from the second, what rang as it
+                                                  * was pressed rings again from the start, cut where the window ends */
 {
     int i, w = rec_bars();
     pr_chop = 0;
@@ -3049,17 +3090,29 @@ static void rec_now(uint32_t ts)                 /* REC: from this moment, where
     pr_bars = w;
     pr_len = (uint32_t)((float)w * 4.0f * c.beat) & ~(BLK - 1u);
     pr_drag = 0.0f;
-    pr_passes = HELD_PASSES;
+    pr_passes = rec_passes(pr_len);
+    rs_n = 0;
+    rs_pending = 1;
+    pr_rs = 1;
     pr_t0 = ts;
     gen_limit = ts + pr_len;
     lg_n = lg_nb = 0;
-    for (i = 0; i < HSN; i++) {                  /* ringing: struck again at each pass's start, for what is left */
-        const ev_t *h = &hs[i];
-        if (h->dur && (int32_t)(h->t - ts) < 0 && (int32_t)(h->t + h->dur - ts) > (int32_t)(0.08f * SR) &&
-            lg_n < LOGN) {
+    for (i = 0; i < hr_cnt; i++) {               /* what was queued before now: ringing as it went down (struck again
+                                                  * at each pass's start, for what is left), or played since */
+        const ev_t *h = &hr[i];
+        int32_t a = (int32_t)(h->t - ts);
+        if (lg_n >= LOGN || (int32_t)(h->t - now) >= 0)   /* (still queued: below) */
+            continue;
+        if (a < 0) {
+            if ((h->kind == K_NOTE || h->kind == K_VOX || h->kind == K_GTR) &&
+                (int32_t)(h->t + h->dur - ts) > (int32_t)(0.08f * SR)) {
+                lg[lg_n] = *h;
+                lg[lg_n].dur = h->t + h->dur - ts;
+                lg[lg_n++].t = 0;
+            }
+        } else if (a < (int32_t)pr_len) {
             lg[lg_n] = *h;
-            lg[lg_n].dur = h->t + h->dur - ts;
-            lg[lg_n++].t = 0;
+            lg[lg_n++].t = (uint32_t)a;
         }
     }
     for (i = 0; i < ev_n;) {                     /* queued from here: kept (past the window's end: never heard) */
@@ -3079,7 +3132,35 @@ static void rec_now(uint32_t ts)                 /* REC: from this moment, where
     nc_loops++;
     seam_at(ts, 3);                              /* the loop's start (nothing cut: the first time round as it is) */
 #if defined NC_DEBUG
-    fprintf(stderr, "caught now at %.2f s: %d bars, len %.2f s, %d kept so far\n", ts / SR, w, pr_len / SR, lg_n);
+    fprintf(stderr, "caught now at %.2f s (from %.2f s): %d bars, len %.2f s, %d passes, %d kept so far\n", now / SR,
+            ts / SR, w, pr_len / SR, pr_passes, lg_n);
+#endif
+}
+static void rs_play(uint32_t t0)                 /* a loop of the set's own begun at t0 (its passes, chop, drag and
+                                                  * muffle drawn), played with REC's section: as long in all, near
+                                                  * enough (a chop too); a chop cut in time */
+{
+    int n = (int)((float)pr_passes * (float)pr_len / (float)rs_len + 0.5f);
+    pr_passes = n < 2 ? 2 : n > 16 ? 16 : n;
+    if (pr_chop) {
+        pr_chop = 1 | 4;
+        pr_hl = (rs_len / 2u) & ~(BLK - 1u);
+        pr_win = 0;
+    } else
+        pr_win = 1;
+    pr_len = rs_len;
+    lg_n = rs_n;
+    lg_nb = 0;
+    pr_rs = 2;
+    nc_rs_plays++;
+    pr_mode = PR_LOOP;
+    pr_pass = 0;
+    pr_qbar = 0;
+    pr_base = t0;
+    gen_limit = t0;
+#if defined NC_DEBUG
+    fprintf(stderr, "loop at %.1f s with REC's section: len %.2f s, %d passes, chop %d\n", t0 / SR, pr_len / SR,
+            pr_passes, pr_chop);
 #endif
 }
 static uint32_t loop_queue(void)                 /* the next kept bar, played again; returns when the next is due */
@@ -3192,6 +3273,8 @@ static uint32_t bar_next(uint32_t t0)
     int b;
     if (pr_mode == PR_REC && pr_win && (int32_t)(t0 - gen_limit) >= 0) {   /* (REC's window ended before this bar:
                                                   * it plays again from its end, nothing of this bar made) */
+        if (rs_pending)
+            rs_store();
         pr_mode = PR_LOOP;
         pr_pass = 1;
         pr_qbar = 0;
@@ -3218,13 +3301,19 @@ static uint32_t bar_next(uint32_t t0)
         loop_catch(t0);
         seam_at(t0, 1);
     } else if (pr_mode == PR_PLAY && bar > 1 && (fm_on || bar % 4 == 0) && !lingering && !rec_ending &&
-        (int32_t)(t0 - rec_end) < 0 && (int32_t)(t0 - linger_plan) > 0 && bar >= intro_bar &&
+        (int32_t)(t0 - rec_end) < 0 && (int32_t)(t0 - linger_plan) > 0 && bar >= intro_bar && bar != rs_skip &&
         (fm_on ? fm_due(t0) :                    /* (the form's: placed) */
                  frand() < pd_cur->loop * 0.55f * (4.0f * c.beat / SR) * (0.5f + S[1]) * (bar % 8 == 0 ? 5.0f : 3.0f) *
                                pmul(P[NC_P_LOOP], 3.0f))) {
         /* at a phrase's start (most at a section's), by the bar's length (slow programmes as readily, a second, as
          * fast ones) */
         loop_begin(t0);
+        if (rs_n > 0) {                          /* REC's section kept: the loop is it, from here (this bar made
+                                                  * after it) */
+            rs_play(t0);
+            rs_skip = bar;
+            return 0;
+        }
         seam_at(t0, 1);                          /* the loop's start: a cut, the clock noted */
     }
     if (pr_mode == PR_REC) {
@@ -3232,6 +3321,8 @@ static uint32_t bar_next(uint32_t t0)
             pr_len = t0 - pr_t0;
             gen_limit = t0;
             lg_bar[lg_nb] = (uint16_t)lg_n;
+            if (rs_pending)
+                rs_store();
             pr_mode = PR_LOOP;
             pr_pass = 1;
             pr_qbar = 0;
@@ -3335,6 +3426,8 @@ static uint32_t bar_next(uint32_t t0)
     if (pr_mode == PR_REC && (int32_t)(t0 + len + 64u - gen_limit) >= 0) {   /* the last kept bar: from the loop's end, it
                                                   * plays again */
         lg_bar[lg_nb] = (uint16_t)lg_n;
+        if (rs_pending)
+            rs_store();
         pr_mode = PR_LOOP;
         pr_pass = 1;
         pr_qbar = 0;
@@ -3682,14 +3775,27 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
 #if defined NC_DEBUG
     fprintf(stderr, "tune in %d/%d at %.1f s%s\n", ch, prog, (double)when / SR, pr_mode != PR_PLAY ? " (mid-loop)" : "");
 #endif
+    int same = ch == cur_ch && (prog % nc_progs(ch) + nc_progs(ch)) % nc_progs(ch) == cur_prog;   /* (the next
+                                                  * record: the same programme) */
     ev_n = 0;
     if (lingering)
         linger_stop();
     pr_mode = PR_PLAY;
     pr_win = 0;
+    pr_rs = 0;
     gen_limit = 0;
-    rec_want = 0;                                /* (REC: what was held, let go with the channel) */
-    nc_held = 0;
+    hr_cnt = 0;                                  /* (nothing queued before is to be heard) */
+    hr_i = 0;
+    if (!same) {                                 /* REC: the section, and a catch waited for, let go with the channel
+                                                  * or the programme */
+        rec_want = 0;
+        rs_n = 0;
+        nc_held = 0;
+    } else if (rs_pending) {                     /* (being kept: not whole, gone) */
+        rs_pending = 0;
+        nc_held = rs_n ? 3 : rec_want ? 1 : 0;
+    }
+    rs_skip = -1;
     busy_until = when;
     lg_n = lg_nb = 0;
     seam();                                      /* whatever still sounds is let go (3 ms) */
@@ -4235,13 +4341,9 @@ void nc_state(const float s[4])
     for (i = 0; i < 4; i++)
         S[i] = fm_clampf(s[i], 0.0f, 1.0f);
 }
-void nc_rec(int on)
-{
-    if (on)
-        rec_catches++;
-    else
-        rec_lets++;
-}
+void nc_rec_down(void) { rec_downs++; }
+void nc_rec_catch(void) { rec_catches++; }
+void nc_rec_clear(void) { rec_clears++; }
 void nc_mute(int on) { muted = on; }
 void nc_param(int id, float v)
 {
@@ -4339,30 +4441,60 @@ static void chunk(float *l, float *r, uint32_t n)
         cur_prog = pr;
     }
     {
-        static int catch_seen, let_seen;
-        if (catch_seen != rec_catches) {         /* REC: a loop on now kept going; else one from the next bar */
+        static int down_seen, catch_seen, clear_seen;
+        static uint32_t down_at;
+        if (down_seen != rec_downs) {            /* REC down: when, noted (the catch is from there) */
+            down_seen = rec_downs;
+            down_at = now;
+        }
+        if (catch_seen != rec_catches) {         /* REC let go soon after: the section caught */
+            uint32_t ts = (int32_t)(now - down_at) < (int32_t)SR ? down_at : now;
             catch_seen = rec_catches;
-            if (pr_mode != PR_PLAY) {
-                pr_passes = HELD_PASSES;
-                nc_held = 2;
-            } else if (!lingering && !rec_ending && playing_ok && bar > 0 && !nc_static) {   /* (from now) */
-                rec_now(now);
+            if (pr_mode == PR_REC && rs_pending) {
+                /* (being kept already) */
+            } else if (pr_mode == PR_LOOP && pr_rs) {
+                /* (the section playing: it is kept) */
+            } else if (pr_mode != PR_PLAY) {     /* a loop of the set's own: it becomes the section (whole now, or
+                                                  * when it is) */
+                rs_n = 0;
+                if (pr_mode == PR_LOOP) {
+                    rs_store();
+                    pr_rs = 2;
+                    nc_held = 3;
+                } else {
+                    rs_pending = 1;
+                    nc_held = 2;
+                }
+            } else if (!lingering && !rec_ending && playing_ok && bar > 0 && !nc_static) {   /* (from then) */
+                rec_now(ts);
                 nc_held = 2;
             } else {                             /* (from the next bar it can) */
                 rec_want = 1;
                 nc_held = 1;
             }
         }
-        if (let_seen != rec_lets) {              /* REC again: the pass playing its last (still being kept: once
-                                                  * more, then gone) */
-            let_seen = rec_lets;
+        if (clear_seen != rec_clears) {          /* REC held: the section forgotten; its loop's pass playing the last
+                                                  * (REC's own, still being caught: as it was, nothing kept) */
+            clear_seen = rec_clears;
             rec_want = 0;
-            if (nc_held == 2 && pr_mode != PR_PLAY)
-                pr_passes = pr_mode == PR_REC ? 1 : pr_pass + 1;
+            rs_n = 0;
+            rs_pending = 0;
+            if (pr_rs == 1 && pr_mode == PR_REC) {
+                pr_mode = PR_PLAY;
+                pr_win = 0;
+                pr_rs = 0;
+                gen_limit = 0;
+                fm_from = bar;
+            } else if (pr_rs && pr_mode == PR_LOOP) {
+                if (pr_win || (pr_chop & 4))
+                    loop_end_now();
+                else
+                    pr_passes = pr_pass + 1;
+            }
             nc_held = 0;
         }
-        if (nc_held == 2 && pr_mode == PR_PLAY)  /* (gone some other way) */
-            nc_held = 0;
+        if (nc_held == 2 && pr_mode == PR_PLAY && !rs_pending)   /* (gone some other way) */
+            nc_held = rs_n ? 3 : 0;
     }
     if (gate_open_at && (int32_t)(now - gate_open_at) >= 0) {
         gate_open_at = 0;

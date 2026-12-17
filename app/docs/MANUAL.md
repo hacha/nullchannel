@@ -108,7 +108,7 @@ HOME clears everything drawn over the picture (the page, the number, the bar, a 
 | SEL (the button) | Opens the page that sets the keys' marks (see [SEL](#sel)). Not the same as SELECT. |
 | HOME | Clears what is drawn over the picture at once: the open page, the number, a knob's bar, a message. When nothing is drawn over the picture, it shows the programme and the channel. What belongs to the broadcast itself (a commercial, the station ident, the test card, the eye-catch; see [Channels and programmes](#5-channels-and-programmes) and [OCT and the eye-catch](#9-oct-and-the-eye-catch)) stays. |
 | SAVE | A tap keeps the set as it is. Held for 0.7 seconds, it clears what was kept (see [SAVE](#10-save)). |
-| REC | Catches the music and repeats it (see [Catching (REC)](#8-catching-rec)). |
+| REC | Catches a stretch of the music and repeats it; held, forgets it (see [Catching (REC)](#8-catching-rec)). |
 | OCT+ | Jumps to a random programme on another channel (see [OCT and the eye-catch](#9-oct-and-the-eye-catch)). |
 | OCT- | Jumps to another programme on this channel. |
 
@@ -116,7 +116,7 @@ With no page open, K1 to K4 move something in the sound you can't see. Turning t
 
 No control is held together with another. The only hold is SAVE.
 
-Now and then a key's light comes on. The way depends on the channel, and how much is set with 明かり on [GLO](#glo). A page's button is lit while its page is open. REC is lit while it catches, and SAVE for a moment after saving.
+Now and then a key's light comes on. The way depends on the channel, and how much is set with 明かり on [GLO](#glo). A page's button is lit while its page is open. REC is lit while a stretch is kept, and SAVE for a moment after saving.
 
 ---
 
@@ -397,7 +397,7 @@ These settings are kept when the GLO page closes, with no need for SAVE, and the
 
 The time to the next change counts from when the song begins. When you change the channel or the programme yourself, it counts again from when that song begins.
 
-Touching anything delays the next change. It never changes while a page is open or while REC is holding, and in the middle of a loop or a fragment it waits for it to finish.
+Touching anything delays the next change. It never changes while a page is open or while REC keeps a stretch, and in the middle of a loop or a fragment it waits for it to finish.
 
 **気まぐれ.** How much the set moves the pages' values (except SEL's) by itself. The higher it is, the more often it starts, the farther values move from their defaults, and the more move at once. At any level a value moves slowly, over tens of seconds, never suddenly.
 
@@ -420,15 +420,17 @@ Above the settings, 負荷 (load) shows how hard the set is working. You can ign
 
 ## 8. Catching (REC)
 
-REC catches the music that is playing.
+REC catches a stretch of the music that is playing, and keeps it.
 
-Press it, and from that moment it records one or two bars (about 3 to 7 seconds) and plays them over and over until you press REC again. After the second press, the pass now playing is the last. While it holds, REC is lit and ● REC shows in the top left of the screen.
+Press it, and from that moment it records one or two bars (about 3 to 7 seconds). While it records, ● REC shows in the top left of the screen. As soon as it has them, it plays the stretch over a few times (about 20 seconds in all), then goes back to the song.
 
-Press it in the middle of a bar, and the loop starts in the middle of the bar too. At each seam, whatever was sounding when you pressed starts again.
+Press it in the middle of a bar, and the stretch starts in the middle of the bar too. At each seam, whatever was sounding when you pressed starts again. Played over right after the catch, it sounds as it did: without chops, catches or muffling.
 
-It catches the music as it sounds: without chops, catches or muffling. If the set is already looping, REC keeps that loop going.
+The stretch is used after that, too. When the set loops by itself, it plays the stretch instead of its own bars. How long it goes on, and how it chops, catches or muffles, stay as that loop has them.
 
-Changing channel or programme lets the catch go. While it is held, the set doesn't change channel by itself.
+Press it while the set is looping, and it keeps that loop as the stretch.
+
+While a stretch is kept, REC is lit and the set doesn't change channel by itself. Hold REC down to forget the stretch; the pass now playing is the last. Changing channel or programme forgets it too, but the same programme's next record keeps it.
 
 ---
 
