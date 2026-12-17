@@ -72,6 +72,8 @@ extern volatile uint8_t nc_held;         /* REC: 0 no section, 1 waiting for a b
 extern volatile uint32_t nc_rs_plays;    /* loops of the set's own played with REC's section, since boot */
 extern volatile uint8_t nc_static;       /* the static between channels is on */
 extern volatile uint32_t nc_lingers;     /* fragments caught since boot */
+extern volatile uint32_t nc_offbeats;    /* fragments planned off the beat, since boot */
+extern volatile uint8_t nc_fm_on;        /* this record's loops follow a form (筋書き) */
 extern volatile uint32_t nc_loops;       /* bars kept and played again, since boot */
 extern volatile uint8_t nc_busy;         /* in the middle of something (a loop, a fragment, a record ending): a change
                                           * by itself waits for it */

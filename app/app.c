@@ -1547,6 +1547,10 @@ int app_expect(const char *what, int *got)
         *got = (int)nc_weaks;
     else if (!strcmp(what, "rs_plays"))          /* loops of the set's own played with REC's section, since boot */
         *got = (int)nc_rs_plays;
+    else if (!strcmp(what, "offbeats"))          /* fragments planned off the beat, since boot */
+        *got = (int)nc_offbeats;
+    else if (!strcmp(what, "fm_on"))             /* this record's loops follow a form (筋書き) */
+        *got = nc_fm_on;
     else if (!strcmp(what, "busy"))              /* a loop, a fragment or the like playing now */
         *got = nc_busy;
     else if (!strcmp(what, "passes"))            /* passes played again (loops', chops'), since boot */

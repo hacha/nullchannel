@@ -3451,6 +3451,8 @@ static uint32_t bar_next(uint32_t t0)
                 }
                 ev_add(ts + late, K_LINGER, fl, pat, (uint32_t)D, 1.0f + skew, c.r, (uint32_t)(L / SR * TAPE_SR));
                 linger_plan = ts + late + (uint32_t)D;
+                if (late || skew > 0.0f)
+                    nc_offbeats++;
 #if defined NC_DEBUG
                 if (late || skew > 0.0f)
                     fprintf(stderr, "fragment off the beat at %.2f s: %s %.2f beat\n", ts / SR, late ? "late" : "back",
@@ -3513,7 +3515,8 @@ static int muted;
 static float g_out = 0.0f;
 
 volatile uint8_t nc_stuck, nc_static, nc_busy, nc_chop;
-volatile uint32_t nc_lingers, nc_notes;
+volatile uint32_t nc_lingers, nc_notes, nc_offbeats;
+volatile uint8_t nc_fm_on;
 volatile float nc_level, nc_speed = 1.0f, nc_fade = 1.0f, nc_drag, nc_muf;
 volatile uint32_t nc_pass_rec, nc_pass_again, nc_records, nc_bells, nc_keys, nc_crashes, nc_bars, nc_sung, nc_leads;
 volatile uint8_t nc_between, nc_card, nc_first;
@@ -3942,6 +3945,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
         int k = nc_place(ch, prog), sd = k < 3 ? nc_as(hour) * 3 + k : 12 + (k - 3) * 4 + nc_as(hour);
         uint32_t seed = (uint32_t)(ch * 100 + sd + 1) + 7919u * trk[rec_slot];
         fm_on = fm_pick(st_kind, seed);
+        nc_fm_on = (uint8_t)fm_on;
         if (fm_on)
             fm_make(seed, 240.0f / (float)song.tempo / rate_now(), (float)(rec_end - when) / SR, st_kind);
 #if defined NC_DEBUG

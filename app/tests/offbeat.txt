@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# fragments caught off the beat: never in the song that stays (CH 03, programme 1: as it was heard and kept); in
+# the water and dolphins (programme 2), half of them
+wait 500
+tap GLO
+turn K1 -20 12
+turn K2 -20 12
+tap GLO
+wait 300000
+expect prog 0
+expect offbeats 0
+turn PRESET 1
+wait 600000
+expect prog 1
+expect offbeats >0
+expect nonfinite 0
