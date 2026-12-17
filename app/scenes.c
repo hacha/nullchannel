@@ -255,6 +255,12 @@ typedef struct {
                                                   * the morning's clock does of the channel's number */
     const float *s;
 } pic_t;
+/* a part from x0, rows y0..y1, under the programme's name while it shows (its line: y 30..49, from x 14 to
+ * osd_x): a picture leaves it out for those seconds */
+static int under_name(const pic_t *p, int32_t x0, int32_t y0, int32_t y1)
+{
+    return p->osd_x && x0 < p->osd_x + 2 && y1 >= 30 && y0 <= 49;
+}
 
 /* the hours' own: a moon, a thin one; stars wherever the sky is dark; morning's light falling slant */
 static void moon(int32_t cx, int32_t cy, int32_t r, int32_t off, uint32_t c)   /* the disc less the same moved by off */
@@ -799,7 +805,8 @@ static void pic_haze(const pic_t *p)
         const int32_t a = 158;                   /* .62 */
         rect(X, Y, ww, wh, 0xc9c3d6u, a);
         rect_hgrad(X + 2, Y + 2, ww - 4, 11, 0x3a2a8cu, 0xd47ad8u, a);
-        jp(WIN[i].title, X + 5, Y + 11, 0xffffffu, a);
+        if (!under_name(p, X + 5, Y + 1, Y + 13))   /* (a title under the programme's name waits) */
+            jp(WIN[i].title, X + 5, Y + 11, 0xffffffu, a);
         rect(X + ww - 12, Y + 4, 8, 7, 0xc9c3d6u, a);
         rect_vgrad(X + 4, Y + 16, ww - 8, wh - 20, i & 1 ? 0x7ef0ffu : 0xff9ad5u, 0x2b1a4au, a);
     }
@@ -1245,10 +1252,13 @@ static void pic_elevator(const pic_t *p)
                                                   * and the buttons as they are) */
         for (i = 0; i < 240; i++)
             hspan(0, 240, i, 0x1a1030u, 70 + i * 40 / 240);
-    rect(95, 22, 55, 26, 0x1a1026u, 256);   /* (its left edge clear of the programme's name) */
-    x = jp(JP_N15_0 + fl, 102, 41, 0xff9a6bu, 256);
-    jp(JP_F, x, 41, 0xff9a6bu, 256);
-    jp(up ? JP_UP : JP_DOWN, 133, 41, 0xff9a6bu, 256);
+    if (!under_name(p, 95, 22, 47)) {            /* the floor's number (its left edge clear of the programme's
+                                                  * name; a rerun's, longer, it waits for) */
+        rect(95, 22, 55, 26, 0x1a1026u, 256);
+        x = jp(JP_N15_0 + fl, 102, 41, 0xff9a6bu, 256);
+        jp(JP_F, x, 41, 0xff9a6bu, 256);
+        jp(up ? JP_UP : JP_DOWN, 133, 41, 0xff9a6bu, 256);
+    }
     rect(206, 110, 18, 46, 0x4a3f5cu, 256);
     for (i = 0; i < 4; i++)
         ellipse_fill(215, 118 + i * 11, 3, 3, 0xffd3a0u, 256);
@@ -2527,7 +2537,8 @@ static void pic_seats(const pic_t *p)
             int32_t n = off / 10 + k, yy = sy1 - (off % 10) - k * 10 + 4;
             uint32_t h = (uint32_t)n * 2654435761u;
             int32_t w = 12 + (int32_t)(h >> 28) * 3;
-            if (n % 7 == 6 || yy < sy0 + 2 || yy > sy1 - 4)
+            if (n % 7 == 6 || yy < sy0 + 2 || yy > sy1 - 4 || under_name(p, 116 - w, yy, yy + 1))   /* (and
+                                                  * behind the programme's name, while it shows) */
                 continue;
             if (h >> 26 & 1u) {                  /* a role and a name, apart */
                 rect(116 - w, yy, w, 2, 0xd8d4e0u, 190);
