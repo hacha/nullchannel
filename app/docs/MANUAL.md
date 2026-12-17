@@ -116,7 +116,7 @@ With no page open, K1 to K4 move something in the sound you can't see. Turning t
 
 No control is held together with another. The only hold is SAVE.
 
-Now and then a key's light comes on. The way depends on the channel, and how much is set with 明かり on [GLO](#glo). A page's button is lit while its page is open. REC is lit while a stretch is kept, and SAVE for a moment after saving.
+Now and then a key's light comes on. The way depends on the channel, and how much is set with 明かり on [GLO](#glo). A page's button is lit while its page is open. REC is lit while it catches a stretch and while one is kept, and SAVE for a moment after a save or a clear.
 
 ---
 
@@ -437,7 +437,7 @@ The stretch is used after that, too. When the set loops by itself, it plays the 
 
 Press it while the set is looping, and it keeps that loop as the stretch. Pressing it while the stretch itself is playing does nothing; press it after that, and a new stretch takes its place.
 
-While a stretch is kept, REC is lit. Hold REC down to forget the stretch; the pass now playing is the last. A change of channel or programme forgets it too (one the set makes by itself as well), but the same programme's next record keeps it.
+REC is lit while it catches a stretch and while one is kept. Hold REC down to forget the stretch; the pass now playing is the last. A change of channel or programme forgets it too (one the set makes by itself as well), but the same programme's next record keeps it.
 
 ---
 
@@ -465,7 +465,7 @@ SAVE does two things, depending on how you press it.
 
 ![The screen after saving: 保存しました under the programme's number](img/screen-saved.png "保存しました")
 
-**Hold for 0.7 seconds.** What was kept is cleared at that moment (保存を消しました, "the save was cleared", shows). The next power-on starts at CH 03, programme 1.
+**Hold for 0.7 seconds.** What was kept is cleared at that moment (保存を消しました, "the save was cleared", shows, and SAVE lights for a moment). The next power-on starts at CH 03, programme 1.
 
 GLO's settings too start at their starting values from the next power-on. Until then they stay as they are.
 
