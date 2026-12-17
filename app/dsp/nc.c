@@ -4828,10 +4828,11 @@ static void chunk(float *l, float *r, uint32_t n)
         if (wd_ph[1] >= 1.0f)
             wd_ph[1] -= 1.0f;
         mur = g_mur * (0.3f + 2.4f * (0.5f + 0.5f * sine(wd_ph[0])) * (0.5f + 0.5f * sine(wd_ph[1])));
-    } else if (st_kind == ST_WALL) {             /* the wall: its lowpass, ~500 Hz; through the door ~8 kHz */
+    } else if (st_kind == ST_WALL) {             /* the wall: its lowpass, ~450 Hz; through the door ~8 kHz */
         g_wl += ((nc_door ? 1.0f : 0.0f) - g_wl) * 0.02f;
-        wl_k = 1.0f - fm_expf(-FM_TWO_PI * 500.0f * fm_expf(2.77f * g_wl) / SR);
-        wl_g = 1.0f + 0.26f * (1.0f - g_wl);     /* (shut, 2 dB up: still the quieter by 2 dB or so, not by 4) */
+        wl_k = 1.0f - fm_expf(-FM_TWO_PI * 450.0f * fm_expf(2.88f * g_wl) / SR);
+        wl_g = 1.0f + 0.65f * (1.0f - g_wl);     /* (shut, 4 dB up: on a small speaker still the quieter by 2 dB, not
+                                                  * by 3.5; the more muffled for it) */
     } else if (st_kind == ST_SEATS)              /* the projector, not a crowd: steady */
         mur = g_mur;
     else if (st_kind == ST_POOL) {               /* the pool's water, not a crowd: lapping, a swell every few seconds */
