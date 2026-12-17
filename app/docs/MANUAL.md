@@ -239,7 +239,7 @@ Without your touching anything, the set does the following. How often depends on
 
 - **Loops.** A few bars are played again, several times.
 - **Chops.** Two bars, cut and repeated over and over.
-- **Fragments.** The tape stays on one piece: a stutter, silence, reversed, slower still, or stretched.
+- **Fragments.** The tape stays on one piece: a stutter, silence, reversed, slower still, or stretched. Sometimes the piece is cut off the beat, so it stumbles, or joins in the middle of a note.
 - **Muffling.** A loop begins muffled, as if through a wall, and opens up.
 - **Songs ending.** After some minutes a song ends, and the next song of the same kind begins.
 

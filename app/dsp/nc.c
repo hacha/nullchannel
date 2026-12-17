@@ -713,16 +713,21 @@ static uint32_t gr_rnd;                          /* the grains' starts' jitter (
                                                   * window drawn out and lower) */
 static int frz_xf;                               /* let go: the window still read a moment, fading (tape samples) */
 static float stop_g = 1.0f;                      /* a stop's level (the haze's heads on the same tape, slowing) */
-static void frz_begin(int L, int flags, int pat)
+static void frz_begin(int L, int flags, int pat, int skew)   /* skew: the window this much further back (tape
+                                                  * samples): off the beat */
 {
     if (L > TAPE_N - 8)
         L = TAPE_N - 8;
     if (L < 64)
         L = 64;
+    if (skew > TAPE_N - 8 - L)
+        skew = TAPE_N - 8 - L;
+    if (skew < 0)
+        skew = 0;
     frz = 1;
     frz_len[1] = L;
     frz_len[0] = flags & 1 ? L / 2 : L;
-    frz_s0 = tape_w - L + 1;
+    frz_s0 = tape_w - L + 1 - skew;
     if (frz_s0 < 0)
         frz_s0 += TAPE_N;
     frz_pos = 0.0f;
@@ -1296,6 +1301,13 @@ static const prod_t PROD[] = {
     {.04f, {4, 8}, 0, .2f, 0, .5f, .2f},
 };
 ST_ROWS(PROD);
+/* a fragment off the beat (of those caught), a kind: the songs' and the office's the most, the mall's and the
+ * endings' the least; the song that stays none (as it was heard and kept) */
+static const float OFFB[] = {
+    0, .5f, .5f, .25f, .25f, .25f, .2f, .2f, .2f, .4f, .4f, .4f, .3f, .3f, .3f, .15f, .15f, .15f,
+    .5f, .25f, .2f, .4f, .3f, .15f, .5f, .25f, .2f, .4f, .3f, .15f, .5f, .2f, .15f, .4f, .3f, .25f,
+};
+ST_ROWS(OFFB);
 /* the programmes' hours: each hour a channel's kinds (1-6 as written, 7-12 night, 13-18 morning ..). Night: slower, a bigger and
  * darker room, the haze's heads, half time, the chords moved (the tonic to the sixth, most others a third below;
  * the second up to the fourth, so none lands on the seventh's), the brass and marimba softer; morning: a little less slowed, a smaller and brighter room, the tonic
@@ -3405,9 +3417,27 @@ static uint32_t bar_next(uint32_t t0)
                 const prod_t *pd = pd_cur;
                 int fl = (frand() < pd->chop ? 1 : 0) | (frand() < pd->gap ? 2 : 0) | (frand() < pd->stretch ? 4 : 0) |
                          (frand() < 0.12f ? 8 : 0) | (frand() < 0.2f ? 16 : 0);   /* some backwards; some slower */
-                ev_add(ts, K_LINGER, fl, irand(256), (uint32_t)D, 1, c.r, (uint32_t)(L / SR * TAPE_SR));
+                int pat = irand(256);
+                uint32_t late = 0;
+                float skew = 0.0f;
+                if ((float)((pat * 73 + 41) & 255) < 256.0f * OFFB[st_kind]) {   /* off the beat (by its own chance,
+                                                  * a sixteenth, an eighth or three): caught on the beat, the window a
+                                                  * little further back (the repeats' beat off the song's); or caught
+                                                  * that much after it (the beat kept, the seam in a note) */
+                    float off = 0.25f * (float)(1 + pat % 3) * c.beat;
+                    if (pat & 128)
+                        skew = off / SR * TAPE_SR;
+                    else
+                        late = (uint32_t)off;
+                }
+                ev_add(ts + late, K_LINGER, fl, pat, (uint32_t)D, 1.0f + skew, c.r, (uint32_t)(L / SR * TAPE_SR));
+                linger_plan = ts + late + (uint32_t)D;
+#if defined NC_DEBUG
+                if (late || skew > 0.0f)
+                    fprintf(stderr, "fragment off the beat at %.2f s: %s %.2f beat\n", ts / SR, late ? "late" : "back",
+                            (late ? (float)late : skew * SR / TAPE_SR) / c.beat);
+#endif
             }
-            linger_plan = ts + (uint32_t)D;
             break;
         }
     }
@@ -4267,7 +4297,7 @@ static void fire(const ev_t *e, int32_t wait)
 #if defined NC_DEBUG
             fprintf(stderr, "fragment at %.1f s for %.1f s: ", (double)e->t / SR, (double)e->dur / SR);
 #endif
-            frz_begin((int)e->aux, e->p, e->note);   /* the tape stops: its last stretch, again and again */
+            frz_begin((int)e->aux, e->p, e->note, (int)(e->vel - 1.0f));   /* (vel: 1 and the skew) */   /* the tape stops: its last stretch, again and again */
             t_dry = 0.0f;
             t_rd = 1.0f;
             nc_stuck = 1;
