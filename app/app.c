@@ -926,6 +926,10 @@ static void draw(uint32_t now)
     p.jet = nc_jet;
     p.door = nc_door;
     p.roll = nc_roll;
+    p.osd_x = 0;                                 /* (the programme's line: where its name ends, while it shows) */
+    if (prog_on_screen(now))
+        p.osd_x = 15 + JP[JP_KIND_0 + nc_kind(ui.ch, ui.prog)].w +
+                  (nc_hour(ui.ch, ui.prog) == NC_RERUN ? JP[JP_RERUN].w : 0);
     {                                            /* (CH 03's karaoke: the song's bar, how far through it) */
         static uint32_t kb, kb_at, ks, kp, kp_at;   /* (each bar begun, the song's or a loop's again: its line from
                                                   * the left again. A bar is made a quarter second before it is

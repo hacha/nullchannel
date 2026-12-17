@@ -250,6 +250,9 @@ typedef struct {
     int roll;                                    /* CH 62's seats: the credits rolling */
     uint32_t kbar;                               /* CH 03's karaoke: the song's bar now; how far through it (0..1) */
     float kfrac;
+    int32_t osd_x;                               /* the programme's line showing (top left): where it ends, 0 if
+                                                  * not. What a picture has at that height keeps clear of it, as
+                                                  * the morning's clock does of the channel's number */
     const float *s;
 } pic_t;
 
@@ -2660,7 +2663,8 @@ static void pic_waltz(const pic_t *p)
     rect(24, 22, 192, 22, 0x0a0608u, 256);
     if (!dark) {
         int32_t w = JP[JP_SIGN].w, x = 214 - (int32_t)((p->t / 24u) % (uint32_t)(w + 190));
-        jp_clip(JP_SIGN, x, 38, 0xff7a3au, 256, 26, 214);
+        jp_clip(JP_SIGN, x, 38, 0xff7a3au, 256, p->osd_x > 26 ? p->osd_x + 6 : 26, 214);   /* (the words
+                                                  * from right of the programme's name, while it shows) */
     }
     for (y = top; y < bot; y++)                  /* the shop inside, its light */
         hspan(36, 204, y, lerpc(SHOP[hr][0], SHOP[hr][1], (y - top) * 256 / (bot - top)), 256);
@@ -2997,8 +3001,9 @@ static void pic_isle(const pic_t *p)
     for (y = wy0 + 2; y < wy0 + 14; y++)         /* its title bar */
         hspan(wx0 + 2, wx1 - 2, y, lerpc(hung ? 0x7a7a7au : 0x0a246au, hung ? 0xb4b4b4u : 0xa6caf0u,
                                            (y - wy0) * 18), 256);
-    cv_text(wx0 + 6, wy0 + 3, &FONT_XS, "ISLAND", RGB(255, 255, 255));
-    if (hung)
+    if (!p->osd_x)                               /* (the title: the programme's name stands in it while it shows) */
+        cv_text(wx0 + 6, wy0 + 3, &FONT_XS, "ISLAND", RGB(255, 255, 255));
+    if (hung && !p->osd_x)
         jp(JP_HUNG, wx0 + 52, wy0 + 12, 0xffffffu, 256);
     rect(wx1 - 13, wy0 + 3, 10, 9, 0xc8c8c8u, 256);
     line_a((float)(wx1 - 11), (float)(wy0 + 5), (float)(wx1 - 6), (float)(wy0 + 10), 0x000000u, 256);
