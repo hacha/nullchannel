@@ -2984,8 +2984,9 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
         ev_add(t0 + (uint32_t)k * pr_len, K_MUF, 0, 0, 0, 1, 1, 0);
     }
 #if defined NC_DEBUG
-    fprintf(stderr, "loop at %.1f s: %d bars, len %.2f s, %d passes, chop %d pat %02x\n", t0 / SR, w, pr_len / SR,
-            pr_passes, pr_chop, pr_pat);
+    fprintf(stderr, "loop at %.1f s: %d bars, len %.2f s, %d passes, chop %d pat %02x beat %.4f odd %.2f drag %.4f "
+            "bar %d form -1\n", t0 / SR, w, pr_len / SR, pr_passes, pr_chop, pr_pat, c.beat / SR,
+            (float)w * 4.0f - (float)pr_len / c.beat, pr_drag, bar);   /* (as the form's: the spec's tools read both) */
 #endif
 }
 
