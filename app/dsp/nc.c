@@ -2102,7 +2102,8 @@ static void arr_dialogs(void)                    /* dialogs piling up: a chime m
     note(0, P_PAD, fold(key + 12 + tone(deg, 4), 62, 80), 3.8f, 1);
     note(0, P_BASS2, fold(key - 12 + tone(deg, 0), 33, 45), 3.8f, 0.6f);
     for (i = 0; i < n; i++)
-        note(0.5f * (float)i, P_BELL, key + 24 + tone(deg, 2 * i) - (2 * i >= 7 ? 12 : 0), 0.5f, 0.7f);
+        note(0.5f * (float)i, P_BELL, key + 24 + tone(deg, 2 * i) - (2 * i >= 7 ? 12 : 0), 0.5f, 0.45f);   /* (soft,
+                                                  * as the slide's: up to eight a bar, high, sharp on a small speaker) */
 }
 
 static void arr_desktop(void)                    /* a desktop of clouds: long chords, a cursor wandering over the keys */
@@ -2542,7 +2543,8 @@ static void arr_chart(void)                      /* a graph that only rises: bra
         for (k = 0; k < 2; k++)
             note((float)i, P_BRASS, ch[(i + k) % 3] + ((i + k) >= 3 ? 12 : 0), 0.35f, 0.8f + 0.1f * (float)i);
     for (i = 0; i < 8; i++)
-        note(0.5f * (float)i + 0.25f, P_MAR, fold(key + 24 + tone(deg, i), 72, 88), 0.2f, 0.6f);
+        note(0.5f * (float)i + 0.25f, P_MAR, fold(key + 24 + tone(deg, i), 72, 88), 0.2f, 0.35f);   /* (soft:
+                                                  * its click high and on every off sixteenth) */
     root = fold(key - 12 + tone(deg, 0), 33, 45);
     for (i = 0; i < 8; i++)
         note(0.5f * (float)i, P_BASS2, root + (i & 1 ? 12 : 0), 0.4f, i & 1 ? 0.6f : 0.9f);
