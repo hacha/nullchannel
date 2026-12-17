@@ -3128,6 +3128,9 @@ static void rec_now(uint32_t ts)                 /* REC: from when it went down 
         }
         i++;
     }
+    if ((int32_t)(next_bar - gen_limit) > 0)     /* (the bars made already go past the window's end: the next looked
+                                                  * at from there, so the first pass again is queued in time) */
+        next_bar = gen_limit;
     pr_mode = PR_REC;
     nc_loops++;
     seam_at(ts, 3);                              /* the loop's start (nothing cut: the first time round as it is) */

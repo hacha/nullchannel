@@ -428,7 +428,7 @@ Press it in the middle of a bar, and the stretch starts in the middle of the bar
 
 The stretch is used after that, too. When the set loops by itself, it plays the stretch instead of its own bars. How long it goes on, and how it chops, catches or muffles, stay as that loop has them.
 
-Press it while the set is looping, and it keeps that loop as the stretch.
+Press it while the set is looping, and it keeps that loop as the stretch. Pressing it while the stretch itself is playing does nothing; press it after that, and a new stretch takes its place.
 
 While a stretch is kept, REC is lit and the set doesn't change channel by itself. Hold REC down to forget the stretch; the pass now playing is the last. Changing channel or programme forgets it too, but the same programme's next record keeps it.
 
