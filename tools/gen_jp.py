@@ -5,7 +5,8 @@
 4-bit alpha bitmap, and written as app/jp_text.h. The firmware's fonts have no Japanese; these lines are the only
 Japanese it draws. A line may carry an English gloss (a fifth field): drawn small under it or beside it when GLO's
 K4 asks for English (GL_PX, GL_WT), in its own table, GL; JP_GL maps a line to its gloss (0: none, else its index
-and 1). Run it again after changing LINES:
+and 1). GL_TEXT holds each gloss as text too, for a screen reader (7-bit only: a gloss is ASCII). Run it again after
+changing LINES:
 
     python3 tools/gen_jp.py [path to NotoSansJP-VariableFont_wght.ttf]
 
@@ -216,6 +217,7 @@ def main():
         table.append((off, w, h, asc))
         names.append((name, text))
         if gloss:
+            assert all(32 <= ord(c) < 127 and c not in '"\\' for c in gloss[0]), f"{name}: a gloss is plain ASCII"
             gm, gasc = render(font, gloss[0], GL_PX, GL_WT, GL_SS)
             gtable.append((len(gdata), gm.size[0], gm.size[1], gasc, gloss[0]))
             pack(gm, gdata)
@@ -248,6 +250,10 @@ def main():
         o.write("static const struct {\n    uint32_t off;\n    uint16_t w;\n    uint8_t h, asc;\n} GL[GL_N] = {\n")
         for off, w, h, asc, text in gtable:
             o.write(f"    {{{off}u, {w}u, {h}u, {asc}u}},   /* {text} */\n")
+        o.write("};\n")
+        o.write("static const char *const GL_TEXT[GL_N] = {   /* (each as text: a screen reader's) */\n")
+        for i in range(0, len(gtable), 4):
+            o.write("    " + " ".join(f'"{g[4]}",' for g in gtable[i:i + 4]) + "\n")
         o.write("};\n")
         o.write("static const uint8_t JP_GL[JP_N] = {\n")
         for i in range(0, len(gmap), 24):

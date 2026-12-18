@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# a screen reader (fm1-reader, over USB): the screen's words in their English as they come (the channel and the
+# programme, a page and its settings, the volume, SAVE's word, REC's mark, off and on); a reader come or asking: all
+# of it. Nothing is sent while none listens
+wait 500
+tap FX
+wait 100
+listen
+wait 50
+said NULL CHANNEL. CH 3, programme 1: the song that stays. FX texture: grit 30, heat 60, narrow 35, dust 50
+turn K1 3
+wait 600
+said grit 38
+unsaid texture
+tap GLO
+wait 50
+said GLO: by itself 4 of 8, whim 4 of 8, lights 4 of 8, english never
+turn K4 1
+wait 500
+said english on
+turn K2 -4
+wait 500
+said whim never
+tap HOME
+wait 50
+said_none
+tap HOME
+wait 50
+said CH 3, programme 1: the song that stays
+turn PRESET 1
+wait 3000
+said CH 3, programme 2:
+master 1000
+wait 500
+said volume 24
+tap SAVE
+wait 300
+said saved
+tap REC
+wait 50
+said REC
+tap PLAY
+wait 50
+said off
+tap PLAY
+wait 50
+said on
+where
+wait 50
+said NULL CHANNEL. CH 3, programme 2:
+expect nonfinite 0

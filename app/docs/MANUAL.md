@@ -484,6 +484,8 @@ You can show the FM-1's screen and panel in a browser on a computer. Connect the
 
 You can also run it in the browser, without an FM-1: open https://hacha.github.io/nullchannel/emu/, with sound. From the source, run `./build.sh --web`, then `./serve.sh`, and open http://localhost:8000/.
 
+A screen reader can say what the screen shows. Connect the FM-1 by USB and open https://charlesvestal.github.io/fm1-reader/. It reads out the channel, the programme and the pages in English as they change.
+
 ---
 
 ## 12. Licence

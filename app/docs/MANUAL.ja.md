@@ -483,6 +483,8 @@ FM-1 の画面とパネルを、コンピューターのブラウザに映せま
 
 FM-1 がなくても、ブラウザで動かせます。https://hacha.github.io/nullchannel/emu/ を開くと、音つきで鳴ります。ソースからなら、`./build.sh --web` を実行してから `./serve.sh` を実行し、http://localhost:8000/ を開きます。
 
+画面に出ていることを、スクリーンリーダーで読み上げられます。FM-1 を USB でつなぎ、https://charlesvestal.github.io/fm1-reader/ を開きます。チャンネルや番組、ページの中身を、変わるたびに英語で読み上げます。
+
 ---
 
 ## 12. ライセンス

@@ -282,6 +282,18 @@ void app_say(const char *a, const char *b)
         ui.msg[1][i] = b[i];
     ui.msg[1][i] = 0;
     ui.msg_until = plat_ms() + 1300u;
+    if (ann_on()) {                              /* and to a screen reader (announce.c, fm1-reader) */
+        char t[2 * 24];
+        uint32_t n = 0;
+        for (i = 0; ui.msg[0][i]; i++)
+            t[n++] = ui.msg[0][i];
+        if (ui.msg[1][0])
+            t[n++] = ' ';
+        for (i = 0; ui.msg[1][i]; i++)
+            t[n++] = ui.msg[1][i];
+        t[n] = 0;
+        ann_say(t, 0, ANN_NOW);
+    }
 }
 
 static void zap_next(uint32_t now)               /* the next change by itself: later while a hand is near */
@@ -956,6 +968,17 @@ static void look_make(look_t *lk, uint32_t now)
     kf_look(lk, now);                            /* the keys' marks */
 }
 
+/* the pages' names and their settings' (each under its knob), drawn and said */
+static const uint8_t PAGE_NAME[NPAGE] = {JP_P_FX, JP_P_LFO, JP_P_ENV, JP_P_SEQ, JP_P_ARP, JP_P_EDIT, JP_P_SEL, JP_GLO};
+static const uint8_t PV_LABEL[NPV] = {JP_K_GRIT, JP_K_DRIVE, JP_K_NARROW, JP_K_DUST,
+                                      JP_K_WOW, JP_K_FLUTTER, JP_K_SWELL, JP_K_DRAG,
+                                      JP_K_ROOM, JP_K_FAR, JP_K_WIDE, JP_K_HAZE,
+                                      JP_K_LOOP, JP_K_FORM, JP_K_FRAG, JP_K_SLOW,
+                                      JP_K_SPILL, JP_K_SPEED, JP_K_HIGH, JP_K_TAIL,
+                                      JP_K_BRIGHT, JP_K_COLOUR, JP_K_SKEW, JP_K_LINES,
+                                      JP_K_DEPTH, JP_K_SPEED, JP_K_EAR, JP_K_TAIL};
+static const uint8_t GLO_LABEL[4] = {JP_G_AUTO, JP_G_WHIM, JP_G_LIGHT, JP_G_LANG};
+
 static uint32_t draw_ms;
 #if defined PLAT_HOST
 static look_t lk_seen;                           /* (a test: the last frame's look) */
@@ -1174,8 +1197,7 @@ static void draw(uint32_t now)
         }
         if (ui.page >= 0) {                      /* a page along the bottom: its name, where it is among them, and
                                                   * its settings, each under its knob (K1..K4) */
-            static const uint8_t NAME[NPAGE] = {JP_P_FX, JP_P_LFO, JP_P_ENV, JP_P_SEQ, JP_P_ARP, JP_P_EDIT, JP_P_SEL,
-                                                JP_GLO};
+            const uint8_t *NAME = PAGE_NAME;
             int32_t p;
             rect(0, 168, 240, 72, 0x080410u, 225);
             hspan(0, 240, 168, 0xb9a4ffu, 120);
@@ -1189,13 +1211,7 @@ static void draw(uint32_t now)
                     rect(193 + p * 6, 189, 3, 4, 0x5a4f7fu, 256);
         }
         if (ui.page >= 0 && ui.page < PG_GLO) {  /* FX .. SEL: a bar each, a mark where it starts */
-            static const uint8_t LABEL[NPV] = {JP_K_GRIT, JP_K_DRIVE, JP_K_NARROW, JP_K_DUST,
-                                               JP_K_WOW, JP_K_FLUTTER, JP_K_SWELL, JP_K_DRAG,
-                                               JP_K_ROOM, JP_K_FAR, JP_K_WIDE, JP_K_HAZE,
-                                               JP_K_LOOP, JP_K_FORM, JP_K_FRAG, JP_K_SLOW,
-                                               JP_K_SPILL, JP_K_SPEED, JP_K_HIGH, JP_K_TAIL,
-                                               JP_K_BRIGHT, JP_K_COLOUR, JP_K_SKEW, JP_K_LINES,
-                                               JP_K_DEPTH, JP_K_SPEED, JP_K_EAR, JP_K_TAIL};
+            const uint8_t *LABEL = PV_LABEL;
             int32_t col;
             for (col = 0; col < 4; col++) {
                 int id = ui.page * 4 + col;
@@ -1212,7 +1228,7 @@ static void draw(uint32_t now)
             }
         }
         if (ui.page == PG_GLO) {                 /* GLO: the set's settings; the load above them */
-            static const uint8_t LABEL[3] = {JP_G_AUTO, JP_G_WHIM, JP_G_LIGHT};
+            const uint8_t *LABEL = GLO_LABEL;
             const uint8_t val[3] = {set.autozap, set.tweak, set.lights}, def[3] = {4, 4, 4};
             int32_t col;
             {
@@ -1258,10 +1274,10 @@ static void draw(uint32_t now)
                 uint32_t vc = ui.page_row == 3 ? 0xffffffu : 0xb9a4ffu;
                 int wd = set.lang ? JP_G_ON : JP_G_OFF;
                 rect(180, 196, 1, 36, 0x3a2f4fu, 256);
-                jp_mid(JP_G_LANG, 210, set.lang ? 205 : 210, 0xd9d2eau, 256);
+                jp_mid(GLO_LABEL[3], 210, set.lang ? 205 : 210, 0xd9d2eau, 256);
                 jp_mid(wd, 210, set.lang ? 228 : 230, vc, 256);
                 if (set.lang) {
-                    gl_mid(JP_G_LANG, 210, 217, 0x8f86a8u, 256);
+                    gl_mid(GLO_LABEL[3], 210, 217, 0x8f86a8u, 256);
                     gl_mid(wd, 210, 237, 0x8f86a8u, 256);
                 }
             }
@@ -1509,6 +1525,159 @@ static void tweak(uint32_t now)
     tw.next = now + (uint32_t)(GAP[set.tweak] * (0.6f + 0.8f * ufrand()) * 1000.0f);
 }
 
+/* ---------------------------------------------------------------- reader --- */
+/* a screen reader on the computer (fm1-reader, over USB; announce.c): the screen's words as they come, in their
+ * English (GL_TEXT; the reader takes 7-bit text). The channel and the programme as they show; a page as it opens, a
+ * setting as it is turned; MASTER's volume; SAVE's word; REC's mark; the set switched off and on. A reader just come
+ * (or asking): all of it. Nothing is sent while none listens */
+static const char *const PAGE_TAG[NPAGE] = {"FX", "LFO", "ENV", "SEQ", "ARP", "EDIT", "SEL", "GLO"};
+static void sp_cat(char *d, const char *s)
+{
+    uint32_t n = 0;
+    while (d[n])
+        n++;
+    while (*s && n < ANN_MAX)
+        d[n++] = *s++;
+    d[n] = 0;
+}
+
+static void sp_num(char *d, uint32_t v)
+{
+    char b[12];
+    int i = 11;
+    b[i] = 0;
+    do {
+        b[--i] = (char)('0' + v % 10u);
+        v /= 10u;
+    } while (v && i);
+    sp_cat(d, b + i);
+}
+
+static const char *sp_en(int line) { return JP_GL[line] ? GL_TEXT[JP_GL[line] - 1u] : ""; }
+
+static void sp_prog(char *t)                     /* "CH 3, programme 2: the turning disc" */
+{
+    sp_cat(t, "CH ");
+    sp_num(t, CH_NUM[ui.ch]);
+    sp_cat(t, ", programme ");
+    sp_num(t, (uint32_t)(ui.prog + 1));
+    sp_cat(t, ": ");
+    sp_cat(t, sp_en(JP_KIND_0 + nc_kind(ui.ch, ui.prog)));
+    if (nc_hour(ui.ch, ui.prog) == NC_RERUN)
+        sp_cat(t, " (rerun)");
+}
+
+static int sp_value(int col)                     /* the open page's column: a setting in percent; GLO's 0 .. 8, its
+                                                  * English 0 or 1 */
+{
+    if (ui.page == PG_GLO)
+        return col == 0 ? set.autozap : col == 1 ? set.tweak : col == 2 ? set.lights : set.lang;
+    return (int)(ui.pv[ui.page * 4 + col] * 100.0f + 0.5f);
+}
+
+static void sp_col(char *t, int col)             /* "grit 50"; GLO's "by itself 4 of 8", "whim never", "english on" */
+{
+    int v = sp_value(col);
+    sp_cat(t, sp_en(ui.page == PG_GLO ? GLO_LABEL[col] : PV_LABEL[ui.page * 4 + col]));
+    sp_cat(t, " ");
+    if (ui.page != PG_GLO)
+        sp_num(t, (uint32_t)v);
+    else if (col == 3 || !v)
+        sp_cat(t, sp_en(v ? JP_G_ON : JP_G_OFF));
+    else {
+        sp_num(t, (uint32_t)v);
+        sp_cat(t, " of ");
+        sp_num(t, GLO_MAX);
+    }
+}
+
+static void sp_page(char *t)                     /* "FX texture: grit 50, heat 20, narrow 0, dust 40" */
+{
+    int col;
+    sp_cat(t, PAGE_TAG[ui.page]);
+    if (JP_GL[PAGE_NAME[ui.page]]) {
+        sp_cat(t, " ");
+        sp_cat(t, sp_en(PAGE_NAME[ui.page]));
+    }
+    sp_cat(t, ": ");
+    for (col = 0; col < 4; col++) {
+        if (col)
+            sp_cat(t, ", ");
+        sp_col(t, col);
+    }
+}
+
+static void speak(uint32_t now)
+{
+    static int prog_seen = -1, page_seen = -1, vol_seen = -1, val_seen[4], mark_seen, on_seen = -1;
+    static uint32_t saved_seen;
+    char t[ANN_MAX + 1];
+    uint32_t fl = ANN_NOW;                       /* (the first said cuts off what was being said; the rest follow) */
+    int ps = prog_on_screen(now) ? ui.ch * 64 + ui.prog : -1, vs = now < ui.bar_until ? (int)(ui.bar_v * 100.0f + 0.5f) : -1,
+        mk = nc_held == 1 || nc_held == 2 || (ui.rec_shown && now - ui.rec_shown < 800u), col;
+    if (ann_on() && ann_where()) {               /* all of it */
+        t[0] = 0;
+        sp_cat(t, ui.on ? "NULL CHANNEL. " : "NULL CHANNEL, off. ");
+        sp_prog(t);
+        if (ui.page >= 0) {
+            sp_cat(t, ". ");
+            sp_page(t);
+        }
+        if (vs >= 0) {
+            sp_cat(t, ". ");
+            sp_cat(t, sp_en(JP_VOL));
+            sp_cat(t, " ");
+            sp_num(t, (uint32_t)vs);
+        }
+        ann_say(t, 0, ANN_NOW);
+    } else if (ann_on()) {                       /* what changed */
+        if (ui.on != on_seen && on_seen >= 0) {
+            ann_say(ui.on ? "on" : "off", 0, fl);
+            fl = 0;
+        }
+        if (ps >= 0 && ps != prog_seen) {
+            t[0] = 0;
+            sp_prog(t);
+            ann_say(t, 0, fl);
+            fl = 0;
+        }
+        if (ui.page >= 0 && ui.page != page_seen) {
+            t[0] = 0;
+            sp_page(t);
+            ann_say(t, 0, fl);
+            fl = 0;
+        } else if (ui.page >= 0)
+            for (col = 0; col < 4; col++)
+                if (sp_value(col) != val_seen[col]) {   /* (turned: said once it settles) */
+                    t[0] = 0;
+                    sp_col(t, col);
+                    ann_later(t, ANN_NOW, 300u, now);
+                }
+        if (vs >= 0 && vs != vol_seen) {
+            t[0] = 0;
+            sp_cat(t, sp_en(JP_VOL));
+            sp_cat(t, " ");
+            sp_num(t, (uint32_t)vs);
+            ann_later(t, ANN_NOW, 300u, now);
+        }
+        if (ui.saved_until != saved_seen && now < ui.saved_until) {
+            ann_say(sp_en(ui.saved_word == 2 ? JP_CLEARED : JP_SAVED), 0, fl);
+            fl = 0;
+        }
+        if (mk && !mark_seen)
+            ann_say("REC", 0, fl);
+    }
+    on_seen = ui.on;
+    prog_seen = ps;
+    page_seen = ui.page;
+    for (col = 0; ui.page >= 0 && col < 4; col++)
+        val_seen[col] = sp_value(col);
+    vol_seen = vs;
+    saved_seen = ui.saved_until;
+    mark_seen = mk;
+    ann_tick(now);
+}
+
 void app_frame(void)
 {
     uint32_t now = plat_ms();
@@ -1589,6 +1758,7 @@ void app_frame(void)
 #endif
         lights(now);
     }
+    speak(now);
 }
 
 /* ------------------------------------------------------------------ host --- */

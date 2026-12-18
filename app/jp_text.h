@@ -4851,6 +4851,28 @@ static const struct {
     {38290u, 34u, 14u, 11u},   /* english */
     {38528u, 35u, 14u, 11u},   /* volume */
 };
+static const char *const GL_TEXT[GL_N] = {   /* (each as text: a screen reader's) */
+    "by itself", "lights", "on", "never",
+    "load", "texture", "sway", "room",
+    "flow", "grit", "heat", "narrow",
+    "dust", "depth", "fine", "swell",
+    "snag", "echo", "distance", "width",
+    "haze", "loop", "plot", "fragments",
+    "slowness", "saved", "the song that stays", "the surface and the dolphins",
+    "the turning disc", "layers in the haze", "dialog boxes, one after another", "a desktop of clouds",
+    "the shop you never reach", "the escalator no one rides", "the lift that won't open", "a company that isn't there",
+    "the graph that keeps rising", "slides with nothing on them", "screens in facing mirrors", "a night view with ghosts",
+    "evening beyond the arch", "the last chord, never ending", "a choir under the water", "a radio falling asleep",
+    "the motorway at night", "a screensaver no one watches", "the car park roof after closing", "hold music that goes on and on",
+    "an echo played backwards", "a music box running down", "the song you can't recall in a dream", "loading, never done",
+    "an atrium where only the fountain moves", "afternoon at a reception no one visits", "the programme in the next room", "the seats after the credits",
+    "karaoke where only the words go on", "a waltz just before closing", "the planetarium before dawn", "the night on the security camera",
+    "the pool under the skylight", "the island inside the CD-ROM", "save cleared", "spill",
+    "picture", "spill", "pace", "height",
+    "linger", "light", "colour", "skew",
+    "lines", "fingerprints", "ink", "in the sound",
+    "whim", "english", "volume",
+};
 static const uint8_t JP_GL[JP_N] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
