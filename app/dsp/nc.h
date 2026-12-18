@@ -72,6 +72,7 @@ extern volatile uint8_t nc_stuck;        /* a fragment is looping */
 extern volatile uint8_t nc_held;         /* REC: 0 no section, 1 waiting for a bar to start on, 2 being caught, 3 a
                                           * section kept */
 extern volatile uint32_t nc_rs_plays;    /* loops of the set's own played with REC's section, since boot */
+extern volatile uint32_t nc_rs_ms;       /* REC's section kept: its length (ms; 0: none kept yet) */
 extern volatile uint8_t nc_static;       /* the static between channels is on */
 extern volatile uint32_t nc_lingers;     /* fragments caught since boot */
 extern volatile uint32_t nc_offbeats;    /* fragments planned off the beat, since boot */

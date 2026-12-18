@@ -1482,7 +1482,7 @@ void app_frame(void)
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-static uint32_t lingers0, loops0;
+static uint32_t lingers0, loops0, notes0;
 int app_expect(const char *what, int *got)
 {
     if (!strcmp(what, "ch"))
@@ -1491,6 +1491,8 @@ int app_expect(const char *what, int *got)
         *got = ui.prog;
     else if (!strcmp(what, "notes"))
         *got = (int)nc_notes;
+    else if (!strcmp(what, "notes_new"))         /* notes struck, since the last "mark" */
+        *got = (int)(nc_notes - notes0);
     else if (!strcmp(what, "lingers"))
         *got = (int)nc_lingers;
     else if (!strcmp(what, "lingers_new"))       /* since the last "mark" */
@@ -1567,6 +1569,8 @@ int app_expect(const char *what, int *got)
         *got = nc_fm_on;
     else if (!strcmp(what, "busy"))              /* a loop, a fragment or the like playing now */
         *got = nc_busy;
+    else if (!strcmp(what, "rs_ms"))             /* REC's section kept: its length (ms) */
+        *got = (int)nc_rs_ms;
     else if (!strcmp(what, "passes"))            /* passes played again (loops', chops'), since boot */
         *got = (int)nc_pass_again;
     else if (!strcmp(what, "pic_backs"))         /* the picture gone back with a loop, since boot */
@@ -1649,6 +1653,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     if (!strcmp(cmd, "mark")) {                  /* the counts and the level from here */
         lingers0 = nc_lingers;
         loops0 = nc_loops;
+        notes0 = nc_notes;
         host_peak = host_sq = 0.0;
         host_samples = 0;
         lt_max = 0;

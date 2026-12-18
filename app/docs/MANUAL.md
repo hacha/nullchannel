@@ -108,7 +108,7 @@ HOME clears everything drawn over the picture (the page, the number, the bar, a 
 | SEL (the button) | Opens the page that sets the keys' marks (see [SEL](#sel)). Not the same as SELECT. |
 | HOME | Clears what is drawn over the picture at once: the open page, the number, a knob's bar, a message. When nothing is drawn over the picture, it shows the programme and the channel. What belongs to the broadcast itself (a commercial, the station ident, the test card, the eye-catch; see [Channels and programmes](#5-channels-and-programmes) and [OCT and the eye-catch](#9-oct-and-the-eye-catch)) stays. |
 | SAVE | A tap keeps the set as it is. Held for 0.7 seconds, it clears what was kept (see [SAVE](#10-save)). |
-| REC | Catches a stretch of the music and repeats it; held, forgets it (see [Catching (REC)](#8-catching-rec)). |
+| REC | Catches a stretch of the music (a second press ends it) and repeats it; held, forgets it (see [Catching (REC)](#8-catching-rec)). |
 | OCT+ | Jumps to a random programme on another channel (see [OCT and the eye-catch](#9-oct-and-the-eye-catch)). |
 | OCT- | Jumps to another programme on this channel. |
 
@@ -428,13 +428,15 @@ Above the settings, 負荷 (load) shows how hard the set is working. You can ign
 
 REC catches a stretch of the music that is playing, and keeps it.
 
-Press it, and from that moment it records one or two bars (about 3 to 7 seconds). While it records, ● REC shows in the top left of the screen. As soon as it has them, it plays the stretch over a few times (about 20 seconds in all), then goes back to the song.
+Press it, and from that moment it records; ● REC shows in the top left of the screen. Press it again to end the stretch right there, however short: two quick presses make a tiny stretch that stutters. If you don't, it ends by itself after four bars (fewer when the tempo is slow), at most about 14 seconds.
+
+As soon as the stretch ends, it is played over about six times, then the song comes back. A very short stretch stutters for a second and a half or so in all, and a long one repeats for about 20 seconds at most. Press REC while it is being played over, and the song comes back at once; the stretch is still kept.
 
 Press it in the middle of a bar, and the stretch starts in the middle of the bar too. At each seam, whatever was sounding when you pressed starts again. Played over right after the catch, it sounds as it did: without chops, catches or muffling.
 
 The stretch is used after that, too. When the set loops by itself, it plays the stretch instead of its own bars. How long it goes on, and how it chops, catches or muffles, stay as that loop has them.
 
-Press it while the set is looping, and it keeps that loop as the stretch. Pressing it while the stretch itself is playing does nothing; press it after that, and a new stretch takes its place.
+Press it while the set is looping, and it keeps that loop as the stretch. Pressing it while the set's own loop is playing the kept stretch does nothing; press it after that, and a new stretch takes its place.
 
 REC is lit while it catches a stretch and while one is kept. Hold REC down to forget the stretch; the pass now playing is the last. A change of channel or programme forgets it too (one the set makes by itself as well), but the same programme's next record keeps it.
 
