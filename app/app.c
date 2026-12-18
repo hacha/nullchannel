@@ -1012,6 +1012,7 @@ static void draw(uint32_t now)
         if (set.lang && 15 + gl_w(nm) > p.osd_x)   /* (its English under it, wider) */
             p.osd_x = 15 + gl_w(nm);
     }
+    p.osd_y1 = set.lang ? 60 : 49;
     {                                            /* (CH 03's karaoke: the song's bar, how far through it) */
         static uint32_t kb, kb_at, ks, kp, kp_at;   /* (each bar begun, the song's or a loop's again: its line from
                                                   * the left again. A bar is made a quarter second before it is

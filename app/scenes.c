@@ -281,13 +281,14 @@ typedef struct {
     int32_t osd_x;                               /* the programme's line showing (top left): where it ends, 0 if
                                                   * not. What a picture has at that height keeps clear of it, as
                                                   * the morning's clock does of the channel's number */
+    int32_t osd_y1;                              /* its last row: 49, or 60 with its English under it */
     const float *s;
 } pic_t;
 /* a part from x0, rows y0..y1, under the programme's name while it shows (its line: y 30..49, from x 14 to
- * osd_x): a picture leaves it out for those seconds */
+ * osd_x; to 60 with the English): a picture leaves it out for those seconds */
 static int under_name(const pic_t *p, int32_t x0, int32_t y0, int32_t y1)
 {
-    return p->osd_x && x0 < p->osd_x + 2 && y1 >= 30 && y0 <= 49;
+    return p->osd_x && x0 < p->osd_x + 2 && y1 >= 30 && y0 <= p->osd_y1;
 }
 
 /* the hours' own: a moon, a thin one; stars wherever the sky is dark; morning's light falling slant */
@@ -2442,7 +2443,8 @@ static void pic_desk(const pic_t *p)
         ellipse(gx, yy, ww, ww * 0.18f, INK[hr], 150);
     }
     jp_mid(JP_COMPANY, (int32_t)gx, 100, INK[hr], hr == 3 ? 150 : 230);
-    {                                            /* the clock: an afternoon's hour, its seconds stepping */
+    if (!under_name(p, 173, 35, 65)) {           /* the clock: an afternoon's hour, its seconds stepping (away
+                                                  * while the programme's name in English runs into it) */
         const float kx = 188, ky = 50, kr = 15;
         float s = (float)((p->t / 1000u) % 60u) * (FM_TWO_PI / 60.0f), m = (float)(p->t % 3600000u) * (FM_TWO_PI / 3600000.0f),
               h = (3.0f + (float)(p->t % 3600000u) * (1.0f / 3600000.0f)) * (FM_TWO_PI / 12.0f);
@@ -2980,10 +2982,13 @@ static void pic_pool(const pic_t *p)
     rect(196, 52, 21, 3, lerpc(WALL[hr], 0x000000u, 140), 256);
     rect(196, 52, 2, 14, lerpc(WALL[hr], 0x000000u, 140), 256);
     rect(215, 52, 2, 14, lerpc(WALL[hr], 0x000000u, 140), 256);
-    ellipse_fill(40, 52, 7, 7, lerpc(WALL[hr], 0xffffffu, 120), 256);   /* the clock */
-    ellipse(40.0f, 52.0f, 7.0f, 7.0f, lerpc(WALL[hr], 0x000000u, 160), 256);
-    line_a(40.0f, 52.0f, 40.0f + 4.0f * fm_sinf(t * 0.01f), 52.0f - 4.0f * fm_cosf(t * 0.01f), 0x202020u, 256);
-    line_a(40.0f, 52.0f, 40.0f + 5.5f * fm_sinf(t * 0.12f), 52.0f - 5.5f * fm_cosf(t * 0.12f), 0x202020u, 256);
+    if (!under_name(p, 33, 50, 59)) {            /* the clock (its lower half: under the name's English, away
+                                                  * while it shows) */
+        ellipse_fill(40, 52, 7, 7, lerpc(WALL[hr], 0xffffffu, 120), 256);
+        ellipse(40.0f, 52.0f, 7.0f, 7.0f, lerpc(WALL[hr], 0x000000u, 160), 256);
+        line_a(40.0f, 52.0f, 40.0f + 4.0f * fm_sinf(t * 0.01f), 52.0f - 4.0f * fm_cosf(t * 0.01f), 0x202020u, 256);
+        line_a(40.0f, 52.0f, 40.0f + 5.5f * fm_sinf(t * 0.12f), 52.0f - 5.5f * fm_cosf(t * 0.12f), 0x202020u, 256);
+    }
     if (off) {                                   /* only the exit's sign */
         rect(14, 74, 22, 10, 0x2ad070u, 220);
         rect(17, 76, 4, 6, 0xe8fff0u, 230);
