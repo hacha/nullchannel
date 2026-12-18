@@ -4648,6 +4648,9 @@ static void chunk(float *l, float *r, uint32_t n)
         if (clear_seen != rec_clears) {          /* REC held: the section forgotten; its loop's pass playing the last
                                                   * (REC's own, still being caught: as it was, nothing kept) */
             clear_seen = rec_clears;
+            if (rr)                              /* (REC's own: its down ended the section, or its playing over: the
+                                                  * song again at once, nothing played over more) */
+                rec_stop(now);
             rec_want = 0;
             rs_n = 0;
             rs_pending = 0;

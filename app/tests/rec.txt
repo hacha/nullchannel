@@ -45,6 +45,20 @@ wait 3000
 expect passes >10
 expect passes <16
 expect busy 0
+# held as it is caught: its down ends the section, the hold forgets it, and the song goes on at once
+tap REC
+wait 3000
+press REC
+wait 800
+expect held 0
+expect lit_rec 0
+release REC
+wait 300
+expect busy 0
+mark
+wait 5000
+expect busy 0
+expect notes_new >5
 # REC again as it plays over: the song again at once, no pass more
 tap REC
 wait 4000
