@@ -180,6 +180,7 @@ static struct {
     uint32_t osd_until, roll_until, bars_until, bar_until;
     float bar_v;                                 /* MASTER: the volume's bar, how far (0..1) */
     int32_t vol_seen;                            /* MASTER as last shown (-1: not read yet) */
+    uint32_t hid_at;                             /* K1..K4 with no page: last turned (0: not yet), for the picture */
     uint32_t last_draw, frame;
     uint32_t boot_until;                         /* the set warming up: the snow and its name */
     int page, page_last;                         /* the page open along the bottom (-1: none); the last one */
@@ -344,6 +345,7 @@ static void knob(int k, int32_t d, uint32_t now)
         ui.s[i] = fm_clampf(ui.s[i] + (float)d * 0.012f * w, 0.0f, 1.0f);
     }
     nc_state(ui.s);
+    ui.hid_at = now ? now : 1u;
 }
 
 /* the pages: FX the record's grain, LFO its wavering, ENV the room, SEQ what is caught, ARP the chord spilled, EDIT
@@ -878,6 +880,43 @@ static void look_make(look_t *lk, uint32_t now)
     lk->band_y = (int32_t)((now * 22u / 1000u) % 300u) - 30;   /* the wear */
     lk->band_h = 10 + (int32_t)(w * 14.0f);
     lk->band_a = w > 0.35f ? (int32_t)((w - 0.35f) * 0.18f * 256.0f) : 0;
+    {   /* the hidden state, as the picture takes it: faintly, what is above where it starts; turned, and two seconds
+         * after, all of it, plainly. Sink: darker; linger: a trail to the right; far: the mist and a smear; wear:
+         * its band stronger, specks, a shake. (Where it starts, not turned: nothing of it, the picture as it was) */
+        float f = 0.0f, e[4];                    /* (drawn: the trail and the mist as ENV's own; the darkness, the
+                                                  * band and the specks next to nothing) */
+        int i;
+        if (ui.hid_at) {
+            uint32_t k = now - ui.hid_at;
+            f = k < 300u ? 1.0f : k < 2300u ? 1.0f - (float)(k - 300u) * (1.0f / 2000.0f) : 0.0f;
+        }
+        for (i = 0; i < 4; i++) {
+            float n = fm_maxf(0.0f, ui.s[i] - 0.4f) * (0.45f / 0.6f);
+            e[i] = n + (fm_maxf(ui.s[i], n) - n) * f;
+        }
+        if (e[0] > 0.0f)
+            lk->keep = (int32_t)((float)lk->keep * (1.0f - 0.45f * e[0]));
+        if (e[1] > 0.0f && (int32_t)(e[1] * 150.0f) > lk->ga) {
+            lk->ga = (int32_t)(e[1] * 150.0f);
+            lk->gd = 6 + (int32_t)(e[1] * 16.0f);
+        }
+        if (e[2] > 0.0f) {
+            if ((int32_t)(e[2] * 170.0f) > lk->fog) {
+                lk->fog = (int32_t)(e[2] * 170.0f);
+                lk->fog_c = 0x4a4262u;
+            }
+            if (256 - (int32_t)(e[2] * 140.0f) < lk->soft)
+                lk->soft = 256 - (int32_t)(e[2] * 140.0f);
+        }
+        if (e[3] > 0.0f) {
+            if ((int32_t)(e[3] * 36.0f) > lk->dust)
+                lk->dust = (int32_t)(e[3] * 36.0f);
+            if (f > 0.0f && (int32_t)(e[3] * f * 200.0f) > lk->band_a)
+                lk->band_a = (int32_t)(e[3] * f * 200.0f);
+            if (e[3] * f * 1.6f > lk->jit)       /* (the shake turned only: a fifth more drawing) */
+                lk->jit = e[3] * f * 1.6f;
+        }
+    }
     if (pc.again_at && now - pc.again_at < 500u)
         lk->track_y = 240 - (int32_t)((now - pc.again_at) * 260u / 500u);
     if (v == NC_RERUN && pc.blue_off && now - pc.blue_off < 600u)   /* (the rerun's next record: in, rolling up) */
@@ -901,6 +940,9 @@ static void look_make(look_t *lk, uint32_t now)
 }
 
 static uint32_t draw_ms;
+#if defined PLAT_HOST
+static look_t lk_seen;                           /* (a test: the last frame's look) */
+#endif
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
 #include <time.h>
 static double dr_ns[NC_NCH * NC_PROGS_MAX + 7 + EC_NKIND];   /* (after the programmes: the commercials' three, the
@@ -926,6 +968,9 @@ static void draw(uint32_t now)
     p.t = nc_stuck ? stuck_t0 + p.stuck_ms % 500u : pc.t;
     p.now = now;
     look_make(&lk, now);
+#if defined PLAT_HOST
+    lk_seen = lk;
+#endif
     roll = (roll + kf.roll) % 240;               /* (a key's mark: rolling) */
     p.prog = nc_as(nc_hour(ui.ch, ui.prog)) * 3 + nc_place(ui.ch, ui.prog);   /* (as numbered when a channel had three
                                                   * kinds: a picture's own touches stay where they were) */
@@ -1590,6 +1635,18 @@ int app_expect(const char *what, int *got)
         *got = (int)nc_pass_again;
     else if (!strcmp(what, "pic_backs"))         /* the picture gone back with a loop, since boot */
         *got = (int)pc.backs;
+    else if (!strcmp(what, "look_ga"))           /* the last frame's look: the trail (of 256) */
+        *got = lk_seen.ga;
+    else if (!strcmp(what, "look_fog"))          /* the mist (of 256) */
+        *got = lk_seen.fog;
+    else if (!strcmp(what, "look_keep"))         /* the level (of 256) */
+        *got = lk_seen.keep;
+    else if (!strcmp(what, "look_dust"))         /* the specks' chance (of 256) */
+        *got = lk_seen.dust;
+    else if (!strcmp(what, "look_jit"))          /* the shake (pixels, per cent) */
+        *got = (int)(lk_seen.jit * 100.0f);
+    else if (!strcmp(what, "look_band"))         /* the wear's band (of 256) */
+        *got = lk_seen.band_a;
     else if (!strcmp(what, "pic_slow"))          /* the picture's time against the clock's, per cent */
         *got = (int)(pc.t * 100.0 / (double)(plat_ms() ? plat_ms() : 1u));
     else if (!strcmp(what, "page"))

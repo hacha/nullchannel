@@ -112,7 +112,7 @@ HOME clears everything drawn over the picture (the page, the number, the volume 
 | OCT+ | Jumps to a random programme on another channel (see [OCT and the eye-catch](#9-oct-and-the-eye-catch)). |
 | OCT- | Jumps to another programme on this channel. |
 
-With no page open, K1 to K4 move something in the sound you can't see. Turning them may make the sound sink, linger, go far or wear, but a knob has no fixed meaning, and what it does drifts slowly over time.
+With no page open, K1 to K4 move something in the sound you can't see. Turning them may make the sound sink, linger, go far or wear, but a knob has no fixed meaning, and what it does drifts slowly over time. The picture changes faintly with it, and plainly for a moment while you turn.
 
 No control is held together with another. The only hold is SAVE.
 

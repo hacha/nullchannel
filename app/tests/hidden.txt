@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# K1..K4 with no page open: the hidden state, in the picture. Where it starts, nothing of it; above where it starts,
+# faintly (sink: darker; linger: a trail; far: the mist; wear: specks); turned, all of it for two seconds or so (the
+# wear's band and a shake too), then faint again
+wait 3000
+expect look_ga 0
+expect look_fog 0
+expect look_dust 0
+expect look_jit 0
+state 40 100 40 40
+wait 300
+expect look_ga >55
+expect look_ga <80
+expect look_fog 0
+state 40 40 100 40
+wait 300
+expect look_ga 0
+expect look_fog >65
+expect look_fog <90
+state 40 40 40 100
+wait 300
+expect look_fog 0
+expect look_dust >12
+expect look_jit 0
+state 40 40 40 40
+wait 300
+expect look_dust 0
+turn K1 1
+wait 100
+expect look_ga >45
+expect look_fog >50
+expect look_dust >8
+expect look_jit >40
+expect look_band >60
+wait 1300
+expect look_ga >15
+expect look_jit >0
+wait 1200
+expect look_ga <4
+expect look_fog <4
+expect look_jit 0
+expect look_band <10
+expect bar 0
+expect nonfinite 0
