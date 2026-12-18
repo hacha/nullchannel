@@ -67,7 +67,7 @@ static void settings_defaults(void)
 }
 
 /* the pages' settings: the engine's (FX, LFO, ENV, SEQ, ARP), then EDIT's, the picture's own (brightness, colour,
- * smear, scan lines; where each starts: the picture as it was), then SEL's, the keys' marks (how strong, how fast, how
+ * the top bent, the lines; where each starts: the picture as it was), then SEL's, the keys' marks (how strong, how fast, how
  * far into the sound, how long they linger: touch.c) */
 #define NPV (NC_NPARAM + 8)
 #define PV_PIC NC_NPARAM
@@ -865,7 +865,8 @@ static void look_make(look_t *lk, uint32_t now)
             lk->bleed = 256 - (int32_t)(muf * 150.0f);
     }
     {                                            /* EDIT: the brightness (darker to half, brighter by half), the
-                                                  * colour (grey to twice), the smear, the scan lines (none to deep) */
+                                                  * colour (grey to twice), the top bent sideways (a tape's skew,
+                                                  * breathing), the lines (none to deep) */
         float v = ui.pv[PV_PIC], k = v == 0.5f ? 1.0f : v < 0.5f ? 0.45f + 1.1f * v : 0.5f + v;
         if (k != 1.0f)
             lk->keep = (int32_t)((float)lk->keep * k);
@@ -873,11 +874,9 @@ static void look_make(look_t *lk, uint32_t now)
         if (v != 0.5f)
             lk->sat = (int32_t)((float)lk->sat * 2.0f * v);
         v = ui.pv[PV_PIC + 2];
-        if (v > 0.0f) {
-            lk->soft = 256 - (int32_t)(v * 190.0f);
-            if (lk->bleed > 256 - (int32_t)(v * 210.0f))
-                lk->bleed = 256 - (int32_t)(v * 210.0f);
-        }
+        if (v > 0.0f)                            /* (breathing, and a little unsteady frame to frame) */
+            lk->bend = (int32_t)(v * (28.0f * (0.8f + 0.2f * fm_sinf(FM_TWO_PI * (float)(now % 2700u) * (1.0f / 2700.0f))) +
+                                      (float)((now / 40u * 2654435761u) >> 30)) + 0.5f);
         lk->scan = (int32_t)(ui.pv[PV_PIC + 3] * 140.0f + 0.5f);
     }
     lk->band_y = (int32_t)((now * 22u / 1000u) % 300u) - 30;   /* the wear */
@@ -1165,7 +1164,7 @@ static void draw(uint32_t now)
                                                JP_K_ROOM, JP_K_FAR, JP_K_WIDE, JP_K_HAZE,
                                                JP_K_LOOP, JP_K_FORM, JP_K_FRAG, JP_K_SLOW,
                                                JP_K_SPILL, JP_K_SPEED, JP_K_HIGH, JP_K_TAIL,
-                                               JP_K_BRIGHT, JP_K_COLOUR, JP_K_SMEAR, JP_K_SCAN,
+                                               JP_K_BRIGHT, JP_K_COLOUR, JP_K_SKEW, JP_K_LINES,
                                                JP_K_DEPTH, JP_K_SPEED, JP_K_EAR, JP_K_TAIL};
             int32_t col;
             for (col = 0; col < 4; col++) {
@@ -1654,6 +1653,8 @@ int app_expect(const char *what, int *got)
         *got = (int)(lk_seen.jit * 100.0f);
     else if (!strcmp(what, "look_band"))         /* the wear's band (of 256) */
         *got = lk_seen.band_a;
+    else if (!strcmp(what, "look_bend"))         /* EDIT's よれ: the top row moved (pixels) */
+        *got = lk_seen.bend;
     else if (!strcmp(what, "pic_slow"))          /* the picture's time against the clock's, per cent */
         *got = (int)(pc.t * 100.0 / (double)(plat_ms() ? plat_ms() : 1u));
     else if (!strcmp(what, "page"))

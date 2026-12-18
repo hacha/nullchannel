@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# EDIT's よれ (K3): the top rows bent sideways, most at the top, breathing a little and unsteady (a tape's skew);
+# where it starts (0), none: the picture as it was
+wait 500
+expect look_bend 0
+param 22 100
+wait 100
+expect look_bend >21
+expect look_bend <32
+param 22 50
+wait 100
+expect look_bend >10
+expect look_bend <17
+param 22 0
+wait 100
+expect look_bend 0
+expect nonfinite 0

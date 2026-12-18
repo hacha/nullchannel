@@ -3431,8 +3431,10 @@ typedef struct {
     int32_t keep;                                /* the picture's level (of 256: the record ending, the muffle; past
                                                   * 256, EDIT's brightness) */
     int32_t scan;                                /* the scan lines: the dark rows' darkening (of 256) */
-    int32_t soft;                                /* EDIT's smear: the picture's along a row, its step (of 256; 256:
-                                                  * none) */
+    int32_t soft;                                /* a smear of the picture along a row (the hidden state's far), its
+                                                  * step (of 256; 256: none) */
+    int32_t bend;                                /* EDIT's よれ: the top rows bent sideways, the top one this far
+                                                  * (pixels; 0: none) */
     float wob, wob_ph, jit, jit_ph, sway;        /* the rows moved: the wow's wave (pixels) and its phase (turns); the
                                                   * flutter's; the drift's (all rows alike) */
     int32_t tear_y, tear_h, tear_dx;             /* a drag: rows torn sideways */
@@ -3458,6 +3460,7 @@ static void look_clear(look_t *lk)
     lk->keep = 256;
     lk->scan = 56;                               /* (.22) */
     lk->soft = 256;
+    lk->bend = 0;
     lk->wob = lk->wob_ph = lk->jit = lk->jit_ph = lk->sway = 0.0f;
     lk->tear_y = lk->tear_h = lk->tear_dx = 0;
     lk->track_y = -1;
@@ -3507,6 +3510,7 @@ static uint32_t glrnd(void)
     gl_rng = gl_rng * 1664525u + 1013904223u;
     return gl_rng >> 8;
 }
+#define BEND_H 48                                /* EDIT's よれ: the rows it bends */
 static int32_t row_off(const look_t *lk, int32_t y)
 {
     float o = lk->sway;
@@ -3516,6 +3520,10 @@ static int32_t row_off(const look_t *lk, int32_t y)
         o += lk->jit * fm_sinf(FM_TWO_PI * (lk->jit_ph + (float)y * (1.0f / 37.0f)));
     if (lk->tear_dx && y >= lk->tear_y && y < lk->tear_y + lk->tear_h)
         o += (float)lk->tear_dx * (float)(y - lk->tear_y + 4) / (float)(lk->tear_h + 4);   /* (most at its foot) */
+    if (lk->bend && y < BEND_H) {                /* (a hook: most at the top, soon less, gone BEND_H rows down) */
+        float q = (float)(BEND_H - y) * (1.0f / (float)BEND_H);
+        o += (float)lk->bend * q * q * q;
+    }
     if (y & 1)
         o += (float)lk->comb;
     return (int32_t)(o < 0.0f ? o - 0.5f : o + 0.5f);
@@ -3578,18 +3586,20 @@ static void glass_row(uint16_t *row, int32_t y, const look_t *lk, int32_t inb, i
 static void glass(int32_t y0, int32_t h, const look_t *lk)
 {
     int32_t x, y, i;
-    const int plain = lk->blk == 1 && !lk->split && !lk->ga && lk->bleed >= 256 && lk->sway == 0.0f &&
-                      lk->wob == 0.0f && lk->jit == 0.0f && !lk->tear_dx && !lk->mirror && !lk->comb;
+    const int plain_f = lk->blk == 1 && !lk->split && !lk->ga && lk->bleed >= 256 && lk->sway == 0.0f &&
+                        lk->wob == 0.0f && lk->jit == 0.0f && !lk->tear_dx && !lk->mirror && !lk->comb;
     const int tone = lk->pmask != 0xff || lk->bleed < 256 || lk->sat != 256 || lk->con || lk->gk || lk->fog || lk->lift ||
                      lk->soft < 256 || lk->neg;
-    const int quick = plain && lk->pmask == 0xff && lk->bleed >= 256 && lk->sat == 256 && !lk->con && !lk->fog &&
-                      !lk->lift && lk->soft >= 256 && !lk->neg;
+    const int quick_f = plain_f && lk->pmask == 0xff && lk->bleed >= 256 && lk->sat == 256 && !lk->con && !lk->fog &&
+                        !lk->lift && lk->soft >= 256 && !lk->neg;
     for (y = y0; y < y0 + h; y++) {
+        const int bent = lk->bend && y < BEND_H;  /* (EDIT's よれ: only the rows it bends moved) */
+        const int plain = plain_f && !bent, quick = quick_f && !bent;
         uint16_t *row = &cv_px[(uint32_t)(y - y0) * 240u];
         int32_t dy = y - 120, scan = (y & 1) ? 0 : lk->scan;
         int32_t inb = lk->band_a && y >= lk->band_y && y < lk->band_y + lk->band_h;
         int32_t ar = 0, ag = 0, ab = 0;          /* the smear's colour so far (of the lightness) */
-        int32_t sr = 0, sg = 0, sb = 0;          /* EDIT's smear so far */
+        int32_t sr = 0, sg = 0, sb = 0;          /* the smear along the row so far */
         int32_t trk = lk->track_y >= 0 && y >= lk->track_y && y < lk->track_y + 3;
         if (quick) {
             glass_row(row, y, lk, inb, trk);
@@ -3633,7 +3643,7 @@ static void glass(int32_t y0, int32_t h, const look_t *lk)
             }
             if (tone) {
                 int32_t Y;
-                if (lk->soft < 256) {            /* EDIT's smear: each dot partly the one before's */
+                if (lk->soft < 256) {            /* the smear: each dot partly the one before's */
                     if (!x) {
                         sr = r;
                         sg = g;

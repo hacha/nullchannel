@@ -357,8 +357,8 @@ EDIT 画面 (picture) changes only the picture. The sound doesn't change.
 | --- | --- | --- |
 | K1 | 明るさ (brightness) | The picture's brightness. |
 | K2 | 色 (colour) | How strong the colour is. At 0 it is grey. |
-| K3 | にじみ (smear) | Colours bleed sideways. It starts at 0. |
-| K4 | 走査線 (scan lines) | The scan lines. |
+| K3 | よれ (skew) | The top edge of the picture bends sideways, as on a worn tape. It starts at 0. |
+| K4 | すじ (lines) | How deep the thin horizontal lines are. |
 
 At the start marks the picture is as it always was.
 
