@@ -53,8 +53,8 @@ typedef struct {
     uint8_t autozap;                             /* how often it changes by itself: 0 never .. 8 (4 where it starts) */
     uint8_t lights;                              /* how much the keys' lights come on: 0 never .. 8 (4) */
     uint8_t tweak;                               /* how much it moves the pages' settings by itself: 0 never .. 8 */
-    uint8_t form;                                /* 筋書き: how often a record's loops follow a form, 0 never .. 8 (4:
-                                                  * as each kind has it) */
+    uint8_t form;                                /* (筋書き was here, 0 .. 8, until it went to SEQ's K2: read once, to
+                                                  * carry it into a SAVE kept before; else unused) */
 } settings_t;
 static settings_t set;
 static void settings_defaults(void)
@@ -76,10 +76,12 @@ static const float PIC_DEF[8] = {0.5f, 0.5f, 0.0f, 0.4f, 0.5f, 0.5f, 0.35f, 0.35
 static float pv_def(int id) { return id < NC_NPARAM ? nc_param_def[id] : PIC_DEF[id - NC_NPARAM]; }
 
 /* the set as SAVE kept it: the channel, the programme, the knobs' hidden state, the pages' settings */
-#define SAVED_MAGIC 0x4E435334u                  /* "NCS4" (NCS1: no ARP, no EDIT; NCS2: no SEL; NCS3: the
-                                                  * programmes five kinds an hour, a sixth kind's five hours after) */
+#define SAVED_MAGIC 0x4E435335u                  /* "NCS5" (NCS1: no ARP, no EDIT; NCS2: no SEL; NCS3: the
+                                                  * programmes five kinds an hour, a sixth kind's five hours after;
+                                                  * NCS4: SEQ's K2 刻み, 筋書き GLO's K4) */
 #define SAVED_MAGIC2 0x4E435332u
 #define SAVED_MAGIC3 0x4E435333u
+#define SAVED_MAGIC4 0x4E435334u
 typedef struct {
     uint32_t magic;
     uint8_t ch, prog, rsv[2];
@@ -102,8 +104,13 @@ static int saved_load(saved_t *sv)               /* 1: one kept, whole and sound
         int p = sv->prog, h = p < 25 ? p / 5 : (p - 25) % 5, k = p < 25 ? p % 5 : 5;
         if (k < nc_kn[sv->ch]) {
             sv->prog = (uint8_t)nc_prog(sv->ch, h, k);
-            sv->magic = SAVED_MAGIC;
+            sv->magic = SAVED_MAGIC4;
         }
+    }
+    if (n == (int)sizeof *sv && sv->magic == SAVED_MAGIC4) {   /* (kept when SEQ's K2 was 刻み: 筋書き there now,
+                                                  * as GLO had it; 刻み follows the loops) */
+        sv->pv[NC_P_FORM] = set.form <= GLO_MAX ? (float)set.form / (float)GLO_MAX : pv_def(NC_P_FORM);
+        sv->magic = SAVED_MAGIC;
     }
     if (n != (int)sizeof *sv || sv->magic != SAVED_MAGIC || sv->ch >= NC_NCH || sv->prog >= nc_progs(sv->ch))
         return 0;
@@ -225,7 +232,6 @@ void app_init(void)
     if (!got || set.magic != SET_MAGIC || set.autozap > GLO_MAX || set.lights > GLO_MAX || set.tweak > GLO_MAX ||
         set.form > GLO_MAX)
         settings_defaults();
-    nc_form(set.form);
     nc_snow(1);
     ui.ch = 0;
     ui.prog = 0;
@@ -422,12 +428,13 @@ static void input(uint32_t now)
             ui.touched = now;
             if (ui.page == PG_GLO) {             /* GLO's settings, each under its knob: K1 how often it changes
                                                   * channel by itself, K2 how much the settings move by themselves,
-                                                  * K3 how much the keys light, K4 how often the loops follow a form */
-                uint8_t *v = col == 0 ? &set.autozap : col == 1 ? &set.tweak : col == 2 ? &set.lights : &set.form;
-                int n = (int)*v + (int)d;
-                *v = (uint8_t)(n < 0 ? 0 : n > GLO_MAX ? GLO_MAX : n);
-                ui.set_dirty = 1;
-                nc_form(set.form);
+                                                  * K3 how much the keys light; K4 none */
+                uint8_t *v = col == 0 ? &set.autozap : col == 1 ? &set.tweak : col == 2 ? &set.lights : 0;
+                if (v) {
+                    int n = (int)*v + (int)d;
+                    *v = (uint8_t)(n < 0 ? 0 : n > GLO_MAX ? GLO_MAX : n);
+                    ui.set_dirty = 1;
+                }
             } else if (ui.page >= 0) {           /* a page's setting, plainly: 40 steps across */
                 int id = ui.page * 4 + col;
                 ui.pv[id] = fm_clampf(ui.pv[id] + (float)d * 0.025f, 0.0f, 1.0f);
@@ -1091,7 +1098,7 @@ static void draw(uint32_t now)
             static const uint8_t LABEL[NPV] = {JP_K_GRIT, JP_K_DRIVE, JP_K_NARROW, JP_K_DUST,
                                                JP_K_WOW, JP_K_FLUTTER, JP_K_DRIFT, JP_K_DRAG,
                                                JP_K_ROOM, JP_K_FAR, JP_K_WIDE, JP_K_HAZE,
-                                               JP_K_LOOP, JP_K_CHOP, JP_K_FRAG, JP_K_SLOW,
+                                               JP_K_LOOP, JP_K_FORM, JP_K_FRAG, JP_K_SLOW,
                                                JP_K_SPILL, JP_K_SPEED, JP_K_HIGH, JP_K_TAIL,
                                                JP_K_BRIGHT, JP_K_COLOUR, JP_K_SMEAR, JP_K_SCAN,
                                                JP_K_DEPTH, JP_K_SPEED, JP_K_EAR, JP_K_TAIL};
@@ -1109,8 +1116,8 @@ static void draw(uint32_t now)
             }
         }
         if (ui.page == PG_GLO) {                 /* GLO: the set's settings; the load above them */
-            static const uint8_t LABEL[4] = {JP_G_AUTO, JP_G_WHIM, JP_G_LIGHT, JP_G_FORM};
-            const uint8_t val[4] = {set.autozap, set.tweak, set.lights, set.form}, def[4] = {4, 4, 4, 4};
+            static const uint8_t LABEL[3] = {JP_G_AUTO, JP_G_WHIM, JP_G_LIGHT};
+            const uint8_t val[3] = {set.autozap, set.tweak, set.lights}, def[3] = {4, 4, 4};
             int32_t col;
             {
                 char t[40];
@@ -1127,7 +1134,7 @@ static void draw(uint32_t now)
                 jp(JP_G_LOAD, 120, 184, 0x8f86a8u, 256);
                 cv_text(142, 174, &FONT_T, t, RGB(143, 134, 168));
             }
-            for (col = 0; col < 4; col++) {
+            for (col = 0; col < 3; col++) {      /* (K4's column empty) */
                 int32_t cx = 30 + col * 60;
                 uint32_t vc = col == ui.page_row ? 0xffffffu : 0xb9a4ffu;
                 if (col)
@@ -1326,9 +1333,10 @@ static void tweak(uint32_t now)
                                                   * 6: the four steps' rarely, now and then, often) */
     static const float FAR[GLO_MAX + 1] = {0, .45f, .6f, .8f, 1, 1.15f, 1.3f, 1.5f, 1.7f};   /* how far (x SPAN) */
     static const uint8_t AT_ONCE[GLO_MAX + 1] = {0, 1, 1, 2, 2, 2, 2, 3, 3};
-    static const float SPAN[TW_NPV] = {.3f, .25f, .3f, .3f, .3f, .3f, .3f, .3f, .3f, .25f, .3f, .3f, .3f, .3f, .3f, .12f,
+    static const float SPAN[TW_NPV] = {.3f, .25f, .3f, .3f, .3f, .3f, .3f, .3f, .3f, .25f, .3f, .3f, .3f, .2f, .3f, .12f,
                                     .5f, .3f, .25f, .3f, .12f, .25f, .35f, .2f};   /* how far from where it starts
-                                                  * (the slowness least: the engine takes it a bar at a time) */
+                                                  * (the slowness least: the engine takes it a bar at a time; 筋書き
+                                                  * a little: the songs that keep a form keep it mostly) */
     int i;
     if (!set.tweak || set.tweak > GLO_MAX || !ui.on || ui.boot_until || ui.page >= 0) {   /* (what moves stops where
                                                   * it is) */
@@ -1509,8 +1517,8 @@ int app_expect(const char *what, int *got)
         *got = set.autozap;
     else if (!strcmp(what, "tweak"))
         *got = set.tweak;
-    else if (!strcmp(what, "form"))              /* GLO's 筋書き */
-        *got = set.form;
+    else if (!strcmp(what, "form"))              /* SEQ's 筋書き, in eighths (4 where it starts) */
+        *got = (int)(ui.pv[NC_P_FORM] * 8.0f + 0.5f);
     else if (!strcmp(what, "tw_begun"))          /* settings begun moving on a whim, since boot */
         *got = (int)tw.begun;
     else if (!strcmp(what, "tw_moving"))
@@ -1666,14 +1674,16 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             nc_param(id, ui.pv[id]);
         return 1;
     }
-    if (!strcmp(cmd, "saved_ncs3")) {           /* saved_ncs3 P: (a test) the set kept as when the programmes were
-                                                  * numbered five kinds an hour, a sixth's after ("NCS3"), at P */
+    if (!strcmp(cmd, "saved_ncs3") || !strcmp(cmd, "saved_ncs4")) {   /* saved_ncs3 P: (a test) the set kept as
+                                                  * when the programmes were numbered five kinds an hour, a sixth's
+                                                  * after ("NCS3"), at P; saved_ncs4: as when SEQ's K2 was 刻み
+                                                  * ("NCS4"), here */
         saved_t sv;
         int i;
         memset(&sv, 0, sizeof sv);
-        sv.magic = SAVED_MAGIC3;
+        sv.magic = cmd[9] == '3' ? SAVED_MAGIC3 : SAVED_MAGIC4;
         sv.ch = (uint8_t)ui.ch;
-        sv.prog = (uint8_t)atoi(a);
+        sv.prog = (uint8_t)(cmd[9] == '3' && a ? atoi(a) : ui.prog);
         for (i = 0; i < 4; i++)
             sv.s[i] = ui.s[i];
         for (i = 0; i < NPV; i++)

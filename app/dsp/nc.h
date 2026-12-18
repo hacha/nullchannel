@@ -48,17 +48,17 @@ void nc_rec_catch(void);                 /* REC let go soon after: a bar or two 
                                           * loop of the set's on: that one kept) */
 void nc_rec_clear(void);                 /* REC held: the section forgotten (its loop's pass playing the last) */
 void nc_mute(int on);
-void nc_form(int lv);                    /* GLO's 筋書き, 0 .. 8: how often a record's loops follow a form (0 never,
-                                          * 4 as each kind has it, 8 every record); from the next record */
 void nc_snow(int on);                    /* only the snow while on (the set warming up) */
 
 /* the panel's pages, four settings each, 0..1; nc_param_def: where each starts (0.5: as the programme has it, but the
  * grain and the band, which start a little worn). The sound's follow at once (smoothly); the loops' and fragments'
- * from the next one; the slowness from the next bar */
+ * from the next one; the slowness from the next bar; 筋書き from the next record */
 enum { NC_P_GRIT, NC_P_DRIVE, NC_P_NARROW, NC_P_DUST,   /* FX: the grain, the tape's drive, the band, the dust */
        NC_P_WOW, NC_P_FLUTTER, NC_P_DRIFT, NC_P_DRAG,   /* LFO: the wow, the flutter, the drift, the drags */
        NC_P_ROOM, NC_P_FAR, NC_P_WIDE, NC_P_HAZE,       /* ENV: the room, the distance, the width, the haze */
-       NC_P_LOOP, NC_P_CHOP, NC_P_FRAG, NC_P_SLOW,      /* SEQ: the loops, the chops, the fragments, the slowness */
+       NC_P_LOOP, NC_P_FORM, NC_P_FRAG, NC_P_SLOW,      /* SEQ: the loops (and the chops in them), 筋書き (how often a
+                                                         * record's loops follow a form: 0 never, the middle as each
+                                                         * kind has it, 1 every record), the fragments, the slowness */
        NC_P_SPILL, NC_P_SPEED, NC_P_HIGH, NC_P_TAIL,    /* ARP: the chord spilled (how often), its speed, how high, how
                                                          * long each note rings (none spilled: where it starts) */
        NC_NPARAM };

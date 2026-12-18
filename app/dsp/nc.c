@@ -2723,14 +2723,15 @@ static int fm_kind(int k)                        /* a kind whose loops are place
            k == ST_CHART || k == ST_SLIDE || k == ST_HOLD || k == ST_DESK || k == ST_MALL || k == ST_ESCALATOR ||
            k == ST_ELEVATOR || k == ST_ROOF || k == ST_FOUNT || k == ST_WALTZ || k == ST_CCTV;
 }
-static int form_lv = 4;                          /* GLO's 筋書き: 0 none .. 4 as each kind .. 8 every record */
-static int fm_pick(int kind, uint32_t seed)      /* this record's loops placed? The kinds above, always (at 4); the
-                                                  * others now and then, faintly (the dream the least): a record in
-                                                  * five or ten. Drawn from the record's seed (nothing else draws) */
+static int fm_pick(int kind, uint32_t seed)      /* this record's loops placed? The kinds above, always (筋書き where
+                                                  * it starts); the others now and then, faintly (the dream the
+                                                  * least): a record in five or ten. Drawn from the record's seed
+                                                  * (nothing else draws) */
 {
-    float base = fm_kind(kind) ? 1.0f : kind == ST_DREAM ? 0.1f : 0.2f, p;
+    float base = fm_kind(kind) ? 1.0f : kind == ST_DREAM ? 0.1f : 0.2f, p, v = P[NC_P_FORM];
     uint32_t x = seed;
-    p = form_lv <= 4 ? base * (float)form_lv * 0.25f : base + (1.0f - base) * (float)(form_lv - 4) * 0.25f;
+    p = v <= 0.5f ? base * 2.0f * v : base + (1.0f - base) * 2.0f * (v - 0.5f);   /* (0 none, the middle as each
+                                                  * kind, 1 every record) */
     if (p >= 1.0f || p <= 0.0f)
         return p >= 1.0f;
     x ^= x >> 16;
@@ -2869,7 +2870,7 @@ static void fm_make(uint32_t seed, float bar_s, float secs, int kind)   /* the r
 }
 static int fm_due(uint32_t t0)                   /* a section from this bar? (fm_cur: which; FM_MAX: the close) */
 {
-    float bar_s = 4.0f * c.beat / SR, lp = pmul(P[NC_P_LOOP], 3.0f), ch = pmul(P[NC_P_CHOP], 2.5f),
+    float bar_s = 4.0f * c.beat / SR, lp = pmul(P[NC_P_LOOP], 3.0f), ch = pmul(P[NC_P_LOOP], 2.5f),
           left = (float)(int32_t)(rec_end - t0) / SR;
     fm_cur = -1;
     if (fm_closed || lp <= 0.0f)
@@ -2951,7 +2952,8 @@ static void loop_begin(uint32_t t0)              /* keep the bars from here: a l
         w *= 2;
     pr_chop = 0;
     pr_win = 0;
-    if (frand() < pd->chop * 0.5f * pmul(P[NC_P_CHOP], 2.5f)) {   /* a chop: two bars (four if fast), many times */
+    if (frand() < pd->chop * 0.5f * pmul(P[NC_P_LOOP], 2.5f)) {   /* a chop: two bars (four if fast), many times
+                                                  * (as often as the loops: SEQ's K1) */
         pr_chop = 1 | (frand() < pd->gap ? 2 : 0);
         w = bar_s < 1.6f ? 4 : 2;
         pr_pat = (uint8_t)irand(256);
@@ -3950,7 +3952,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
         if (fm_on)
             fm_make(seed, 240.0f / (float)song.tempo / rate_now(), (float)(rec_end - when) / SR, st_kind);
 #if defined NC_DEBUG
-        fprintf(stderr, "form %s (kind %d, 筋書き %d)\n", fm_on ? "on" : "off", st_kind, form_lv);
+        fprintf(stderr, "form %s (kind %d, 筋書き %.2f)\n", fm_on ? "on" : "off", st_kind, (double)P[NC_P_FORM]);
 #endif
     }
     rec_next = 0;
@@ -4414,7 +4416,6 @@ void nc_param(int id, float v)
 }
 static volatile int snow;
 void nc_snow(int on) { snow = on; }
-void nc_form(int lv) { form_lv = lv < 0 ? 0 : lv > 8 ? 8 : lv; }
 
 static void chunk(float *l, float *r, uint32_t n)
 {

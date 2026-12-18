@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
 # GLO opens the settings along the bottom, each none or 1..8: K1 how often it changes by itself, K2 how much it moves
-# the pages' settings, K3 how much the keys light, K4 how often the loops follow a form (筋書き); GLO again keeps
-# them, across a reboot; it closes alone
+# the pages' settings, K3 how much the keys light; K4 nothing (筋書き is SEQ's K2 now); GLO again keeps them, across a
+# reboot; it closes alone
 wait 500
 tap GLO
 wait 50
@@ -10,7 +10,6 @@ expect glo 1
 expect autozap 4
 expect tweak 4
 expect lights 4
-expect form 4
 turn K1 1
 wait 50
 expect autozap 5
@@ -20,7 +19,8 @@ turn K4 3
 wait 50
 expect autozap 8
 expect lights 6
-expect form 7
+expect form 4
+expect pv13 50
 shot glo.png
 turn K1 -20 12
 turn K3 -20
@@ -28,7 +28,7 @@ turn K4 -20
 wait 50
 expect autozap 0
 expect lights 0
-expect form 0
+expect form 4
 shot glo_off.png
 tap GLO
 wait 50
@@ -37,7 +37,7 @@ reboot
 wait 500
 expect autozap 0
 expect lights 0
-expect form 0
+expect form 4
 tap GLO
 wait 9000
 expect glo 0

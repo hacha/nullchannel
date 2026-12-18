@@ -252,7 +252,7 @@ On CH 03, the loops come in an order set for each song. Each kind of programme h
 
 On CH 12 and CH 09 the loops also come in a set order, but more quietly. On CH 12, long and short loops come in a tidy order, and the hold music goes round the same stretch many times. On CH 09, a long loop just comes now and then.
 
-On CH 06, CH 02 and CH 62, and in 夢の中で思い出せない歌, the loops usually come by chance. Now and then a song has its long loops in a set order. How much of this there is can be changed with 筋書き on [GLO](#glo).
+On CH 06, CH 02 and CH 62, and in 夢の中で思い出せない歌, the loops usually come by chance. Now and then a song has its long loops in a set order. How much of this there is can be changed with 筋書き on [SEQ](#seq).
 
 The picture follows the music. It runs at the music's speed, and when a loop repeats bars, the picture goes back too (a line of noise runs up the screen). It darkens when a song ends, and slips sideways when the tape catches.
 
@@ -276,7 +276,7 @@ A row of small dots shows which of the 8 pages is open.
 
 The pages' values (except GLO's) are kept only by SAVE. Otherwise each power-on starts with the defaults. The values apply to every channel.
 
-Sound values act at once and smoothly. ループ (loops), 刻み (chops) and 断片 (fragments) act from the next loop, and 遅さ (slowness) from the next bar.
+Sound values act at once and smoothly. ループ (loops) and 断片 (fragments) act from the next loop, 筋書き (the plot) from the next song, and 遅さ (slowness) from the next bar.
 
 Most values also show in the picture, mostly as you raise them above the default. Each page below says how, after its table.
 
@@ -321,14 +321,16 @@ In the picture, 響き leaves a trail to the right. Raise 遠さ for fog, lower 
 
 ### SEQ
 
-SEQ 流れ (flow) sets how often loops, chops and fragments from [What the set does by itself](#6-what-the-set-does-by-itself) happen, and the slowness.
+SEQ 流れ (flow) sets how often loops and fragments from [What the set does by itself](#6-what-the-set-does-by-itself) happen, 筋書き (how the loops are ordered), and the slowness.
 
 | Knob | Name | What it does |
 | --- | --- | --- |
-| K1 | ループ (loop) | How often loops happen. |
-| K2 | 刻み (chop) | How often chops happen. |
+| K1 | ループ (loop) | How often loops happen. Chops come more or less often along with it. |
+| K2 | 筋書き (the plot) | How much the loops come in an order set for each song. |
 | K3 | 断片 (fragment) | How often fragments happen. |
 | K4 | 遅さ (slowness) | The playing speed, within about ±20 %. |
+
+At 筋書き's default mark, each channel and kind of programme has its own measure. Lower, fewer songs have their loops in a set order; at 0 the loops come by chance in every song. Higher, more songs do; at the top every song does.
 
 ### ARP
 
@@ -390,9 +392,8 @@ GLO is the page of settings.
 | K1 | ひとりでに (by itself) | しない (never) / 1 to 8 | 4 |
 | K2 | 気まぐれ (whim) | しない / 1 to 8 | 4 |
 | K3 | 明かり (lights) | しない / 1 to 8 | 4 |
-| K4 | 筋書き (the plot) | しない / 1 to 8 | 4 |
 
-On screen, 0 shows as しない. Otherwise a row of 8 notches rising from left to right is lit up to the setting, with a small mark under the default.
+On screen, 0 shows as しない. Otherwise a row of 8 notches rising from left to right is lit up to the setting, with a small mark under the default. K4 has nothing here.
 
 These settings are kept when the GLO page closes, with no need for SAVE, and they stay after you switch off. Holding SAVE makes them all start at their starting values from the next power-on (see [SAVE](#10-save)).
 
@@ -416,10 +417,6 @@ It doesn't begin until 20 seconds after you last touched anything, and it stops 
 - CH 09: slowly brightens and slowly fades.
 - CH 12: blinks evenly for a while.
 - CH 62: rarely, faintly, for long.
-
-**筋書き.** How often the loops come in an order set for each song (see [What the set does by itself](#6-what-the-set-does-by-itself)). At 4, each channel and kind of programme has its own measure. It takes effect from the next song.
-
-Lower, fewer songs have their loops in a set order; at しない the loops come by chance in every song. Higher, more songs do; at 8 every song does.
 
 Above the settings, 負荷 (load) shows how hard the set is working. You can ignore it.
 
