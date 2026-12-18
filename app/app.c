@@ -199,6 +199,8 @@ static struct {
     uint8_t rec_wait;                            /* REC down: a catch on its release (from when it went down), the
                                                   * section forgotten once held */
     uint32_t rec_at;
+    uint32_t rec_shown;                          /* REC let go (a catch): its mark shown a moment from then, however
+                                                  * short what it takes */
     uint32_t ec_at, ec_until;                    /* OCT: the eye-catch's card, from, till */
     int ec_kind;                                 /* (which card: never the last one again) */
 } ui;
@@ -539,6 +541,7 @@ static void input(uint32_t now)
     }
     if (ui.rec_wait && !(b >> B_REC & 1u)) {     /* released before */
         ui.rec_wait = 0;
+        ui.rec_shown = now;
         nc_rec_catch();
     }
     if (down & ((1u << B_OCTDN) | (1u << B_OCTUP))) {   /* the octaves: OCT+ a channel and a programme by chance,
@@ -1102,15 +1105,17 @@ static void draw(uint32_t now)
                 jp(wd, 14, y, 0x6dff8au, 256);
             }
         }
-        if (band == 0 && (nc_held == 1 || nc_held == 2)) {   /* REC: being caught, as a deck shows it recording (top
-                                                  * left, white, its dot red, blinking; under the programme's name
-                                                  * while that shows) */
+        if (band == 0 && (nc_held == 1 || nc_held == 2 || (ui.rec_shown && now - ui.rec_shown < 800u))) {   /* REC:
+                                                  * being caught (and a moment from its letting go, however short
+                                                  * what it takes), as a deck shows it recording (top left, white,
+                                                  * its dot red, blinking; under the programme's name while that
+                                                  * shows) */
             static const uint8_t DOT[11] = {2, 4, 4, 5, 5, 5, 5, 5, 4, 4, 2};   /* (a disc: half widths, row by row) */
             int kd = nc_kind(ui.ch, ui.prog);
             int32_t ry = prog_on_screen(now) ? (now < ui.saved_until ? 80 : 62) :
                          kd == 31 ? 62 : kd == 33 ? 46 : 26, x, k;   /* (the waltz's sign, the cameras' CAM1: under
                                                   * them) */
-            if (now % 1000u < 650u)
+            if (now % 1000u < 650u || now - ui.rec_shown < 800u)
                 for (k = 0; k < 11; k++) {
                     hspan(20 - DOT[k], 20 + DOT[k] + 1, ry - 14 + k, 0x000000u, 154);
                     hspan(19 - DOT[k], 19 + DOT[k], ry - 15 + k, 0xff3030u, 256);
@@ -1542,7 +1547,7 @@ void app_frame(void)
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-static uint32_t lingers0, loops0, notes0;
+static uint32_t lingers0, loops0, notes0, passes0;
 int app_expect(const char *what, int *got)
 {
     if (!strcmp(what, "ch"))
@@ -1633,6 +1638,8 @@ int app_expect(const char *what, int *got)
         *got = (int)nc_rs_ms;
     else if (!strcmp(what, "passes"))            /* passes played again (loops', chops'), since boot */
         *got = (int)nc_pass_again;
+    else if (!strcmp(what, "passes_new"))        /* since the last "mark" */
+        *got = (int)(nc_pass_again - passes0);
     else if (!strcmp(what, "pic_backs"))         /* the picture gone back with a loop, since boot */
         *got = (int)pc.backs;
     else if (!strcmp(what, "look_ga"))           /* the last frame's look: the trail (of 256) */
@@ -1726,6 +1733,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         lingers0 = nc_lingers;
         loops0 = nc_loops;
         notes0 = nc_notes;
+        passes0 = nc_pass_again;
         host_peak = host_sq = 0.0;
         host_samples = 0;
         lt_max = 0;
@@ -1742,6 +1750,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         for (i = 0; i < 4; i++)
             ui.s[i] = s[i];
         nc_state(s);
+        return 1;
+    }
+    if (!strcmp(cmd, "reclot")) {                /* reclot U: REC's lot fixed at U percent (-1: drawn again) */
+        nc_rec_lot = a ? atoi(a) : -1;
         return 1;
     }
     if (!strcmp(cmd, "param")) {                 /* param N V: page setting N to V percent */

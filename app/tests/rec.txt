@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
-# REC tapped: from when it went down, REC's section, caught until REC goes down again (however short: a stammer) or,
-# left, for at most four bars; then played over at once, about six times (1.5 s in all at the least, 20 s at the
-# most). REC again as it plays over: the song again at once (the section kept). REC lit while the section is kept, the
-# screen's mark while it is caught; the picture goes back with it. The set's own loops after play the section; REC
-# held forgets it at once (its loop's pass playing the last), held again with nothing kept does nothing. In the snow
+# REC tapped: from when it went down, whatever plays (the song, a loop, REC's own again), REC's section, as much as a
+# lot says (mostly short: a stammer, half a beat, a beat; now and then two beats, a bar, two; 7 s at the most), then
+# played over at once, about six times (1.5 s in all at the least, 20 s at the most). Held down longer than the
+# section: played over from its letting go. Tapped again, as it is caught or plays over: a new section from there.
+# From a loop: no further than the loop is queued (halved). REC lit while the section is kept, the screen's mark while
+# it is caught and a moment after each tap. The set's own loops after play the section; REC held forgets it at once
+# (as it is caught or plays over: the song again at once), held again with nothing kept does nothing. In the snow
 # after a channel change it waits for the next bar it can; a channel changed forgets the section. A section kept does
 # not hold the change by itself: it comes (set as often as it can) and forgets it. (Until then, set not to change by
-# itself)
+# itself; the lot fixed (reclot) where it matters)
 wait 500
 tap GLO
 turn K1 -20 12
@@ -16,38 +18,68 @@ wait 50
 expect autozap 0
 expect held 0
 expect lit_rec 0
+# a stammer: a thirty-second here (85 ms), played over for a second and a half
+reclot 0
 mark
 tap REC
 wait 50
+expect held >1
+expect lit_rec 1
+expect loops_new 1
+wait 3000
+expect held 3
+expect lit_rec 1
+expect rs_ms >79
+expect rs_ms <301
+expect passes_new >14
+expect passes_new <20
+expect busy 0
+# held down longer than the stammer: played over from its letting go, nothing at once more than a pass
+mark
+press REC
+wait 450
+release REC
+wait 2
+expect passes_new <2
+wait 3000
+expect held 3
+expect passes_new >14
+expect busy 0
+# a bar, tapped again as it plays over: a new section from there (taken from its playing over)
+reclot 90
+tap REC
+wait 50
 expect held 2
-expect lit_rec 1
-expect loops_new 1
-expect passes 0
-wait 3000
-tap REC
-wait 50
+wait 4000
 expect held 3
-expect lit_rec 1
-expect passes 1
-wait 20000
-expect passes 5
-expect busy 0
-expect pic_backs >4
-expect loops_new 1
-expect rs_plays 0
-# a stammer: REC twice at once, a fifth of a second played over for a second and a half
+expect busy 1
+expect rs_ms >2700
+expect rs_ms <2760
+reclot 0
 tap REC
-wait 100
-tap REC
-wait 50
+wait 500
 expect held 3
+expect rs_ms <301
 wait 3000
-expect passes >10
-expect passes <16
 expect busy 0
-# held as it is caught: its down ends the section, the hold forgets it, and the song goes on at once
+# two bars, tapped again as it is caught: a new section from there
+reclot 99
 tap REC
-wait 3000
+wait 1000
+expect held 2
+reclot 40
+tap REC
+wait 1500
+expect held 3
+expect rs_ms >330
+expect rs_ms <350
+wait 4000
+expect busy 0
+# held as it plays over: the song again at once, the section forgotten
+reclot 90
+tap REC
+wait 4000
+expect busy 1
 press REC
 wait 800
 expect held 0
@@ -59,44 +91,17 @@ mark
 wait 5000
 expect busy 0
 expect notes_new >5
-# REC again as it plays over: the song again at once, no pass more
+# by lot: 7 s at the most; the set's own loops after play it
+reclot -1
 tap REC
-wait 4000
-tap REC
-wait 3000
-expect passes >12
-tap REC
-wait 200
-expect busy 0
+wait 9000
 expect held 3
-mark
-wait 10000
-expect notes_new >10
-# left: four bars (here 10.9 s), then played over once more
-tap REC
-wait 16000
-expect held 3
-expect lit_rec 1
-expect rs_ms >10700
-expect rs_ms <11100
-expect busy 1
-wait 8000
-expect busy 0
-# pressed again just before the four bars end (the second time round queued already): it ends there, played over
-tap REC
-wait 10400
-tap REC
-wait 50
-expect held 3
-expect rs_ms >10000
-expect rs_ms <10700
-wait 5000
-expect busy 1
+expect rs_ms >79
+expect rs_ms <7001
 wait 200000
 expect held 3
 expect lit_rec 1
 expect rs_plays >0
-expect passes >6
 press REC
 wait 800
 expect held 0

@@ -73,6 +73,9 @@ extern volatile uint8_t nc_held;         /* REC: 0 no section, 1 waiting for a b
                                           * section kept */
 extern volatile uint32_t nc_rs_plays;    /* loops of the set's own played with REC's section, since boot */
 extern volatile uint32_t nc_rs_ms;       /* REC's section kept: its length (ms; 0: none kept yet) */
+#if defined PLAT_HOST
+extern int nc_rec_lot;                   /* (a test: REC's lot, fixed, percent; -1: drawn) */
+#endif
 extern volatile uint8_t nc_static;       /* the static between channels is on */
 extern volatile uint32_t nc_lingers;     /* fragments caught since boot */
 extern volatile uint32_t nc_offbeats;    /* fragments planned off the beat, since boot */
