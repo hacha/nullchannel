@@ -59,7 +59,7 @@ The controls keep the same habits everywhere.
 - **HOME clears whatever is drawn over the picture. If nothing is drawn over it, HOME shows the programme and the channel.**
 - **No button needs to be held with another.**
 - **MASTER is the volume.** There is no volume in the settings.
-- **The screen is in Japanese.** To add small English lines under the words, open GLO and turn K4 (英語) to the right (see [GLO](#glo)).
+- **The screen is in Japanese.** To add small English to the words, open GLO and turn K4 (英語) to the right (see [GLO](#glo)).
 
 ### Your first five minutes
 
@@ -273,7 +273,7 @@ The small mark on a bar shows where that value starts (its default). Turn the va
 
 A page closes when you press the same button again, press HOME, or leave it untouched for 8 seconds. While a page is open, the set doesn't change channel by itself.
 
-A row of small dots shows which of the 8 pages is open.
+A row of 8 small bars shows which page is open: its bar is bright and tall.
 
 The pages' values (except GLO's) are kept only by SAVE. Otherwise each power-on starts with the defaults. The values apply to every channel.
 
@@ -399,7 +399,7 @@ GLO is the page of settings.
 
 On screen, 0 shows as しない. Otherwise a row of 8 notches rising from left to right is lit up to the setting, with a small mark under the default.
 
-Set to する, 英語 (K4) puts a small line of English under the Japanese words: the page titles, the knob names, the programme's name and a few notices. Set to しない, the screen is in Japanese only. The eye-catch, the karaoke words, commercials, the weather and the words inside the pictures always stay in Japanese.
+Set to する, 英語 (K4) puts small English under or beside the Japanese words: the page titles, the knob names, the programme's name and a few notices. Set to しない, the screen is in Japanese only. The eye-catch, the karaoke words, commercials, the weather and the words inside the pictures always stay in Japanese.
 
 These settings are kept when the GLO page closes, with no need for SAVE, and they stay after you switch off. Holding SAVE makes them all start at their starting values from the next power-on (see [SAVE](#10-save)).
 
@@ -432,7 +432,7 @@ Above the settings, 負荷 (load) shows how hard the set is working. You can ign
 
 REC catches a stretch of the music that is playing, and keeps it.
 
-Press it, and from that moment it catches a stretch of whatever is playing: the song, a loop, or REC's own repeat. How long is left to chance: mostly short (a stutter, half a beat, a beat), now and then two beats, a bar or two, at most about 7 seconds. ● REC shows in the top left of the screen for a moment at each press.
+Press it, and from that moment it catches a stretch of whatever is playing: the song, a loop, or REC's own repeat. How long is left to chance: mostly short (a stutter, half a beat, a beat), now and then two beats, a bar or two, at most about 7 seconds. ● REC shows in the top left of the screen for a moment each time it catches.
 
 As soon as the stretch ends, it is played over about six times, then the song comes back. A very short stretch stutters for a second and a half or so in all, and a long one repeats for about 20 seconds at most. Press REC again while it is played over, and a new stretch is caught from the repeat.
 
@@ -470,7 +470,7 @@ SAVE does two things, depending on how you press it.
 
 ![The screen after saving: 保存しました under the programme's number](img/screen-saved.png "保存しました")
 
-**Hold for 0.7 seconds.** What was kept is cleared at that moment (保存を消しました, "the save was cleared", shows, and SAVE lights for a moment). The next power-on starts at CH 03, programme 1.
+**Hold for 0.7 seconds.** What was kept is cleared at that moment (保存を消しました (save cleared) shows, and SAVE lights for a moment). The next power-on starts at CH 03, programme 1.
 
 GLO's settings too start at their starting values from the next power-on. Until then they stay as they are.
 

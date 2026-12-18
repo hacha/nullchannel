@@ -16,6 +16,6 @@ NULL CHANNEL は、M-VAVE FM-1 を深夜につけっぱなしのテレビにし�
 - FM-1 を USB でつなぎ、Chrome か Edge から[インストール](../install/)します。
 - [マニュアル](../manual/ja/)では、チャンネルと番組、ひとりでに起きること、ページ、REC でつかまえること、OCT とアイキャッチ、SAVE を説明しています。
 - コマンドラインのインストーラーを使うなら、[{{PKG}} をダウンロード](../firmware/{{PKG}})して、ソースの中で `python3 base/tools/fm1_install.py {{PKG}}` を実行します。
-- [ソース](https://github.com/hacha/nullchannel)は GPL-3.0-only です。fm1-base（MPL-2.0）と felucca-bsp の上に作られていて、どちらも Hügelton Instruments の Leo Kuroshita による Felucca に由来します。プレートリバーブは Charles Vestal による AMB-1（MPL-2.0）に由来します。書体は Barlow Semi Condensed と Terminus、日本語の文字は Noto Sans JP から描いたものです（いずれも SIL Open Font License 1.1）。
+- [ソース](https://github.com/hacha/nullchannel)は GPL-3.0-only です。fm1-base（MPL-2.0）と felucca-bsp の上に作られていて、どちらも Hügelton Instruments の Leo Kuroshita による Felucca に由来します。プレートリバーブは Charles Vestal による AMB-1（MPL-2.0）に由来します。書体は Barlow Semi Condensed と Terminus、日本語の文字と英語の添え書きは Noto Sans JP から描いたものです（いずれも SIL Open Font License 1.1）。
 
 M-VAVE と FM-1 はそれぞれの所有者の商標です。NULL CHANNEL は M-VAVE とは関係ありません。

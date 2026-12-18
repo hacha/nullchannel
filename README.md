@@ -10,7 +10,8 @@ each with its own world, and thirty programmes on each, at five hours: the usual
 and the rerun after it. The channels and programmes change by themselves if you leave it alone. Everything you hear is
 made on the device; no recordings are used. You never need to play the keys (pressing one leaves a mark on the
 picture). REC catches a moment of the music and repeats it, OCT jumps somewhere by chance with an eye-catch, eight
-pages along the bottom shape the sound and the picture, and SAVE keeps the state. The manual:
+pages along the bottom shape the sound and the picture, and SAVE keeps the state. The screen is in Japanese; GLO's K4
+(英語) adds a small line of English under the words. The manual:
 [app/docs/MANUAL.md](app/docs/MANUAL.md) (日本語: [app/docs/MANUAL.ja.md](app/docs/MANUAL.ja.md)); as a web page:
 `./site.sh --preview`.
 

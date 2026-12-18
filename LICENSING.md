@@ -18,7 +18,7 @@ MPL-2.0 is file-level: the MPL files stay MPL-2.0 (changes to them too) and may 
 | What | Licence | Where |
 | --- | --- | --- |
 | Fonts: Barlow Semi Condensed (The Barlow Project Authors), Terminus (Dimitar Toshkov Zhekov), built into the firmware | SIL OFL 1.1 | `base/assets/fonts/`, with their licences |
-| Noto Sans JP (Adobe, with Reserved Font Name 'Source'): the Japanese lines on the screen, drawn from it once by `tools/gen_jp.py` into bitmaps in `app/jp_text.h`; the font itself is not in this tree | SIL OFL 1.1 | `assets/NotoSansJP-OFL.txt` |
+| Noto Sans JP (Adobe, with Reserved Font Name 'Source'): the Japanese lines on the screen and their English, drawn from it once by `tools/gen_jp.py` into bitmaps in `app/jp_text.h`; the font itself is not in this tree | SIL OFL 1.1 | `assets/NotoSansJP-OFL.txt` |
 | JieLi AC79 SDK: `uboot.boot`, `cfg_tool.bin`, `eq_cfg_hw.bin` are read from your SDK checkout at build time and placed in the package; no SDK files are in this tree | Apache-2.0 | <https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK> |
 
 ## Trademarks
