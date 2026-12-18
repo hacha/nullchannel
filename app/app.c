@@ -56,7 +56,7 @@ typedef struct {
     uint8_t tweak;                               /* how much it moves the pages' settings by itself: 0 never .. 8 */
     uint8_t form;                                /* (筋書き was here, 0 .. 8, until it went to SEQ's K2: read once, to
                                                   * carry it into a SAVE kept before; else unused) */
-    uint8_t lang;                                /* GLO's K4, 英語: the words on the screen in Japanese only (0), or
+    uint8_t lang;                                /* GLO's K4, English: the words on the screen in Japanese only (0), or
                                                   * with English under them (1) */
 } settings_t;
 static settings_t set;
@@ -1253,21 +1253,15 @@ static void draw(uint32_t now)
                 }
             }
             {                                    /* K4: English under the words, しない or する (its name in
-                                                  * English too always, to be found by one who reads no Japanese) */
+                                                  * English, to be found by one who reads no Japanese; in line with
+                                                  * the other columns) */
                 uint32_t vc = ui.page_row == 3 ? 0xffffffu : 0xb9a4ffu;
                 int wd = set.lang ? JP_G_ON : JP_G_OFF;
                 rect(180, 196, 1, 36, 0x3a2f4fu, 256);
-                if (set.lang) {                  /* (as the other columns) */
-                    jp_mid(JP_G_LANG, 210, 205, 0xd9d2eau, 256);
-                    gl_mid(JP_G_LANG, 210, 217, 0x8f86a8u, 256);
-                    jp_mid(wd, 210, 228, vc, 256);
+                jp_mid(JP_G_LANG, 210, set.lang ? 205 : 210, 0xd9d2eau, 256);
+                jp_mid(wd, 210, set.lang ? 228 : 230, vc, 256);
+                if (set.lang)
                     gl_mid(wd, 210, 237, 0x8f86a8u, 256);
-                } else {                         /* (its name in line with the others, english under it, the value
-                                                  * a little lower) */
-                    jp_mid(JP_G_LANG, 210, 210, 0xd9d2eau, 256);
-                    gl_mid(JP_G_LANG, 210, 221, 0x8f86a8u, 256);
-                    jp_mid(wd, 210, 233, vc, 256);
-                }
             }
         }
         if (band == 0 && ui.msg_until && now < ui.msg_until)
