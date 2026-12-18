@@ -191,11 +191,10 @@ static void poly_fill(const int16_t (*p)[2], int n, int32_t dx, int32_t dy, shad
 
 /* the Japanese lines (jp_text.h, made by tools/gen_jp.py): each drawn with its alpha over what is there */
 #include "jp_text.h"
-static int32_t jp(int id, int32_t x, int32_t base, uint32_t c, int32_t a)   /* at a baseline, as text is set;
-                                                  * returns the end */
+static int32_t bits(const uint8_t *d, int32_t w, int32_t h, int32_t asc, int32_t x, int32_t base, uint32_t c,
+                    int32_t a)                   /* a line's bitmap (4-bit alpha) at a baseline; returns the end */
 {
-    int32_t w = JP[id].w, h = JP[id].h, y0 = base - JP[id].asc, i, j, bpr = (w + 1) / 2;
-    const uint8_t *d = JP_DATA + JP[id].off;
+    int32_t y0 = base - asc, i, j, bpr = (w + 1) / 2;
     if (y0 + h + cv_oy <= cv_y0 || y0 + cv_oy >= cv_y1)
         return x + w;
     for (j = 0; j < h; j++)
@@ -206,6 +205,35 @@ static int32_t jp(int id, int32_t x, int32_t base, uint32_t c, int32_t a)   /* a
                 pblend(x + i, y0 + j, c, (int32_t)v * a / 15);
         }
     return x + w;
+}
+static int32_t jp(int id, int32_t x, int32_t base, uint32_t c, int32_t a)   /* at a baseline, as text is set;
+                                                  * returns the end */
+{
+    return bits(JP_DATA + JP[id].off, JP[id].w, JP[id].h, JP[id].asc, x, base, c, a);
+}
+static int32_t gl_w(int id)                      /* a line's English gloss: its width (0: none) */
+{
+    return JP_GL[id] ? GL[JP_GL[id] - 1].w : 0;
+}
+static int32_t gl(int id, int32_t x, int32_t base, uint32_t c, int32_t a)   /* drawn (none: nothing); returns the
+                                                  * end */
+{
+    int g = JP_GL[id] - 1;
+    return g < 0 ? x : bits(GL_DATA + GL[g].off, GL[g].w, GL[g].h, GL[g].asc, x, base, c, a);
+}
+static int32_t gl_mid(int id, int32_t cx, int32_t base, uint32_t c, int32_t a)   /* centred on cx */
+{
+    return gl(id, cx - gl_w(id) / 2, base, c, a);
+}
+static int32_t gl_over(int id, int32_t x, int32_t base, uint32_t c)   /* over the picture: a dark rim round it, its
+                                                  * shadow below right (small letters on a bright picture) */
+{
+    gl(id, x - 1, base, 0x000000u, 90);
+    gl(id, x + 1, base, 0x000000u, 90);
+    gl(id, x, base - 1, 0x000000u, 90);
+    gl(id, x, base + 1, 0x000000u, 120);
+    gl(id, x + 1, base + 1, 0x000000u, 150);
+    return gl(id, x, base, c, 256);
 }
 static int32_t jp_mid(int id, int32_t cx, int32_t base, uint32_t c, int32_t a)   /* centred on cx */
 {

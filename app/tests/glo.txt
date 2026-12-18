@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 hacha
 # GLO opens the settings along the bottom, each none or 1..8: K1 how often it changes by itself, K2 how much it moves
-# the pages' settings, K3 how much the keys light; K4 nothing (筋書き is SEQ's K2 now); GLO again keeps them, across a
-# reboot; it closes alone
+# the pages' settings, K3 how much the keys light; K4 the words, Japanese or with English under them (right: with);
+# GLO again keeps them, across a reboot; it closes alone. GLO's settings kept before the language (NCH5): kept, the
+# words Japanese
 wait 500
 tap GLO
 wait 50
@@ -19,6 +20,7 @@ turn K4 3
 wait 50
 expect autozap 8
 expect lights 6
+expect lang 1
 expect form 4
 expect pv13 50
 shot glo.png
@@ -28,6 +30,7 @@ turn K4 -20
 wait 50
 expect autozap 0
 expect lights 0
+expect lang 0
 expect form 4
 shot glo_off.png
 tap GLO
@@ -41,3 +44,19 @@ expect form 4
 tap GLO
 wait 9000
 expect glo 0
+tap GLO
+turn K4 1
+tap GLO
+wait 50
+reboot
+wait 500
+expect lang 1
+expect autozap 0
+settings_nch5 2 6 3
+reboot
+wait 500
+expect autozap 2
+expect tweak 6
+expect lights 3
+expect lang 0
+expect nonfinite 0

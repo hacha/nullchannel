@@ -42,11 +42,12 @@ static int ch_turn(int ch, int32_t d)           /* the channel d along the dial 
 }
 
 /* -------------------------------------------------------------- settings --- */
-#define SET_MAGIC 0x4E434835u                    /* "NCH5" (NCH1 had a level: MASTER's, not the set's; NCH2 where a
+#define SET_MAGIC 0x4E434836u                    /* "NCH6" (NCH1 had a level: MASTER's, not the set's; NCH2 where a
                                                   * power-on started; NCH3 four steps, the lights on or off; NCH4 no
-                                                  * 筋書き) */
+                                                  * 筋書き; NCH5 no language, 8 bytes) */
 #define SET_MAGIC3 0x4E434833u
 #define SET_MAGIC4 0x4E434834u
+#define SET_MAGIC5 0x4E434835u
 #define GLO_MAX 8                                /* GLO's settings: 0 none, 1 .. 8 */
 typedef struct {
     uint32_t magic;
@@ -55,6 +56,8 @@ typedef struct {
     uint8_t tweak;                               /* how much it moves the pages' settings by itself: 0 never .. 8 */
     uint8_t form;                                /* (筋書き was here, 0 .. 8, until it went to SEQ's K2: read once, to
                                                   * carry it into a SAVE kept before; else unused) */
+    uint8_t lang;                                /* GLO's K4: the words on the screen in Japanese (0), or with English
+                                                  * under them (1) */
 } settings_t;
 static settings_t set;
 static void settings_defaults(void)
@@ -64,6 +67,7 @@ static void settings_defaults(void)
     set.lights = 4;
     set.tweak = 4;
     set.form = 4;
+    set.lang = 0;
 }
 
 /* the pages' settings: the engine's (FX, LFO, ENV, SEQ, ARP), then EDIT's, the picture's own (brightness, colour,
@@ -220,7 +224,8 @@ void app_init(void)
     int i;
     nc_init();
     saved_t sv;
-    int got = plat_store_load(OBJ_SETTINGS, &set, sizeof set) == (int)sizeof set;
+    int n = plat_store_load(OBJ_SETTINGS, &set, sizeof set), got = n == (int)sizeof set || n == 8;   /* (8: kept
+                                                  * before the language, NCH5 and before) */
     if (got && set.magic == SET_MAGIC3 && set.autozap <= 3u && set.lights <= 1u && set.tweak <= 3u) {   /* (kept as
                                                   * four steps: the same steps among eight) */
         set.magic = SET_MAGIC;
@@ -230,11 +235,15 @@ void app_init(void)
         set.magic = SET_MAGIC4;
     }
     if (got && set.magic == SET_MAGIC4) {        /* (no 筋書き then: as it starts) */
-        set.magic = SET_MAGIC;
+        set.magic = SET_MAGIC5;
         set.form = 4;
     }
+    if (got && n == 8 && set.magic == SET_MAGIC5) {   /* (no language then: Japanese) */
+        set.magic = SET_MAGIC;
+        set.lang = 0;
+    }
     if (!got || set.magic != SET_MAGIC || set.autozap > GLO_MAX || set.lights > GLO_MAX || set.tweak > GLO_MAX ||
-        set.form > GLO_MAX)
+        set.form > GLO_MAX || set.lang > 1u)
         settings_defaults();
     nc_snow(1);
     ui.ch = 0;
@@ -442,9 +451,15 @@ static void input(uint32_t now)
             ui.touched = now;
             if (ui.page == PG_GLO) {             /* GLO's settings, each under its knob: K1 how often it changes
                                                   * channel by itself, K2 how much the settings move by themselves,
-                                                  * K3 how much the keys light; K4 none */
+                                                  * K3 how much the keys light; K4 the words, Japanese or with
+                                                  * English under them (right: with, left: without) */
                 uint8_t *v = col == 0 ? &set.autozap : col == 1 ? &set.tweak : col == 2 ? &set.lights : 0;
-                if (v) {
+                if (col == 3) {
+                    if (set.lang != (d > 0)) {
+                        set.lang = (uint8_t)(d > 0);
+                        ui.set_dirty = 1;
+                    }
+                } else if (v) {
                     int n = (int)*v + (int)d;
                     *v = (uint8_t)(n < 0 ? 0 : n > GLO_MAX ? GLO_MAX : n);
                     ui.set_dirty = 1;
@@ -991,9 +1006,12 @@ static void draw(uint32_t now)
     p.door = nc_door;
     p.roll = nc_roll;
     p.osd_x = 0;                                 /* (the programme's line: where its name ends, while it shows) */
-    if (prog_on_screen(now))
-        p.osd_x = 15 + JP[JP_KIND_0 + nc_kind(ui.ch, ui.prog)].w +
-                  (nc_hour(ui.ch, ui.prog) == NC_RERUN ? JP[JP_RERUN].w : 0);
+    if (prog_on_screen(now)) {
+        int nm = JP_KIND_0 + nc_kind(ui.ch, ui.prog);
+        p.osd_x = 15 + JP[nm].w + (nc_hour(ui.ch, ui.prog) == NC_RERUN ? JP[JP_RERUN].w : 0);
+        if (set.lang && 15 + gl_w(nm) > p.osd_x)   /* (its English under it, wider) */
+            p.osd_x = 15 + gl_w(nm);
+    }
     {                                            /* (CH 03's karaoke: the song's bar, how far through it) */
         static uint32_t kb, kb_at, ks, kp, kp_at;   /* (each bar begun, the song's or a loop's again: its line from
                                                   * the left again. A bar is made a quarter second before it is
@@ -1096,12 +1114,18 @@ static void draw(uint32_t now)
                 x = jp(nm, 14, 44, 0x6dff8au, 256);
                 if (nc_hour(ui.ch, ui.prog) == NC_RERUN)
                     jp(JP_RERUN, x, 44, 0x6dff8au, 256);
+                if (set.lang) {                  /* (in English too: under it, smaller, fainter) */
+                    gl_over(nm, 14, 55, 0x6dff8au);
+                }
             }
-            if (now < ui.saved_until) {          /* SAVE: kept (or forgotten), under the name */
-                int32_t y = 62;
+            if (now < ui.saved_until) {          /* SAVE: kept (or forgotten), under the name (and its English) */
+                int32_t y = set.lang ? 74 : 62;
                 int wd = ui.saved_word == 2 ? JP_CLEARED : JP_SAVED;
-                jp(wd, 15, y + 1, 0x000000u, 154);
+                x = jp(wd, 15, y + 1, 0x000000u, 154);
                 jp(wd, 14, y, 0x6dff8au, 256);
+                if (set.lang) {                  /* (its English after it) */
+                    gl_over(wd, x + 4, y, 0x6dff8au);
+                }
             }
         }
         if (band == 0 && (nc_held == 1 || nc_held == 2 || (ui.rec_shown && now - ui.rec_shown < 800u))) {   /* REC:
@@ -1111,7 +1135,7 @@ static void draw(uint32_t now)
                                                   * shows) */
             static const uint8_t DOT[11] = {2, 4, 4, 5, 5, 5, 5, 5, 4, 4, 2};   /* (a disc: half widths, row by row) */
             int kd = nc_kind(ui.ch, ui.prog);
-            int32_t ry = prog_on_screen(now) ? (now < ui.saved_until ? 80 : 62) :
+            int32_t ry = prog_on_screen(now) ? (now < ui.saved_until ? 80 : 62) + (set.lang ? 12 : 0) :
                          kd == 31 ? 62 : kd == 33 ? 46 : 26, x, k;   /* (the waltz's sign, the cameras' CAM1: under
                                                   * them) */
             if (now % 1000u < 650u || now - ui.rec_shown < 800u)
@@ -1135,10 +1159,13 @@ static void draw(uint32_t now)
             jp(JP_PLAY, 30, 222, 0xffffffu, 256);
         }
         if (band == 1 && now < ui.bar_until) {   /* MASTER: 音量 and its bar (above a page, if one is open) */
-            int32_t i, n = (int32_t)(ui.bar_v * 16.0f + 0.5f), y = ui.page >= 0 ? 158 : 216,
+            int32_t i, n = (int32_t)(ui.bar_v * 16.0f + 0.5f), y = ui.page >= 0 ? (set.lang ? 150 : 158) : 216,
                     x = 14 + JP[JP_VOL].w + 8;
             jp(JP_VOL, 15, y + 1, 0x000000u, 154);
             jp(JP_VOL, 14, y, 0x6dff8au, 256);
+            if (set.lang) {                      /* (its English under it) */
+                gl_over(JP_VOL, 14, y + 11, 0x6dff8au);
+            }
             for (i = 0; i < 16; i++) {
                 rect(x + i * 10 + 1, y - 10 + 1, 7, 10, 0x000000u, i < n ? 120 : 0);
                 rect(x + i * 10, y - 10, 7, 10, 0x6dff8au, i < n ? 256 : 46);
@@ -1152,6 +1179,8 @@ static void draw(uint32_t now)
             rect(0, 168, 240, 72, 0x080410u, 225);
             hspan(0, 240, 168, 0xb9a4ffu, 120);
             jp_shadow(NAME[ui.page], 8, 186, 0xb9a4ffu);
+            if (set.lang)                        /* (its English after it) */
+                gl(NAME[ui.page], 8 + JP[NAME[ui.page]].w + 6, 186, 0x8f86a8u, 256);
             for (p = 0; p < NPAGE; p++)          /* the pages, a bar each (this one bright and tall) */
                 if (p == ui.page)
                     rect(193 + p * 6, 186, 3, 7, 0xffffffu, 256);
@@ -1173,7 +1202,9 @@ static void draw(uint32_t now)
                 uint32_t vc = col == ui.page_row ? 0xffffffu : 0xb9a4ffu;
                 if (col)
                     rect(col * 60, 196, 1, 36, 0x3a2f4fu, 256);
-                jp_mid(LABEL[id], cx, 210, 0xd9d2eau, 256);
+                jp_mid(LABEL[id], cx, set.lang ? 205 : 210, 0xd9d2eau, 256);
+                if (set.lang)                    /* (its English under it) */
+                    gl_mid(LABEL[id], cx, 217, 0x8f86a8u, 256);
                 rect(cx - 22, 226, 44, 4, 0x3a2f4fu, 256);
                 rect(cx - 22, 226, w, 4, vc, 256);
                 rect(cx - 22 + (int32_t)(pv_def(id) * 44.0f + 0.5f), 223, 1, 10, 0x8f86a8u, 256);
@@ -1196,24 +1227,43 @@ static void draw(uint32_t now)
                     t[n++] = i < 3u ? ' ' : 0;
                 }
                 jp(JP_G_LOAD, 120, 184, 0x8f86a8u, 256);
+                if (set.lang)                    /* (its English before it) */
+                    gl(JP_G_LOAD, 116 - gl_w(JP_G_LOAD), 184, 0x6a6284u, 256);
                 cv_text(142, 174, &FONT_T, t, RGB(143, 134, 168));
             }
-            for (col = 0; col < 3; col++) {      /* (K4's column empty) */
+            for (col = 0; col < 3; col++) {
                 int32_t cx = 30 + col * 60;
                 uint32_t vc = col == ui.page_row ? 0xffffffu : 0xb9a4ffu;
                 if (col)
                     rect(col * 60, 196, 1, 36, 0x3a2f4fu, 256);
-                jp_mid(LABEL[col], cx, 210, 0xd9d2eau, 256);   /* its name; none, or a notch bar rising, 1 .. 8
-                                                  * (a mark under where it starts) */
-                if (!val[col])
-                    jp_mid(JP_G_OFF, cx, 230, vc, 256);
-                else {
+                jp_mid(LABEL[col], cx, set.lang ? 205 : 210, 0xd9d2eau, 256);   /* its name; none, or a notch bar
+                                                  * rising, 1 .. 8 (a mark under where it starts) */
+                if (set.lang)
+                    gl_mid(LABEL[col], cx, 217, 0x8f86a8u, 256);
+                if (!val[col]) {
+                    jp_mid(JP_G_OFF, cx, set.lang ? 228 : 230, vc, 256);
+                    if (set.lang)
+                        gl_mid(JP_G_OFF, cx, 237, 0x8f86a8u, 256);
+                } else {
                     int32_t i;
                     for (i = 0; i < GLO_MAX; i++)
                         rect(cx - 19 + i * 5, 227 - i, 4, 3 + i, i < val[col] ? vc : 0x3a2f4fu, 256);
                     if (def[col])
                         rect(cx - 19 + (def[col] - 1) * 5 + 1, 232, 2, 2, 0x8f86a8u, 256);
                 }
+            }
+            {                                    /* K4: the words: Japanese, or with English (its name in both
+                                                  * always, to be found by one who reads no Japanese) */
+                uint32_t vc = ui.page_row == 3 ? 0xffffffu : 0xb9a4ffu;
+                int32_t y = set.lang ? 205 : 210;   /* (in line with the other names) */
+                rect(180, 196, 1, 36, 0x3a2f4fu, 256);
+                jp_mid(JP_G_LANG, 210, y, 0xd9d2eau, 256);
+                gl_mid(JP_G_LANG, 210, y + (set.lang ? 12 : 11), 0x8f86a8u, 256);
+                if (set.lang) {
+                    jp_mid(JP_G_JA_EN, 210, 228, vc, 256);
+                    gl_mid(JP_G_JA_EN, 210, 237, vc, 256);
+                } else
+                    jp_mid(JP_G_JA, 210, 233, vc, 256);
             }
         }
         if (band == 0 && ui.msg_until && now < ui.msg_until)
@@ -1581,6 +1631,8 @@ int app_expect(const char *what, int *got)
         *got = lt_max;
     else if (!strcmp(what, "autozap"))
         *got = set.autozap;
+    else if (!strcmp(what, "lang"))              /* GLO's K4: English under the words (1) */
+        *got = set.lang;
     else if (!strcmp(what, "tweak"))
         *got = set.tweak;
     else if (!strcmp(what, "form"))              /* SEQ's 筋書き, in eighths (4 where it starts) */
@@ -1765,6 +1817,17 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         if (id < NC_NPARAM)
             nc_param(id, ui.pv[id]);
         return 1;
+    }
+    if (!strcmp(cmd, "settings_nch5")) {         /* settings_nch5 A T L: (a test) GLO's settings kept as before the
+                                                  * language ("NCH5", 8 bytes): how often, how much, the lights */
+        settings_t s5;
+        memset(&s5, 0, sizeof s5);
+        s5.magic = SET_MAGIC5;
+        s5.autozap = (uint8_t)atoi(a);
+        s5.tweak = (uint8_t)atoi(b);
+        s5.lights = (uint8_t)atoi(c);
+        s5.form = 4;
+        return plat_store_save(OBJ_SETTINGS, &s5, 8u) == 0;
     }
     if (!strcmp(cmd, "saved_ncs3") || !strcmp(cmd, "saved_ncs4")) {   /* saved_ncs3 P: (a test) the set kept as
                                                   * when the programmes were numbered five kinds an hour, a sixth's

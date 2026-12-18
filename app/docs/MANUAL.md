@@ -59,6 +59,7 @@ The controls keep the same habits everywhere.
 - **HOME clears whatever is drawn over the picture. If nothing is drawn over it, HOME shows the programme and the channel.**
 - **No button needs to be held with another.**
 - **MASTER is the volume.** There is no volume in the settings.
+- **The screen is in Japanese.** To add small English lines under the words, open GLO and turn K4 to the right (see [GLO](#glo)).
 
 ### Your first five minutes
 
@@ -165,67 +166,67 @@ Some pictures answer the sound. Bells sparkle, and the elevator (CH 09, programm
 
 **CH 02.** A big room that echoes.
 
-1. 合わせ鏡の画面 (A screen between two mirrors)
-2. ゴーストの出る夜景 (A night view with ghosts)
-3. アーチの奥の夕方 (The evening beyond the arches)
-4. 逆回しのこだま (The echo reversed)
-5. 隣りの部屋の番組 (The programme next door)
-6. 天窓の下のプール (The pool under the skylight)
+1. 合わせ鏡の画面 (screens in facing mirrors)
+2. ゴーストの出る夜景 (a night view with ghosts)
+3. アーチの奥の夕方 (evening beyond the arch)
+4. 逆回しのこだま (an echo played backwards)
+5. 隣りの部屋の番組 (the programme in the next room)
+6. 天窓の下のプール (the pool under the skylight)
 
 In the sixth, an old ballad echoes round a tiled indoor pool, and the water laps slowly. The water's light wavers on the walls, and at night only the lights under the water are on.
 
 **CH 03.** NULL CHANNEL's face, mostly slowed songs.
 
-1. ずっといる歌 (The song that stays)
-2. 水面とイルカ (Water and dolphins)
-3. 回る円盤 (The turning disc)
-4. 夜の高速道路 (The highway at night)
-5. 夢の中で思い出せない歌 (The song you can't recall in a dream)
-6. 歌詞だけが進むカラオケ (Karaoke where only the words go on)
+1. ずっといる歌 (the song that stays)
+2. 水面とイルカ (the surface and the dolphins)
+3. 回る円盤 (the turning disc)
+4. 夜の高速道路 (the motorway at night)
+5. 夢の中で思い出せない歌 (the song you can't recall in a dream)
+6. 歌詞だけが進むカラオケ (karaoke where only the words go on)
 
 In the sixth, a guide melody plays where the singer would be, and the words on the screen are coloured in, though no one sings them. The credits at the start of each song have no names in them.
 
 **CH 06.** Computer screens, and haze.
 
-1. もやの中の層 (Layers in the haze)
-2. 連なるダイアログ (Dialogs in a row)
-3. 雲のデスクトップ (A desktop of clouds)
-4. 誰も見ていないスクリーンセーバー (A screensaver no one watches)
-5. 終わらない読み込み (A loading that never ends)
-6. CD-ROMの中の島 (The island in a CD-ROM)
+1. もやの中の層 (layers in the haze)
+2. 連なるダイアログ (dialog boxes, one after another)
+3. 雲のデスクトップ (a desktop of clouds)
+4. 誰も見ていないスクリーンセーバー (a screensaver no one watches)
+5. 終わらない読み込み (loading, never done)
+6. CD-ROMの中の島 (the island inside the CD-ROM)
 
 In the sixth, an old computer's window shows a tropical island, and the arrow pointer moves from place to place on it, though nothing opens. At the broadcast's end, the window stops responding.
 
 **CH 09.** A shopping mall with no one in it.
 
-1. たどり着けない店 (The shop you never reach)
-2. 誰も乗らないエスカレーター (The escalator no one rides)
-3. 開かないエレベ (The elevator that won't open)
-4. 閉店後の駐車場の屋上 (The roof of the car park after closing)
-5. 噴水だけが動いている吹き抜け (An atrium where only the fountain moves)
-6. 閉店まぎわのワルツ (The waltz just before closing)
+1. たどり着けない店 (the shop you never reach)
+2. 誰も乗らないエスカレーター (the escalator no one rides)
+3. 開かないエレベ (the lift that won't open)
+4. 閉店後の駐車場の屋上 (the car park roof after closing)
+5. 噴水だけが動いている吹き抜け (an atrium where only the fountain moves)
+6. 閉店まぎわのワルツ (a waltz just before closing)
 
 In the sixth, a waltz telling the shoppers it is closing time plays from the ceiling's speakers, and over a shop with its shutter half down, a sign spells out its thanks for the day.
 
 **CH 12.** A company, an office.
 
-1. ありもしない会社 (A company that isn't there)
-2. 上がり続けるグラフ (The chart that keeps rising)
-3. 中身のないスライド (Slides with nothing in them)
-4. いつまでも続く電話の保留音 (A phone's hold music, forever)
-5. 誰も来ない受付の午後 (Reception, an afternoon no one comes)
-6. 防犯カメラに映る夜 (The night on the security cameras)
+1. ありもしない会社 (a company that isn't there)
+2. 上がり続けるグラフ (the graph that keeps rising)
+3. 中身のないスライド (slides with nothing on them)
+4. いつまでも続く電話の保留音 (hold music that goes on and on)
+5. 誰も来ない受付の午後 (afternoon at a reception no one visits)
+6. 防犯カメラに映る夜 (the night on the security camera)
 
 In the sixth, music plays to an empty building, and the security cameras' screen, split in four, shows the corridor, the lifts and the rest. Now and then a lift's doors open, but no one comes out.
 
 **CH 62.** Endings that don't end.
 
-1. 終わらない最後の和音 (The last chord that won't end)
-2. 水の底の合唱 (A choir under the water)
-3. 眠りかけのラジオ (A radio falling asleep)
-4. 止まりかけのオルゴール (A music box nearly stopping)
-5. エンドロールのあとの客席 (The seats after the end credits)
-6. 夜明けまえのプラネタリウム (The planetarium before dawn)
+1. 終わらない最後の和音 (the last chord, never ending)
+2. 水の底の合唱 (a choir under the water)
+3. 眠りかけのラジオ (a radio falling asleep)
+4. 止まりかけのオルゴール (a music box running down)
+5. エンドロールのあとの客席 (the seats after the credits)
+6. 夜明けまえのプラネタリウム (the planetarium before dawn)
 
 In the sixth, over the projector the stars turn slowly, and the light of dawn climbs the foot of the dome and falls back again. Morning never comes.
 
@@ -243,12 +244,12 @@ Without your touching anything, the set does the following. How often depends on
 - **Muffling.** A loop begins muffled, as if through a wall, and opens up.
 - **Songs ending.** After some minutes a song ends, and the next song of the same kind begins.
 
-On CH 03, the loops come in an order set for each song. Each kind of programme has its own order. Only 夢の中で思い出せない歌 (The song you can't recall in a dream) has none.
+On CH 03, the loops come in an order set for each song. Each kind of programme has its own order. Only 夢の中で思い出せない歌 (the song you can't recall in a dream) has none.
 
-- **ずっといる歌 (The song that stays).** Long loops come first, then a short loop and a stretch cut three beats at a time. Some songs end on a fine stutter.
-- **水面とイルカ (Water and dolphins).** A short loop comes between the long ones.
-- **回る円盤 (The turning disc).** It starts by repeating one bar over and over, like a skipping needle. It usually ends on a fine stutter.
-- **夜の高速道路 (The highway at night).** A long loop goes round many times. It never ends on a stutter.
+- **ずっといる歌 (the song that stays).** Long loops come first, then a short loop and a stretch cut three beats at a time. Some songs end on a fine stutter.
+- **水面とイルカ (the surface and the dolphins).** A short loop comes between the long ones.
+- **回る円盤 (the turning disc).** It starts by repeating one bar over and over, like a skipping needle. It usually ends on a fine stutter.
+- **夜の高速道路 (the motorway at night).** A long loop goes round many times. It never ends on a stutter.
 
 On CH 12 and CH 09 the loops also come in a set order, but more quietly. On CH 12, long and short loops come in a tidy order, and the hold music goes round the same stretch many times. On CH 09, a long loop just comes now and then.
 
@@ -276,7 +277,7 @@ A row of small dots shows which of the 8 pages is open.
 
 The pages' values (except GLO's) are kept only by SAVE. Otherwise each power-on starts with the defaults. The values apply to every channel.
 
-Sound values act at once and smoothly. ループ (loops) and 断片 (fragments) act from the next loop, 筋書き (the plot) from the next song, and 遅さ (slowness) from the next bar.
+Sound values act at once and smoothly. ループ (loop) and 断片 (fragments) act from the next loop, 筋書き (plot) from the next song, and 遅さ (slowness) from the next bar.
 
 Most values also show in the picture, mostly as you raise them above the default. Each page below says how, after its table.
 
@@ -287,22 +288,22 @@ FX 質感 (texture) is the texture of the tape.
 | Knob | Name | What it does |
 | --- | --- | --- |
 | K1 | ざらつき (grit) | Makes the sound coarser. It starts a little lo-fi. |
-| K2 | 歪み (drive) | Saturation, as if from tape. |
-| K3 | 狭さ (narrowness) | Cuts the lows and highs, like a cassette. |
+| K2 | 歪み (heat) | Saturation, as if from tape. |
+| K3 | 狭さ (narrow) | Cuts the lows and highs, like a cassette. |
 | K4 | ちり (dust) | Crackle and hiss. |
 
 In the picture, ざらつき gives fewer colours and bigger pixels, 歪み stronger colour, 狭さ makes colour smear sideways, and ちり scatters white specks.
 
 ### LFO
 
-LFO ゆれ (wavering) is the sound's wavering.
+LFO ゆれ (sway) is the sound's wavering.
 
 | Knob | Name | What it does |
 | --- | --- | --- |
 | K1 | 深さ (depth) | The slow wow. |
-| K2 | 細かさ (fineness) | The fast flutter. |
+| K2 | 細かさ (fine) | The fast flutter. |
 | K3 | うねり (swell) | The chorus on the chords (the electric piano and pad). They sound doubled and waver. |
-| K4 | 引っかかり (catch) | How often the tape catches (also at a loop's seam). |
+| K4 | 引っかかり (snag) | How often the tape catches (also at a loop's seam). |
 
 At its default mark, うねり is each programme's own amount; some have chorus and some have none. Turned down, the chorus thins, and at 0 it is gone. Turned up, it gets louder and its wavering deeper, and it also comes on in programmes that had none.
 
@@ -314,7 +315,7 @@ ENV 部屋 (room) is the room the sound is in.
 
 | Knob | Name | What it does |
 | --- | --- | --- |
-| K1 | 響き (reverb) | The reverb. |
+| K1 | 響き (echo) | The reverb. |
 | K2 | 遠さ (distance) | How far the sound is. The farther, the darker. |
 | K3 | 広がり (width) | How wide the sound is. At 0 it is mono. |
 | K4 | 霞 (haze) | The tape's hazy echo. |
@@ -328,8 +329,8 @@ SEQ 流れ (flow) sets how often loops and fragments from [What the set does by 
 | Knob | Name | What it does |
 | --- | --- | --- |
 | K1 | ループ (loop) | How often loops happen. Chops come more or less often along with it. |
-| K2 | 筋書き (the plot) | How much the loops come in an order set for each song. |
-| K3 | 断片 (fragment) | How often fragments happen. |
+| K2 | 筋書き (plot) | How much the loops come in an order set for each song. |
+| K3 | 断片 (fragments) | How often fragments happen. |
 | K4 | 遅さ (slowness) | The playing speed, within about ±20 %. |
 
 At 筋書き's default mark, each channel and kind of programme has its own measure. Lower, fewer songs have their loops in a set order; at 0 the loops come by chance in every song. Higher, more songs do; at the top every song does.
@@ -341,9 +342,9 @@ ARP こぼれ (spill) lets the bar's chord spill out as a broken chord.
 | Knob | Name | What it does |
 | --- | --- | --- |
 | K1 | こぼれ (spill) | How often the chord spills. It starts at 0: never. |
-| K2 | 速さ (speed) | How fast it spills, from one note a beat to very fast. |
+| K2 | 速さ (pace) | How fast it spills, from one note a beat to very fast. |
 | K3 | 高さ (height) | The register of the spilled notes. |
-| K4 | 余韻 (tail) | How long the notes ring. |
+| K4 | 余韻 (linger) | How long the notes ring. |
 
 The spilled notes use the programme's own instrument (electric piano, vibraphone, bells, marimba or music box, depending on the programme). They go up, down, or up and back.
 
@@ -355,7 +356,7 @@ EDIT 画面 (picture) changes only the picture. The sound doesn't change.
 
 | Knob | Name | What it does |
 | --- | --- | --- |
-| K1 | 明るさ (brightness) | The picture's brightness. |
+| K1 | 明るさ (light) | The picture's brightness. |
 | K2 | 色 (colour) | How strong the colour is. At 0 it is grey. |
 | K3 | よれ (skew) | The top edge of the picture bends sideways, as on a worn tape. It starts at 0. |
 | K4 | すじ (lines) | How deep the thin horizontal lines are. |
@@ -368,10 +369,10 @@ SEL 指あと (fingerprints) sets the marks a key leaves on the picture.
 
 | Knob | Name | What it does |
 | --- | --- | --- |
-| K1 | 濃さ (strength) | How strong the marks are. Even at 0 they show faintly. It starts in the middle. |
-| K2 | 速さ (speed) | How fast the moving marks move, from a quarter to four times. It starts in the middle. |
-| K3 | 音にも (on the sound too) | How much the marks touch the sound. At 0 the sound is not touched. It starts at about a third. |
-| K4 | 余韻 (tail) | How long a mark lingers after the key is let go, from a moment to about 3 seconds. It starts a little under half a second. |
+| K1 | 濃さ (ink) | How strong the marks are. Even at 0 they show faintly. It starts in the middle. |
+| K2 | 速さ (pace) | How fast the moving marks move, from a quarter to four times. It starts in the middle. |
+| K3 | 音にも (in the sound) | How much the marks touch the sound. At 0 the sound is not touched. It starts at about a third. |
+| K4 | 余韻 (linger) | How long a mark lingers after the key is let go, from a moment to about 3 seconds. It starts a little under half a second. |
 
 Every key you press puts one mark on the picture. There are many kinds, chosen by chance: a strip torn sideways, rows waving, red and blue apart, mosaic blocks, black and white, a coloured mist, the negative, and more. A mark is never the same kind as one of the last two, nor one already on screen.
 
@@ -387,15 +388,18 @@ With 音にも at 0, the sound is not touched at all. When no key is pressed, th
 
 GLO is the page of settings.
 
-![The GLO page open](img/screen-glo.png "GLO")
+![The GLO page open, with English](img/screen-glo-en.png "GLO")
 
 | Knob | Name | Choices | Default |
 | --- | --- | --- | --- |
 | K1 | ひとりでに (by itself) | しない (never) / 1 to 8 | 4 |
 | K2 | 気まぐれ (whim) | しない / 1 to 8 | 4 |
 | K3 | 明かり (lights) | しない / 1 to 8 | 4 |
+| K4 | ことば (language) | 日本語 / 日本語 + english | 日本語 |
 
-On screen, 0 shows as しない. Otherwise a row of 8 notches rising from left to right is lit up to the setting, with a small mark under the default. K4 has nothing here.
+On screen, 0 shows as しない. Otherwise a row of 8 notches rising from left to right is lit up to the setting, with a small mark under the default.
+
+Turned right, ことば (K4) puts a small line of English under the Japanese words: the page titles, the knob names, the programme's name and a few notices. Turned left, the screen is in Japanese only. The eye-catch, the karaoke words, commercials, the weather and the words inside the pictures always stay in Japanese.
 
 These settings are kept when the GLO page closes, with no need for SAVE, and they stay after you switch off. Holding SAVE makes them all start at their starting values from the next power-on (see [SAVE](#10-save)).
 
