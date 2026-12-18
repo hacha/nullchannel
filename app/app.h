@@ -6,7 +6,7 @@
 #include "plat.h"
 #include "nc.h"
 
-#define APP_NAME "NULLCHANNEL"
+#define APP_NAME "NULL CHANNEL"
 #define APP_SPLASH                       /* the platform's splash: none; the app draws its own */
 void app_splash(void);
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
