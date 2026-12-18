@@ -59,7 +59,7 @@ The controls keep the same habits everywhere.
 - **HOME clears whatever is drawn over the picture. If nothing is drawn over it, HOME shows the programme and the channel.**
 - **No button needs to be held with another.**
 - **MASTER is the volume.** There is no volume in the settings.
-- **The screen is in Japanese.** To add small English lines under the words, open GLO and turn K4 to the right (see [GLO](#glo)).
+- **The screen is in Japanese.** To add small English lines under the words, open GLO and turn K4 (英語, english) to the right (see [GLO](#glo)).
 
 ### Your first five minutes
 
@@ -395,11 +395,11 @@ GLO is the page of settings.
 | K1 | ひとりでに (by itself) | しない (never) / 1 to 8 | 4 |
 | K2 | 気まぐれ (whim) | しない / 1 to 8 | 4 |
 | K3 | 明かり (lights) | しない / 1 to 8 | 4 |
-| K4 | ことば (language) | 日本語 / 日本語 + english | 日本語 |
+| K4 | 英語 (english) | しない (never) / する (on) | しない |
 
 On screen, 0 shows as しない. Otherwise a row of 8 notches rising from left to right is lit up to the setting, with a small mark under the default.
 
-Turned right, ことば (K4) puts a small line of English under the Japanese words: the page titles, the knob names, the programme's name and a few notices. Turned left, the screen is in Japanese only. The eye-catch, the karaoke words, commercials, the weather and the words inside the pictures always stay in Japanese.
+Set to する, 英語 (K4) puts a small line of English under the Japanese words: the page titles, the knob names, the programme's name and a few notices. Set to しない, the screen is in Japanese only. The eye-catch, the karaoke words, commercials, the weather and the words inside the pictures always stay in Japanese.
 
 These settings are kept when the GLO page closes, with no need for SAVE, and they stay after you switch off. Holding SAVE makes them all start at their starting values from the next power-on (see [SAVE](#10-save)).
 

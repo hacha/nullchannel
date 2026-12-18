@@ -56,8 +56,8 @@ typedef struct {
     uint8_t tweak;                               /* how much it moves the pages' settings by itself: 0 never .. 8 */
     uint8_t form;                                /* (筋書き was here, 0 .. 8, until it went to SEQ's K2: read once, to
                                                   * carry it into a SAVE kept before; else unused) */
-    uint8_t lang;                                /* GLO's K4: the words on the screen in Japanese (0), or with English
-                                                  * under them (1) */
+    uint8_t lang;                                /* GLO's K4, 英語: the words on the screen in Japanese only (0), or
+                                                  * with English under them (1) */
 } settings_t;
 static settings_t set;
 static void settings_defaults(void)
@@ -451,8 +451,8 @@ static void input(uint32_t now)
             ui.touched = now;
             if (ui.page == PG_GLO) {             /* GLO's settings, each under its knob: K1 how often it changes
                                                   * channel by itself, K2 how much the settings move by themselves,
-                                                  * K3 how much the keys light; K4 the words, Japanese or with
-                                                  * English under them (right: with, left: without) */
+                                                  * K3 how much the keys light; K4 English under the words, or not
+                                                  * (right: する, left: しない) */
                 uint8_t *v = col == 0 ? &set.autozap : col == 1 ? &set.tweak : col == 2 ? &set.lights : 0;
                 if (col == 3) {
                     if (set.lang != (d > 0)) {
@@ -1252,18 +1252,22 @@ static void draw(uint32_t now)
                         rect(cx - 19 + (def[col] - 1) * 5 + 1, 232, 2, 2, 0x8f86a8u, 256);
                 }
             }
-            {                                    /* K4: the words: Japanese, or with English (its name in both
-                                                  * always, to be found by one who reads no Japanese) */
+            {                                    /* K4: English under the words, しない or する (its name in
+                                                  * English too always, to be found by one who reads no Japanese) */
                 uint32_t vc = ui.page_row == 3 ? 0xffffffu : 0xb9a4ffu;
-                int32_t y = set.lang ? 205 : 210;   /* (in line with the other names) */
+                int wd = set.lang ? JP_G_ON : JP_G_OFF;
                 rect(180, 196, 1, 36, 0x3a2f4fu, 256);
-                jp_mid(JP_G_LANG, 210, y, 0xd9d2eau, 256);
-                gl_mid(JP_G_LANG, 210, y + (set.lang ? 12 : 11), 0x8f86a8u, 256);
-                if (set.lang) {
-                    jp_mid(JP_G_JA_EN, 210, 228, vc, 256);
-                    gl_mid(JP_G_JA_EN, 210, 237, vc, 256);
-                } else
-                    jp_mid(JP_G_JA, 210, 233, vc, 256);
+                if (set.lang) {                  /* (as the other columns) */
+                    jp_mid(JP_G_LANG, 210, 205, 0xd9d2eau, 256);
+                    gl_mid(JP_G_LANG, 210, 217, 0x8f86a8u, 256);
+                    jp_mid(wd, 210, 228, vc, 256);
+                    gl_mid(wd, 210, 237, 0x8f86a8u, 256);
+                } else {                         /* (its name in line with the others, english under it, the value
+                                                  * a little lower) */
+                    jp_mid(JP_G_LANG, 210, 210, 0xd9d2eau, 256);
+                    gl_mid(JP_G_LANG, 210, 221, 0x8f86a8u, 256);
+                    jp_mid(wd, 210, 233, vc, 256);
+                }
             }
         }
         if (band == 0 && ui.msg_until && now < ui.msg_until)
