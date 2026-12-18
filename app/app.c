@@ -178,7 +178,8 @@ static struct {
                                                   * from when it does */
     uint32_t btn, keys;
     uint32_t osd_until, roll_until, bars_until, bar_until;
-    float kv[NE], bar_v;                         /* the knobs' own values, for their bar only */
+    float bar_v;                                 /* MASTER: the volume's bar, how far (0..1) */
+    int32_t vol_seen;                            /* MASTER as last shown (-1: not read yet) */
     uint32_t last_draw, frame;
     uint32_t boot_until;                         /* the set warming up: the snow and its name */
     int page, page_last;                         /* the page open along the bottom (-1: none); the last one */
@@ -236,10 +237,10 @@ void app_init(void)
     ui.ch = 0;
     ui.prog = 0;
     ui.on = 1;
+    ui.vol_seen = -1;
     for (i = 0; i < 4; i++)
         ui.s[i] = 0.4f;
     for (i = 0; i < NE; i++)
-        ui.kv[i] = 0.5f;
     ui.page = -1;
     for (i = 0; i < NPV; i++)
         ui.pv[i] = pv_def(i);
@@ -316,7 +317,7 @@ static int prog_on_screen(uint32_t now)          /* the programme's line (its nu
     return osd_on(now) && ui.osd_until - now > 1200u;
 }
 static int vcr_on(uint32_t now)                  /* the rerun: the tape deck's ▶ 再生 as a song starts (not over a
-                                                  * page or a knob's bar) */
+                                                  * page or MASTER's bar) */
 {
     return osd_on(now) && !nc_static && nc_hour(ui.ch, ui.prog) == NC_RERUN && ui.page < 0 && now >= ui.bar_until;
 }
@@ -343,9 +344,6 @@ static void knob(int k, int32_t d, uint32_t now)
         ui.s[i] = fm_clampf(ui.s[i] + (float)d * 0.012f * w, 0.0f, 1.0f);
     }
     nc_state(ui.s);
-    ui.kv[k] = fm_clampf(ui.kv[k] + (float)d * 0.02f, 0.0f, 1.0f);
-    ui.bar_v = ui.kv[k];
-    ui.bar_until = now + 1200u;
 }
 
 /* the pages: FX the record's grain, LFO its wavering, ENV the room, SEQ what is caught, ARP the chord spilled, EDIT
@@ -408,6 +406,18 @@ static void input(uint32_t now)
     int32_t d;
     ui.btn = b;
     ui.keys = k;
+    {   /* MASTER turned: the set's volume shown, a bar along the bottom, as a TV shows it (its noise, a step or two,
+         * not) */
+        int32_t m = (int32_t)plat_master();
+        if (ui.vol_seen < 0)
+            ui.vol_seen = m;
+        else if (m - ui.vol_seen >= 24 || ui.vol_seen - m >= 24) {
+            ui.vol_seen = m;
+            ui.bar_until = now + 1500u;
+        }
+        if (now < ui.bar_until)
+            ui.bar_v = fm_clampf((float)m / 4096.0f, 0.0f, 1.0f);
+    }
     if ((d = plat_enc(EN_ALGO)) != 0) {
         int ch = ch_turn(ui.ch, d);
         tune(ch, prog_on(ch, ui.ch, ui.prog), now);
@@ -471,7 +481,7 @@ static void input(uint32_t now)
                 page_open(i, now);
         }
     if (down & (1u << B_HOME)) {                 /* HOME: what is drawn over the picture, gone at once (the page, the
-                                                  * channel and the programme, a knob's bar, a word); the broadcast's
+                                                  * channel and the programme, MASTER's bar, a word); the broadcast's
                                                   * own (a commercial, the station's name, the test card) stays.
                                                   * Nothing there: the programme and the channel shown, a while */
         if (ui.page >= 0 || osd_on(now) || now < ui.bar_until || (ui.msg_until && now < ui.msg_until) ||
@@ -1075,10 +1085,15 @@ static void draw(uint32_t now)
             jp(JP_PLAY, 31, 223, 0x000000u, 154);
             jp(JP_PLAY, 30, 222, 0xffffffu, 256);
         }
-        if (band == 1 && now < ui.bar_until) {   /* a knob: a bar with no name */
-            int32_t i, n = (int32_t)(ui.bar_v * 16.0f + 0.5f);
-            for (i = 0; i < 16; i++)
-                rect(40 + i * 10, 206, 7, 10, 0x6dff8au, i < n ? 256 : 46);
+        if (band == 1 && now < ui.bar_until) {   /* MASTER: 音量 and its bar (above a page, if one is open) */
+            int32_t i, n = (int32_t)(ui.bar_v * 16.0f + 0.5f), y = ui.page >= 0 ? 158 : 216,
+                    x = 14 + JP[JP_VOL].w + 8;
+            jp(JP_VOL, 15, y + 1, 0x000000u, 154);
+            jp(JP_VOL, 14, y, 0x6dff8au, 256);
+            for (i = 0; i < 16; i++) {
+                rect(x + i * 10 + 1, y - 10 + 1, 7, 10, 0x000000u, i < n ? 120 : 0);
+                rect(x + i * 10, y - 10, 7, 10, 0x6dff8au, i < n ? 256 : 46);
+            }
         }
         if (ui.page >= 0) {                      /* a page along the bottom: its name, where it is among them, and
                                                   * its settings, each under its knob (K1..K4) */
@@ -1600,7 +1615,7 @@ int app_expect(const char *what, int *got)
         *got = vcr_on(plat_ms());
     else if (!strcmp(what, "osd"))               /* the channel's number shown */
         *got = plat_ms() < ui.osd_until && osd_on(plat_ms());
-    else if (!strcmp(what, "bar"))               /* a knob's bar shown */
+    else if (!strcmp(what, "bar"))               /* MASTER's bar shown */
         *got = plat_ms() < ui.bar_until;
     else if (!strcmp(what, "saved"))             /* SAVE's word shown */
         *got = plat_ms() < ui.saved_until;

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# MASTER turned: 音量 and its bar along the bottom (above a page, if one is open), for a moment; the pot's noise (a
+# step or two) shows nothing, nor does a power-on's reading. K1..K4 with no page open show no bar
+wait 3000
+expect bar 0
+master 2060
+wait 300
+expect bar 0
+master 3000
+wait 50
+expect bar 1
+wait 1600
+expect bar 0
+turn K3 6
+wait 50
+expect bar 0
+tap FX
+wait 50
+master 1000
+wait 50
+expect bar 1
+expect page 0
+tap HOME
+wait 50
+expect bar 0
+expect page -1
+expect nonfinite 0

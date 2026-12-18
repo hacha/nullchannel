@@ -87,9 +87,9 @@ Each time the programme changes, its name shows under the programme's number. Pr
 
 ![The screen when the programme has changed: the programme's name under its number, at the top left](img/screen-name.png "The programme's name")
 
-When you turn K1 to K4 with no page open, a short bar shows at the bottom of the screen.
+When you turn MASTER, 音量 (volume) and a green bar show along the bottom of the screen for a moment, like the volume display of an old TV. If a page is open, it shows just above the page.
 
-HOME clears everything drawn over the picture (the page, the number, the bar, a message) at once. When nothing is drawn over it, the programme and the channel show.
+HOME clears everything drawn over the picture (the page, the number, the volume bar, a message) at once. When nothing is drawn over it, the programme and the channel show.
 
 ---
 
@@ -97,7 +97,7 @@ HOME clears everything drawn over the picture (the page, the number, the bar, a 
 
 | Control | What it does |
 | --- | --- |
-| MASTER | The volume, as on the stock firmware. There is no volume in the settings. |
+| MASTER | The volume, as on the stock firmware. Turning it shows the volume on the screen for a moment. There is no volume in the settings. |
 | ALGORITHM | Turns the channel. Between channels there is a moment of snow (see [Channels and programmes](#5-channels-and-programmes)). |
 | PRESETS | Turns the programme within the channel. No snow. |
 | K1 to K4 | With no page open, something in the sound you can't see (see below). With a page open, that page's four values (see [Pages](#7-pages)). |
@@ -106,13 +106,13 @@ HOME clears everything drawn over the picture (the page, the number, the bar, a 
 | FX, LFO, ENV, SEQ, ARP, EDIT, SEL, GLO | Open a page along the bottom of the screen. The same button again closes it (see [Pages](#7-pages)). |
 | SELECT (the knob) | Turns through the pages. With none open, it opens the last one you used. |
 | SEL (the button) | Opens the page that sets the keys' marks (see [SEL](#sel)). Not the same as SELECT. |
-| HOME | Clears what is drawn over the picture at once: the open page, the number, a knob's bar, a message. When nothing is drawn over the picture, it shows the programme and the channel. What belongs to the broadcast itself (a commercial, the station ident, the test card, the eye-catch; see [Channels and programmes](#5-channels-and-programmes) and [OCT and the eye-catch](#9-oct-and-the-eye-catch)) stays. |
+| HOME | Clears what is drawn over the picture at once: the open page, the number, the volume bar, a message. When nothing is drawn over the picture, it shows the programme and the channel. What belongs to the broadcast itself (a commercial, the station ident, the test card, the eye-catch; see [Channels and programmes](#5-channels-and-programmes) and [OCT and the eye-catch](#9-oct-and-the-eye-catch)) stays. |
 | SAVE | A tap keeps the set as it is. Held for 0.7 seconds, it clears what was kept (see [SAVE](#10-save)). |
 | REC | Catches a stretch of the music (a second press ends it) and repeats it; held, forgets it (see [Catching (REC)](#8-catching-rec)). |
 | OCT+ | Jumps to a random programme on another channel (see [OCT and the eye-catch](#9-oct-and-the-eye-catch)). |
 | OCT- | Jumps to another programme on this channel. |
 
-With no page open, K1 to K4 move something in the sound you can't see. Turning them may make the sound sink, linger, go far or wear, but a knob has no fixed meaning, and what it does drifts slowly over time. A short bar shows at the bottom while you turn.
+With no page open, K1 to K4 move something in the sound you can't see. Turning them may make the sound sink, linger, go far or wear, but a knob has no fixed meaning, and what it does drifts slowly over time.
 
 No control is held together with another. The only hold is SAVE.
 
