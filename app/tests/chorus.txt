@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# LFO's K3, うねり: the chords' chorus. Where it starts, each kind's own (the song that stays 0.7, the disc none); at 0
+# none; at the top as loud as the chords, on every kind (the disc's too)
+wait 500
+tap GLO
+turn K1 -20 12
+turn K2 -20 12
+tap GLO
+wait 3000
+expect ch 0
+expect prog 0
+expect chorus 700
+tap LFO
+turn K3 -20 12
+wait 1000
+expect pv6 0
+expect chorus 0
+turn K3 40 12
+wait 1000
+expect pv6 100
+expect chorus 1000
+turn K3 -20 12
+wait 1000
+expect pv6 50
+expect chorus 700
+tap LFO
+turn PRESET 2
+wait 3000
+expect prog 2
+expect chorus 0
+tap LFO
+turn K3 20 12
+wait 1000
+expect chorus 1000
+expect nonfinite 0

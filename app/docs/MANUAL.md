@@ -301,10 +301,12 @@ LFO ゆれ (wavering) is the sound's wavering.
 | --- | --- | --- |
 | K1 | 深さ (depth) | The slow wow. |
 | K2 | 細かさ (fineness) | The fast flutter. |
-| K3 | 漂い (drift) | A very slow drift. |
+| K3 | うねり (swell) | The chorus on the chords (the electric piano and pad). They sound doubled and waver. |
 | K4 | 引っかかり (catch) | How often the tape catches (also at a loop's seam). |
 
-In the picture, 深さ makes the rows wave, 細かさ gives a fine trembling, and 漂い makes the whole picture drift left and right. 引っかかり sets how far the picture tears when the tape catches.
+At its default mark, うねり is each programme's own amount; some have chorus and some have none. Turned down, the chorus thins, and at 0 it is gone. Turned up, it gets louder and its wavering deeper, and it also comes on in programmes that had none.
+
+In the picture, 深さ makes the rows wave, 細かさ gives a fine trembling, and うねり makes the whole picture sway slowly left and right. 引っかかり sets how far the picture tears when the tape catches.
 
 ### ENV
 

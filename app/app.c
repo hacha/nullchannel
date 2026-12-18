@@ -804,7 +804,7 @@ static void look_make(look_t *lk, uint32_t now)
     lk->wob_ph = (float)(now % 2000u) * (1.0f / 2000.0f);
     lk->jit = fm_maxf(up(NC_P_FLUTTER) * 2.5f, fm_clampf(nc_weak, 0.0f, 1.0f) * 2.0f);   /* (a weak signal shakes) */
     lk->jit_ph = (float)(now % 164u) * (1.0f / 164.0f);
-    u = up(NC_P_DRIFT);
+    u = up(NC_P_SWELL);
     if (u > 0.0f)
         lk->sway = u * 12.0f * fm_sinf(FM_TWO_PI * (float)(now % 7692u) * (1.0f / 7692.0f));
     if (nc_drag > 0.02f) {                       /* a drag, as the record's */
@@ -1096,7 +1096,7 @@ static void draw(uint32_t now)
         }
         if (ui.page >= 0 && ui.page < PG_GLO) {  /* FX .. SEL: a bar each, a mark where it starts */
             static const uint8_t LABEL[NPV] = {JP_K_GRIT, JP_K_DRIVE, JP_K_NARROW, JP_K_DUST,
-                                               JP_K_WOW, JP_K_FLUTTER, JP_K_DRIFT, JP_K_DRAG,
+                                               JP_K_WOW, JP_K_FLUTTER, JP_K_SWELL, JP_K_DRAG,
                                                JP_K_ROOM, JP_K_FAR, JP_K_WIDE, JP_K_HAZE,
                                                JP_K_LOOP, JP_K_FORM, JP_K_FRAG, JP_K_SLOW,
                                                JP_K_SPILL, JP_K_SPEED, JP_K_HIGH, JP_K_TAIL,
@@ -1561,6 +1561,8 @@ int app_expect(const char *what, int *got)
         *got = (int)nc_rs_plays;
     else if (!strcmp(what, "offbeats"))          /* fragments planned off the beat, since boot */
         *got = (int)nc_offbeats;
+    else if (!strcmp(what, "chorus"))            /* the chords' chorus now, per mille (LFO's うねり) */
+        *got = nc_chorus;
     else if (!strcmp(what, "fm_on"))             /* this record's loops follow a form (筋書き) */
         *got = nc_fm_on;
     else if (!strcmp(what, "busy"))              /* a loop, a fragment or the like playing now */

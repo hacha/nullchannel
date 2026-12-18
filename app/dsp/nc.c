@@ -132,7 +132,8 @@ typedef struct {
 static voice_t vo[NC_NVOICE + NTAIL];             /* the voices, then the tails: a voice taken for a new note while
                                                   * it still sounded goes on there, let go in 3 ms (not cut) */
 volatile uint32_t nc_steals;
-static uint8_t ens_on;                           /* (the programme's chords chorused) */
+static uint8_t ens_on, ens_up;                   /* (the programme's chords chorused; うねり above the middle: every
+                                                  * programme's) */
 static uint8_t vs_low;                           /* (the voice started now is ARP's) */
 
 static void voice_start(const patch_t *p, float midi, float vel, float r, uint32_t dur, int32_t wait, int bus,
@@ -193,7 +194,7 @@ static void voice_start(const patch_t *p, float midi, float vel, float r, uint32
     v->stage = 0;
     v->bus = (uint8_t)bus;
     v->low = vs_low;
-    v->ens = (uint8_t)(ens_on && !bus && (p == &EP || p == &PAD));
+    v->ens = (uint8_t)((ens_on || ens_up) && !bus && (p == &EP || p == &PAD));
     v->on = 1;
 }
 
@@ -3520,6 +3521,7 @@ static float g_out = 0.0f;
 volatile uint8_t nc_stuck, nc_static, nc_busy, nc_chop;
 volatile uint32_t nc_lingers, nc_notes, nc_offbeats;
 volatile uint8_t nc_fm_on;
+volatile uint16_t nc_chorus;
 volatile float nc_level, nc_speed = 1.0f, nc_fade = 1.0f, nc_drag, nc_muf;
 volatile uint32_t nc_pass_rec, nc_pass_again, nc_records, nc_bells, nc_keys, nc_crashes, nc_bars, nc_sung, nc_leads;
 volatile uint8_t nc_between, nc_card, nc_first;
@@ -4777,13 +4779,19 @@ static void chunk(float *l, float *r, uint32_t n)
     room_render(src, n);
     plate_tick(0.82f);
     wow_ph = (float)(src_clk % 88200u) * (1.0f / 88200.0f);   /* 0.5 Hz */
-    {   /* the chorus: 0.6 Hz, 5.4-8.6 ms, the right's against the left's; in or out over ~50 ms */
-        float e = sine((float)(src_clk % 73500u) * (1.0f / 73500.0f));
-        ens_dl = (0.007f + 0.0016f * e) * SR;
-        ens_dr = (0.007f - 0.0016f * e) * SR;
-        g_ens += ((ens_on ? ens_amt : 0.0f) - g_ens) * fm_minf(1.0f, (float)n / (0.05f * SR));
-        if (g_ens < 1e-4f && !ens_on)
+    {   /* the chorus: 0.6 Hz, 5.4-8.6 ms, the right's against the left's; in or out over ~50 ms. LFO's K3, うねり:
+         * below the middle less (none at 0), above more, to as loud as the chords and swung 2.5 times as deep, on
+         * the kinds with none too */
+        float e = sine((float)(src_clk % 73500u) * (1.0f / 73500.0f)), v = Q[NC_P_SWELL],
+              to = v <= 0.5f ? ens_amt * 2.0f * v : ens_amt + (1.0f - ens_amt) * 2.0f * (v - 0.5f),
+              dm = v <= 0.5f ? 1.0f : 1.0f + 3.0f * (v - 0.5f);
+        ens_up = (uint8_t)(v > 0.5f);
+        ens_dl = (0.007f + 0.0016f * dm * e) * SR;
+        ens_dr = (0.007f - 0.0016f * dm * e) * SR;
+        g_ens += (to - g_ens) * fm_minf(1.0f, (float)n / (0.05f * SR));
+        if (g_ens < 1e-4f && to <= 0.0f)
             g_ens = 0.0f;
+        nc_chorus = (uint16_t)(g_ens * 1000.0f + 0.5f);
     }
     flut_ph = (float)(src_clk % 7230u) * (1.0f / 7230.0f);    /* 6.1 Hz */
     src_clk += n;
@@ -4791,8 +4799,7 @@ static void chunk(float *l, float *r, uint32_t n)
                0.00006f * (hour == NC_RERUN ? 2.5f : 1.0f) * pmul(Q[NC_P_FLUTTER], 4.0f) *   /* the flutter: a
                                                   * capstan's, and a faster, smaller one (the rerun's worn) */
                    (sine(flut_ph) + 0.4f * sine((float)(src_clk % 3903u) * (1.0f / 3903.0f))) +
-               0.0008f * pmul(Q[NC_P_DRIFT], 3.0f) *
-                   sine((float)(src_clk % 339231u) * (1.0f / 339231.0f));   /* and a drift, 0.13 Hz */
+               0.0008f * sine((float)(src_clk % 339231u) * (1.0f / 339231.0f));   /* and a drift, 0.13 Hz */
     tape_wow_r = tape_wow + 0.00012f + 0.00009f * sine(wow_ph * 3.0f + 0.4f);   /* the right a little apart */
     if (drag_ph < 1.0f) {                        /* a drag: down and back, a raised cosine (a half sine bent the
                                                   * pitch at once, at its start and its end) */

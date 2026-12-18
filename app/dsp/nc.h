@@ -54,7 +54,9 @@ void nc_snow(int on);                    /* only the snow while on (the set warm
  * grain and the band, which start a little worn). The sound's follow at once (smoothly); the loops' and fragments'
  * from the next one; the slowness from the next bar; 筋書き from the next record */
 enum { NC_P_GRIT, NC_P_DRIVE, NC_P_NARROW, NC_P_DUST,   /* FX: the grain, the tape's drive, the band, the dust */
-       NC_P_WOW, NC_P_FLUTTER, NC_P_DRIFT, NC_P_DRAG,   /* LFO: the wow, the flutter, the drift, the drags */
+       NC_P_WOW, NC_P_FLUTTER, NC_P_SWELL, NC_P_DRAG,   /* LFO: the wow, the flutter, うねり (the chords' chorus: 0
+                                                         * none, the middle each kind's own, 1 as loud as the chords
+                                                         * and swung deeper, on every kind), the drags */
        NC_P_ROOM, NC_P_FAR, NC_P_WIDE, NC_P_HAZE,       /* ENV: the room, the distance, the width, the haze */
        NC_P_LOOP, NC_P_FORM, NC_P_FRAG, NC_P_SLOW,      /* SEQ: the loops (and the chops in them), 筋書き (how often a
                                                          * record's loops follow a form: 0 never, the middle as each
@@ -74,6 +76,7 @@ extern volatile uint8_t nc_static;       /* the static between channels is on */
 extern volatile uint32_t nc_lingers;     /* fragments caught since boot */
 extern volatile uint32_t nc_offbeats;    /* fragments planned off the beat, since boot */
 extern volatile uint8_t nc_fm_on;        /* this record's loops follow a form (筋書き) */
+extern volatile uint16_t nc_chorus;      /* the chords' chorus now, per mille of the chords (うねり) */
 extern volatile uint32_t nc_loops;       /* bars kept and played again, since boot */
 extern volatile uint8_t nc_busy;         /* in the middle of something (a loop, a fragment, a record ending): a change
                                           * by itself waits for it */
