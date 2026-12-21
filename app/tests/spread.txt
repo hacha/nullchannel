@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# (for a video) spread N: a programme chosen by chance is never of a kind among the last N shown, so at least N
+# others come between two of a kind. Here GLO's K1 at 8 (every ten-odd seconds) for ten minutes
+spread 6
+wait 500
+tap GLO
+turn K1 8
+wait 50
+expect autozap 8
+tap GLO
+wait 600000
+expect kinds_shown >25
+expect kind_gap_min >5

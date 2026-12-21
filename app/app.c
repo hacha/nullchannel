@@ -312,9 +312,71 @@ static int prog_on(int ch, int from, int prog)   /* the programme on ch at the s
     int k = nc_place(from, prog);
     return nc_prog(ch, nc_hour(from, prog), k < nc_kn[ch] ? k : nc_kn[ch] - 1);
 }
+#ifdef PLAT_HOST
+/* (a video's: the script's "spread N") a programme by chance is never of a kind among the last N shown, the one on
+ * now with them: N others at least between two of a kind; another channel if none is left here (0: as the device
+ * does). What is shown, watched: the fewest others between two of a kind (expect kind_gap_min; -1: none again yet) */
+#define SH_RING 64u
+#define SPREAD_MAX 24                            /* (another channel's kinds outnumber them: one is always left) */
+static int spread_n;
+static uint8_t sh_kind[SH_RING];                 /* the kinds shown, in turn */
+static uint32_t sh_n;                            /* (since boot) */
+static int sh_gap_min = -1, sh_ch = -1, sh_prog = -1;
+static void shown_watch(void)
+{
+    uint32_t i;
+    int k;
+    if (ui.ch == sh_ch && ui.prog == sh_prog)
+        return;
+    sh_ch = ui.ch;
+    sh_prog = ui.prog;
+    k = nc_kind(ui.ch, ui.prog);
+    for (i = 1; i <= sh_n && i < SH_RING; i++)
+        if (sh_kind[(sh_n - i) % SH_RING] == k) {
+            if (sh_gap_min < 0 || (int)i - 1 < sh_gap_min)
+                sh_gap_min = (int)i - 1;
+            break;
+        }
+    sh_kind[sh_n++ % SH_RING] = (uint8_t)k;
+}
+static int spread_bars(int k)                    /* k among the last N shown */
+{
+    uint32_t i;
+    for (i = 1; i <= sh_n && i <= (uint32_t)spread_n; i++)
+        if (sh_kind[(sh_n - i) % SH_RING] == k)
+            return 1;
+    return 0;
+}
+static int spread_pick(int far, int *ch, int *prog)
+{
+    static uint16_t cand[NC_NCH * NC_PROGS_MAX];
+    int n, c, p, tries;
+    if (!spread_n)
+        return 0;
+    for (tries = 0; tries < 2; tries++, far = 1) {
+        n = 0;
+        for (c = 0; c < NC_NCH; c++)
+            if (far ? c != ui.ch : c == ui.ch)
+                for (p = 0; p < nc_progs(c); p++)
+                    if (!(c == ui.ch && p == ui.prog) && !spread_bars(nc_kind(c, p)))
+                        cand[n++] = (uint16_t)(c * NC_PROGS_MAX + p);
+        if (n) {
+            int v = cand[urnd() % (uint32_t)n];
+            *ch = v / NC_PROGS_MAX;
+            *prog = v % NC_PROGS_MAX;
+            return 1;
+        }
+    }
+    return 0;
+}
+#endif
 static void pick(int far, int *ch, int *prog)   /* by chance: another channel and any of its programmes (far), or
                                                   * another programme of this one */
 {
+#ifdef PLAT_HOST
+    if (spread_pick(far, ch, prog))
+        return;
+#endif
     if (far) {
         *ch = (ui.ch + 1 + (int)(urnd() % (NC_NCH - 1))) % NC_NCH;   /* (one draw a statement: in order) */
         *prog = (int)(urnd() % (uint32_t)nc_progs(*ch));
@@ -1736,6 +1798,9 @@ void app_frame(void)
         pick(ufrand() < 0.6f, &ch, &pr);
         tune(ch, pr, now);
     }
+#ifdef PLAT_HOST
+    shown_watch();
+#endif
     kf_update(now, ui.keys);                     /* the keys' marks: how strong; the sound's nudges */
     if (now - ui.last_draw >= 40u) {
 #if defined PLAT_HOST && !defined __EMSCRIPTEN__
@@ -1803,6 +1868,10 @@ int app_expect(const char *what, int *got)
         *got = set.autozap;
     else if (!strcmp(what, "lang"))              /* GLO's K4: English under the words (1) */
         *got = set.lang;
+    else if (!strcmp(what, "kind_gap_min"))      /* the fewest others shown between two of a kind (-1: none again) */
+        *got = sh_gap_min;
+    else if (!strcmp(what, "kinds_shown"))       /* programmes shown, since boot */
+        *got = (int)sh_n;
     else if (!strcmp(what, "tweak"))
         *got = set.tweak;
     else if (!strcmp(what, "form"))              /* SEQ's 筋書き, in eighths (4 where it starts) */
@@ -1973,6 +2042,12 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         for (i = 0; i < 4; i++)
             ui.s[i] = s[i];
         nc_state(s);
+        return 1;
+    }
+    if (!strcmp(cmd, "spread")) {                /* spread N: (a video's) N others at least between two programmes
+                                                  * of a kind chosen by chance (0: off) */
+        int n = a ? atoi(a) : 0;
+        spread_n = n < 0 ? 0 : n > SPREAD_MAX ? SPREAD_MAX : n;
         return 1;
     }
     if (!strcmp(cmd, "reclot")) {                /* reclot U: REC's lot fixed at U percent (-1: drawn again) */
