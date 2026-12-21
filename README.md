@@ -11,10 +11,8 @@ and the rerun after it. The channels and programmes change by themselves if you 
 made on the device; no recordings are used. You never need to play the keys (pressing one leaves a mark on the
 picture). REC catches a moment of the music and repeats it, OCT jumps somewhere by chance with an eye-catch, eight
 pages along the bottom shape the sound and the picture, and SAVE keeps the state. The screen is in Japanese; GLO's K4
-(英語) adds a small line of English under the words, and the
-[FM-1 Screen Reader](https://github.com/charlesvestal/fm1-reader) reads it out in English. The manual:
-[app/docs/MANUAL.md](app/docs/MANUAL.md) (日本語: [app/docs/MANUAL.ja.md](app/docs/MANUAL.ja.md)); as a web page:
-`./site.sh --preview`.
+(英語) adds a small line of English under the words. The manual: [app/docs/MANUAL.md](app/docs/MANUAL.md) (日本語:
+[app/docs/MANUAL.ja.md](app/docs/MANUAL.ja.md)); as a web page: `./site.sh --preview`.
 
 **Version 1.0.** It keeps only its own settings and one saved state. It reads nothing another firmware saved, and
 that may not be there when you go back to it: back it up first.

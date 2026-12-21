@@ -8,7 +8,7 @@ NULL CHANNEL turns the M-VAVE FM-1 into a television left on late at night. Slow
 
 You never need to play the keys; a key only leaves a mark on the picture. Press REC to catch a moment of the music and repeat it, or OCT to jump somewhere by chance. SAVE keeps the state.
 
-The screen is in Japanese. To add a small line of English under the words, open GLO and turn K4 (英語) to する. A screen reader can also read the screen out in English: connect the FM-1 by USB and open the [FM-1 Screen Reader](https://charlesvestal.github.io/fm1-reader/).
+The screen is in Japanese. To add a small line of English under the words, open GLO and turn K4 (英語) to する.
 
 This is version {{VERSION}}. It keeps only its own settings and one saved state, and reads nothing another firmware saved, so back that up first. You install it at your own risk, and the installer can put M-VAVE's own firmware back.
 
