@@ -6,5 +6,6 @@
   "cheat": "https://hacha.github.io/nullchannel/manual/",
   "image": "app/docs/img/screen-channel.png",
   "color": "#ff9ad5",
-  "sounds": "none – all synthesised"
+  "sounds": "none – all synthesised",
+  "verify": "hub-bc4b63d7"
 }
