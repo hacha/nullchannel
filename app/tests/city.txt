@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 hacha
+# CH 24, the city: on the dial between CH 12 and CH 62. Its six kinds as written (programmes 1 to 6): their names, their
+# notes. The platform's loops go round. PRESET goes round thirty; SAVE keeps the set on CH 24; nothing not finite
+tap GLO
+turn K1 -20 12
+turn K2 -20 12
+tap GLO
+wait 3000
+turn ALGO 4
+wait 1500
+expect ch 6
+expect prog 0
+expect name 36
+turn ALGO 1
+wait 1500
+expect ch 5
+expect prog 0
+turn ALGO -1
+wait 1500
+expect ch 6
+expect prog 0
+# the platform
+mark
+wait 150000
+expect notes_new >20
+expect passes_new >5
+expect nonfinite 0
+# the lounge
+turn PRESET 1
+wait 1500
+expect prog 1
+expect name 37
+mark
+wait 15000
+expect notes_new >10
+# the taxi
+turn PRESET 1
+wait 1500
+expect prog 2
+expect name 38
+mark
+wait 15000
+expect notes_new >10
+# the perfume
+turn PRESET 1
+wait 1500
+expect prog 3
+expect name 39
+mark
+wait 15000
+expect notes_new >10
+# the launderette
+turn PRESET 1
+wait 1500
+expect prog 4
+expect name 40
+mark
+wait 15000
+expect notes_new >10
+# the answering machine
+turn PRESET 1
+wait 1500
+expect prog 5
+expect name 41
+mark
+wait 15000
+expect notes_new >10
+expect nonfinite 0
+# round the thirty
+turn PRESET 15 0
+turn PRESET 9
+wait 600
+expect prog 29
+turn PRESET 1
+wait 600
+expect prog 0
+turn PRESET -1
+wait 600
+expect ch 6
+expect prog 29
+turn PRESET -9 0
+turn PRESET -1
+wait 600
+expect prog 19
+# kept, and there at a power-on
+tap SAVE
+wait 2500
+power
+wait 3000
+expect ch 6
+expect prog 19
+expect nonfinite 0

@@ -8,7 +8,7 @@ turn K1 -20 12
 turn K2 -20 12
 tap GLO
 wait 3000
-turn ALGO 4
+turn ALGO 5
 wait 4000
 expect ch 5
 expect prog 0

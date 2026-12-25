@@ -1,5 +1,5 @@
 {
-  "what": "A generative vaporwave firmware: a television left on late at night. Six channels, thirty programmes each, of slowed, washed-out music with pictures, all made on the device. Leave it and the channels change by themselves; REC catches a moment and repeats it, OCT jumps by chance.",
+  "what": "A generative vaporwave firmware: a television left on late at night. Seven channels, thirty programmes each, of slowed, washed-out music with pictures, all made on the device. Leave it and the channels change by themselves; REC catches a moment and repeats it, OCT jumps by chance.",
   "author": "hacha",
   "kinds": ["synth"],
   "play": "https://hacha.github.io/nullchannel/emu/",

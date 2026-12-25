@@ -3104,6 +3104,530 @@ static void pic_isle(const pic_t *p)
         rect((int32_t)mx + 4, (int32_t)my + 8, 1, 4, 0xffffffu, 256);
     }
 }
+
+/* CH 24, the city, always from inside: a platform's roof, a high window, a car, a commercial's dark, a shop's glass, a
+ * curtain's gap. Its lights: small, warm and cold, some of them going out and on (a window's own, slowly) */
+static const uint32_t CT_LT[4] = {0xffd890u, 0xff9ac8u, 0x8ff2ffu, 0xfff4e0u};
+static void ct_skyline(int32_t x0, int32_t x1, int32_t base, int32_t hmax, uint32_t c, uint32_t seed, int32_t la,
+                       uint32_t t)               /* towers from x0 to x1, standing at base; la: their windows' light */
+{
+    int32_t x = x0, k = 0, i, j;
+    while (x < x1) {
+        uint32_t h = (uint32_t)(k + 1) * 2654435761u + seed * 2246822519u;
+        int32_t w, ht;
+        h ^= h >> 15;
+        w = 9 + (int32_t)(h & 15u);
+        ht = hmax / 3 + (int32_t)((h >> 8 & 255u) * (uint32_t)(hmax * 2 / 3) / 255u);
+        if (x + w > x1)
+            w = x1 - x;
+        rect(x, base - ht, w, ht, c, 256);
+        if (la > 0)
+            for (j = 4; j < ht - 3; j += 6)
+                for (i = 2; i < w - 2; i += 4) {
+                    uint32_t q = (h + (uint32_t)(j * 131 + i * 17)) * 2654435761u;
+                    q ^= q >> 13;
+                    if ((q & 7u) < 3u && ((t / 1000u + (q >> 8 & 63u)) % 64u) > 9u)
+                        rect(x + i, base - ht + j, 2, 2, CT_LT[q >> 20 & 3u], la);
+                }
+        x += w + (int32_t)(h >> 28 & 1u);
+        k++;
+    }
+}
+static void ct_bokeh(int32_t cx, int32_t cy, int32_t r, uint32_t c, int32_t a)   /* a light out of focus */
+{
+    ellipse_fill(cx, cy, r, r, c, a / 2);
+    ellipse_fill(cx, cy, r - 2, r - 2, c, a / 3);
+    ellipse((float)cx, (float)cy, (float)r, (float)r, lerpc(c, 0xffffffu, 90), a / 2);
+}
+static void seg7n(int32_t x, int32_t y, int32_t s, int d, uint32_t on, int32_t a)   /* a figure s times seg7's */
+{
+    static const uint8_t SEG[10] = {0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f};
+    static const int8_t R[7][4] = {{1, 0, 4, 1}, {5, 1, 1, 4}, {5, 6, 1, 4}, {1, 10, 4, 1}, {0, 6, 1, 4}, {0, 1, 1, 4},
+                                   {1, 5, 4, 1}};
+    int i;
+    for (i = 0; i < 7; i++)
+        rect(x + R[i][0] * s, y + R[i][1] * s, R[i][2] * s, R[i][3] * s, on, SEG[d] >> i & 1 ? a : a / 10);
+}
+
+/* CH 24 (1): the platform after the last train. From its bench: the roof's lights running away, the yellow line, the
+ * rails, the city across them; the board says it is over for today; the clock. At the bells for a train the rails
+ * catch a light, and none comes. Morning: the sun under the roof; the broadcast's end: one light left */
+static void pic_platform(const pic_t *p)
+{
+    static const uint32_t SKY[4][2] = {{0x140e34u, 0x7a3a78u}, {0x02040eu, 0x141a40u}, {0x9cc0f0u, 0xffe0ccu},
+                                       {0x0c1016u, 0x222a34u}};
+    static const uint32_t CITY[4] = {0x1c1238u, 0x080a1au, 0xa69cbcu, 0x12161cu};
+    static const uint32_t FLOOR[4][2] = {{0x5a4a6au, 0x8a7a92u}, {0x2a2c48u, 0x484a68u}, {0xb8b0b8u, 0xe0d8d4u},
+                                         {0x20242au, 0x343a40u}};
+    static const uint32_t ROOF[4] = {0x241a34u, 0x0e1020u, 0x7a7488u, 0x0e1114u};
+    static const uint32_t TUBE[4] = {0xfff0f8u, 0xd0ecffu, 0xf4f0ecu, 0xb8c8c8u};
+    const int hr = p->hour & 3;
+    const int32_t hz = 122, vx = 70;             /* where it all runs to */
+    int32_t y, k, i;
+    for (y = 0; y < hz; y++)
+        hspan(0, W, y, lerpc(SKY[hr][0], SKY[hr][1], y * 256 / hz), 256);
+    ct_skyline(0, 150, hz + 2, 58, CITY[hr], 24u, hr == 2 ? 0 : hr == 3 ? 80 : 210, p->t);
+    for (y = hz; y < H; y++) {                   /* the track's bed on the left, the platform on the right */
+        int32_t d = y - hz, e = vx + d * 5 / 12;   /* (the platform's edge) */
+        hspan(0, e, y, lerpc(hr == 2 ? 0x8a8490u : 0x1a1622u, 0x08080cu, hr == 2 ? 60 : d * 2), 256);
+        hspan(e, W, y, lerpc(FLOOR[hr][0], FLOOR[hr][1], d * 256 / (H - hz)), 256);
+        hspan(e, e + 1 + d / 14, y, lerpc(FLOOR[hr][0], 0xffffffu, 110), 256);
+        hspan(e + d / 7, e + d / 7 + 1 + d / 9, y, hr == 3 ? 0x6a6030u : 0xf2c83au,
+              hr == 1 ? 190 : 240);              /* the yellow line */
+    }
+    for (k = 0; k < 2; k++) {                    /* the rails */
+        float xn = k ? 62.0f : -30.0f;
+        int32_t a = hr == 3 ? 90 : 170;
+        line_a((float)vx - 2.0f, (float)hz, xn, (float)H, 0xb8b8d0u, a);
+        line_a((float)vx - 2.0f, (float)hz, xn + 1.0f, (float)H, 0xb8b8d0u, a / 2);
+    }
+    if (p->ring_ms < 3200u) {                    /* the light on them, coming; going */
+        float q = (float)p->ring_ms * (1.0f / 3200.0f), g = fm_sinf(q * FM_PI);
+        int32_t a = (int32_t)(g * 150.0f);
+        ellipse_fill(vx - 2, hz, 10 + (int32_t)(g * 14.0f), 5 + (int32_t)(g * 6.0f), 0xfff4d8u, a / 2);
+        ellipse_fill(vx - 2, hz, 4, 3, 0xffffffu, a);
+        for (k = 0; k < 2; k++)
+            line_a((float)vx - 2.0f, (float)hz, k ? 62.0f : -30.0f, (float)H, 0xfff4d8u, a);
+    }
+    for (y = 0; y < 100; y++) {                  /* the roof: its edge running down to the far end */
+        int32_t e = vx - 6 - (100 - y) * 7 / 10;
+        if (y < 62)
+            hspan(e < 0 ? 0 : e, W, y, lerpc(ROOF[hr], 0x000000u, (62 - y)), 256);
+        else
+            hspan(vx + (y - 62) / 2, W, y, lerpc(ROOF[hr], FLOOR[hr][0], 60 + y / 2), 256);
+    }
+    rect(vx + 19, 100, W - vx - 19, hz - 100, lerpc(ROOF[hr], FLOOR[hr][0], 130), 256);   /* (the wall behind) */
+    for (k = 0; k < 4; k++) {                    /* the lights under the roof, one after another */
+        static const int16_t L[4][4] = {{150, 8, 66, 5}, {122, 28, 40, 4}, {106, 43, 24, 3}, {96, 54, 14, 2}};
+        int32_t a = hr == 3 ? (k == 1 ? 200 : 16) : hr == 2 ? 110 : 256;
+        if (hr == 1 && k == 2 && (p->t / 90u * 2654435761u >> 28) < 3u && p->t / 2000u % 4u == 1u)
+            a = 60;                              /* (one of them failing) */
+        rect(L[k][0], L[k][1], L[k][2], L[k][3], TUBE[hr], a);
+        if (hr != 2)
+            for (i = 1; i <= 3; i++)
+                rect(L[k][0] - 3 * i, L[k][1] - i, L[k][2] + 6 * i, L[k][3] + 2 * i, TUBE[hr], a / 14);
+        ellipse_fill(L[k][0] + L[k][2] / 2, 232 - k * 27, L[k][2] * 2 / 3, 8 - 2 * k, TUBE[hr], a / 9);   /* (its
+                                                  * light on the floor) */
+    }
+    for (k = 0; k < 2; k++) {                    /* the pillars */
+        int32_t x = k ? 206 : 128, w = k ? 12 : 6, y1 = k ? 206 : 150;
+        rect(x, k ? 14 : 48, w, y1 - (k ? 14 : 48), lerpc(ROOF[hr], 0xffffffu, 36), 256);
+        rect(x, k ? 14 : 48, w / 3, y1 - (k ? 14 : 48), lerpc(ROOF[hr], 0xffffffu, 80), 256);
+    }
+    {                                            /* the board: over for today */
+        int32_t bw = JP[JP_BOARD].w + 14, bx = 232 - bw;
+        rect(bx, 72, bw, 22, 0x0a0a12u, 256);
+        rect(bx, 72, bw, 1, 0x5a5a70u, 256);
+        rect(bx + 10, 64, 2, 8, 0x30303eu, 256);
+        rect(bx + bw - 12, 64, 2, 8, 0x30303eu, 256);
+        jp(JP_BOARD, bx + 7, 87, 0xffa838u, hr == 3 ? 110 : p->ring_ms < 1200u && p->ring_ms / 150u % 2u ? 90 : 256);
+    }
+    {                                            /* the bench, nobody on it */
+        uint32_t c = lerpc(hr == 2 ? 0x4a7ab8u : 0x2a5a98u, 0x000000u, hr == 3 ? 150 : hr == 1 ? 80 : 20);
+        for (k = 0; k < 3; k++) {
+            rect(150 + k * 17, 148, 15, 14, c, 256);
+            rect(149 + k * 17, 163, 17, 5, lerpc(c, 0xffffffu, 50), 256);
+        }
+        rect(152, 168, 2, 12, 0x20202au, 256);
+        rect(195, 168, 2, 12, 0x20202au, 256);
+        ellipse_fill(175, 181, 32, 3, 0x000000u, 60);
+    }
+}
+
+/* CH 24 (2): the lounge on a high floor. A tall window, the city far below to the edge of the dark; a table by it, a
+ * glass, a candle that goes with the sound; two chairs. Morning: the city pale, the candle out */
+static void pic_lounge(const pic_t *p)
+{
+    static const uint32_t SKY[4][3] = {{0x100a30u, 0x5a2468u, 0xff9a78u}, {0x02030cu, 0x080c28u, 0x1e2458u},
+                                       {0x88b8ecu, 0xf0ccdcu, 0xffe8ccu}, {0x0a0e14u, 0x141c24u, 0x24303au}};
+    static const uint32_t GR[4][2] = {{0x2a1838u, 0x0e0818u}, {0x0c1024u, C24(0x04, 0x04, 0x0c)}, {0xb8acc0u, 0x8c8498u},
+                                      {0x141a20u, 0x080a0cu}};
+    const int hr = p->hour & 3;
+    const int32_t hz = 84, la = hr == 2 ? 0 : hr == 3 ? 70 : 230;
+    const uint32_t in = hr == 2 ? 0x5a4a58u : hr == 3 ? 0x0a0a0cu : 0x120a14u;   /* the room's dark */
+    float fl = 0.75f + 0.15f * fm_sinf((float)p->t * 0.011f) + 0.1f * fm_sinf((float)p->t * 0.027f);
+    int32_t y, i, k;
+    for (y = 0; y < hz; y++)
+        hspan(0, W, y, grad3(y, 0, hz, SKY[hr][0], SKY[hr][1], SKY[hr][2]), 256);
+    ct_skyline(0, W, hz + 2, 16, lerpc(GR[hr][0], SKY[hr][2], 50), 7u, la / 2, p->t);
+    for (y = hz; y < 190; y++)
+        hspan(0, W, y, lerpc(GR[hr][0], GR[hr][1], (y - hz) * 256 / 106), 256);
+    if (la)
+        for (i = 0; i < 210; i++) {              /* the streets' lights, rows running away, nearer: farther apart */
+            uint32_t h = (uint32_t)(i + 3) * 2654435761u;
+            float z = 1.0f + (float)(i / 14) * 0.62f, d = 100.0f / z;
+            int32_t x, yy = hz + 2 + (int32_t)d;
+            h ^= h >> 14;
+            x = 120 + (int32_t)(((float)(i % 14) - 6.5f + (float)(h >> 24) * (0.5f / 256.0f)) * 44.0f / z);
+            if (((p->t / 700u + (h >> 9 & 31u)) & 31u) == 0u)
+                continue;
+            rect(x, yy, z < 3.0f ? 2 : 1, z < 3.0f ? 2 : 1, CT_LT[h >> 12 & 3u], la * 3 / 4);
+        }
+    ct_skyline(-4, 66, 192, 96, lerpc(GR[hr][1], 0x000000u, 40), 31u, la, p->t);   /* the near towers, below */
+    ct_skyline(178, 244, 192, 74, lerpc(GR[hr][1], 0x000000u, 40), 12u, la, p->t);
+    if (la)                                      /* one more's red lamp */
+        ellipse_fill(34, 92, 2, 2, 0xff3a4au, (int32_t)(120.0f + 110.0f * fm_sinf((float)p->t * 0.0022f)));
+    for (k = 0; k < 4; k++)                      /* the window's frames */
+        rect(k * 80 - 2, 0, 4, 190, in, 256);
+    rect(0, 0, W, 5, in, 256);
+    if (hr != 2)                                 /* the room in the glass: the lamps behind, faint */
+        for (k = 0; k < 3; k++)
+            ellipse_fill(56 + k * 66, 58, 13, 5, 0xffc890u, hr == 3 ? 10 : 30);
+    for (y = 186; y < H; y++)                    /* the floor */
+        hspan(0, W, y, lerpc(in, 0x000000u, (y - 186) * 2), 256);
+    for (k = 0; k < 2; k++) {                    /* the chairs, their backs round */
+        int32_t cx = k ? 204 : 36;
+        uint32_t c = lerpc(hr == 2 ? 0xa85a6au : 0x6a1e38u, 0x000000u, hr == 3 ? 150 : 30);
+        ellipse_fill(cx, 182, 28, 30, lerpc(c, 0x000000u, 90), 256);
+        ellipse_fill(cx + (k ? 3 : -3), 184, 25, 26, c, 256);
+        rect(cx - 26, 196, 52, 20, lerpc(c, 0x000000u, 50), 256);
+    }
+    ellipse_fill(120, 204, 50, 11, 0x000000u, 120);   /* the table */
+    ellipse_fill(120, 200, 48, 10, hr == 2 ? 0x8a7078u : 0x3a2230u, 256);
+    ellipse_fill(120, 199, 45, 8, hr == 2 ? 0xa88c90u : 0x4e3040u, 256);
+    rect(117, 210, 6, 30, lerpc(in, 0xffffffu, 24), 256);
+    if (hr < 2) {                                /* the candle, its light on the table and the glass */
+        int32_t a = (int32_t)((fl * 0.7f + p->lv * 0.5f) * 120.0f);
+        ellipse_fill(142, 197, 26, 7, 0xffb050u, a / 3);
+        ellipse_fill(142, 186, 13, 14, 0xffb050u, a / 4);
+        ellipse_fill(142, 184, 3, 5, 0xffd070u, 256);
+        ellipse_fill(142, 185, 1, 3, 0xfffbe8u, 256);
+    }
+    rect(137, 190, 11, 9, hr == 2 ? 0xe8e0dcu : 0xa8443au, hr == 3 ? 90 : 200);
+    for (y = 0; y < 15; y++) {                   /* the glass: a cocktail's, what is left in it */
+        int32_t w = 13 - y * 13 / 15;
+        hspan(98 - w, 98 + w + 1, 168 + y, y > 3 ? 0xff7a9au : 0xe8f4ffu, y > 3 ? (hr == 3 ? 80 : 190) : 40);
+        pblend(98 - w, 168 + y, 0xffffffu, 190);
+        pblend(98 + w, 168 + y, 0xffffffu, 190);
+    }
+    rect(98, 183, 1, 14, 0xffffffu, 170);
+    ellipse(98.0f, 198.0f, 8.0f, 2.0f, 0xffffffu, 170);
+    glint(110.0f, 169.0f, 6, p->t % 5200u, 0xffffffu);
+}
+
+/* CH 24 (3): the taxi in the rain. From its back seat: the windscreen, the city's lights gone soft in the wet, the
+ * wipers clearing it on the one and the three; the drops; the meter's figures climbing, nobody at the wheel; the
+ * radio lit. Morning: a grey street; the broadcast's end: parked, the wipers still, the meter dark */
+static void pic_taxi(const pic_t *p)
+{
+    static const uint32_t SKY[4][2] = {{0x1a1038u, 0x5a2c60u}, {C24(0x04, 0x06, 0x14), 0x141c44u}, {0x98a8c0u, 0xd0d4dcu},
+                                       {0x0c1014u, 0x1c242au}};
+    static const uint32_t CAR[4] = {0x120c18u, 0x07070eu, 0x3a3640u, 0x08090au};
+    const int hr = p->hour & 3, off = hr == 3;
+    const uint32_t cr = CAR[hr];
+    const int32_t top = 26, bot = 158;
+    float t = (float)p->t * 0.001f, w = off ? 0.0f : p->kfrac * 2.0f, wa;
+    int32_t y, k, i, la = off ? 60 : hr == 2 ? 130 : 200;
+    w -= (float)(int32_t)w;                      /* (half a bar across and back, then a rest) */
+    wa = w < 0.7f ? fm_sinf(w * (FM_PI / 0.7f)) : 0.0f;
+    for (y = top; y < bot; y++)
+        hspan(0, W, y, lerpc(SKY[hr][0], SKY[hr][1], (y - top) * 256 / (bot - top)), 256);
+    ct_skyline(0, W, 128, 70, lerpc(SKY[hr][0], 0x000000u, hr == 2 ? 50 : 70), 91u, la / 3, p->t);
+    for (y = 128; y < bot; y++)                  /* the wet street */
+        hspan(0, W, y, lerpc(lerpc(SKY[hr][1], 0x000000u, 120), 0x000000u, (y - 128) * 3), 256);
+    for (k = 0; k < 12; k++) {                   /* the lights ahead, out of focus, coming by; their marks on the wet */
+        uint32_t h = (uint32_t)(k + 5) * 2654435761u;
+        float z = (float)(h >> 24) * (1.0f / 256.0f) + (off ? 0.0f : t * 0.05f), sd = k & 1 ? 1.0f : -1.0f, q, x;
+        int32_t r, yy, a;
+        z -= (float)(int32_t)z;
+        q = z * z;
+        x = 120.0f + sd * (16.0f + (float)(h >> 16 & 31u) + q * 150.0f);
+        yy = 112 - (int32_t)(q * 62.0f) - (int32_t)(h >> 12 & 7u);
+        r = 4 + (int32_t)(q * 15.0f);
+        a = (int32_t)(fm_minf(1.0f, z * 6.0f) * (float)la);
+        ct_bokeh((int32_t)x, yy, r, k % 3 == 2 ? 0xff5a6au : CT_LT[h >> 9 & 3u], a);
+        rect((int32_t)x - r / 3, 130, 1 + r * 2 / 3, 10 + r, CT_LT[h >> 9 & 3u], a / 6);
+    }
+    for (k = 0; k < 2; k++)                      /* the car in front: its two lamps, always as far */
+        ct_bokeh(108 + k * 24, 130, 6, 0xff2a3au, off ? 30 : 220);
+    for (i = 0; i < 90; i++) {                   /* the rain on the glass: more the longer since the blade */
+        uint32_t h = (uint32_t)(i + 1) * 2654435761u + (off ? 0u : (p->t / 900u + (uint32_t)i) / 5u) * 40503u;
+        int32_t x, yy;
+        h ^= h >> 15;
+        x = (int32_t)(h % 240u);
+        yy = top + (int32_t)((h >> 9) % (uint32_t)(bot - top - 4));
+        if (!off && w < 0.7f && (i & 3))         /* (wiped) */
+            continue;
+        pblend(x, yy, 0xffffffu, 150);
+        pblend(x, yy + 1, 0xffffffu, 90);
+        pblend(x + 1, yy, 0xffffffu, 70);
+        if (h >> 29 == 0u)
+            rect(x, yy + 2, 1, 7, 0xffffffu, 50);
+    }
+    for (k = 0; k < 2; k++) {                    /* the wipers */
+        float bx = k ? 150.0f : 62.0f, a = 0.12f + wa * 1.75f, ex = bx - 74.0f * fm_cosf(a) * -1.0f,
+              ey = 157.0f - 74.0f * fm_sinf(a);
+        thick(bx, 157.0f, ex, ey, C24(0x04, 0x04, 0x06), 256);
+    }
+    for (y = 0; y < top + 14; y++) {             /* the roof, its corners round; the mirror */
+        int32_t e = y < top ? 120 : 0, c = y - top;
+        if (y >= top)
+            e = (14 - c) * (14 - c) / 7;
+        if (y < top)
+            hspan(0, W, y, lerpc(cr, 0xffffffu, 8), 256);
+        else {
+            hspan(0, e, y, lerpc(cr, 0xffffffu, 8), 256);
+            hspan(W - e, W, y, lerpc(cr, 0xffffffu, 8), 256);
+        }
+    }
+    rect(118, top, 4, 8, cr, 256);
+    rect(92, top + 7, 56, 15, cr, 256);
+    rect(94, top + 9, 52, 11, lerpc(SKY[hr][1], 0x000000u, 90), 256);
+    for (y = bot; y < H; y++)                    /* the dash */
+        hspan(0, W, y, lerpc(lerpc(cr, 0xffffffu, 26), cr, (y - bot) * 5), 256);
+    rect(0, bot, W, 1, lerpc(cr, 0xffffffu, 60), 256);
+    ellipse(186.0f, 198.0f, 40.0f, 34.0f, lerpc(cr, 0xffffffu, 44), 256);   /* the wheel, nobody at it */
+    ellipse(186.0f, 198.0f, 39.0f, 33.0f, lerpc(cr, 0xffffffu, 34), 256);
+    ellipse(186.0f, 198.0f, 38.0f, 32.0f, lerpc(cr, 0xffffffu, 24), 256);
+    rect(150, 196, 72, 5, lerpc(cr, 0xffffffu, 26), 256);
+    ellipse_fill(186, 199, 11, 9, lerpc(cr, 0xffffffu, 30), 256);
+    rect(84, 164, 58, 30, C24(0x05, 0x05, 0x07), 256);       /* the meter */
+    rect(84, 164, 58, 1, 0x4a4a56u, 256);
+    jp(JP_HIRED, 88, 176, 0xff4a3au, off ? 40 : 256);
+    {
+        uint32_t yen = 730u + 90u * (p->t / 21000u % 90u);
+        for (i = 0; i < 4; i++) {
+            static const uint32_t D[4] = {1000, 100, 10, 1};
+            if (yen >= D[i])
+                seg7n(110 + i * 7, 180, 1, (int)(yen / D[i] % 10u), 0xff4a3au, off ? 26 : 256);
+        }
+    }
+    rect(84, 200, 58, 13, C24(0x05, 0x05, 0x07), 256);       /* the radio */
+    rect(87, 203, 52, 7, 0x5affb0u, off ? 10 : 50 + (int32_t)(p->lv * 90.0f));
+    for (i = 0; i < 12; i++)
+        rect(90 + i * 4, 204, 1, i % 4 ? 2 : 4, 0x063020u, 256);
+    rect(118, 203, 1, 7, 0xff5a4au, off ? 40 : 256);
+    for (k = 0; k < 2; k++) {                    /* the front seats' backs */
+        int32_t x = k ? 146 : 12;
+        rect(x + 22, 188, 38, 20, lerpc(cr, 0x000000u, 90), 256);
+        ellipse_fill(x + 41, 190, 19, 8, lerpc(cr, 0x000000u, 90), 256);
+        ellipse_fill(x + 41, 240, 46, 28, lerpc(cr, 0x000000u, 110), 256);
+    }
+}
+
+/* CH 24 (4): a perfume's commercial that never says its name. A bottle on black, gold in it, the city soft behind; a
+ * light crossing the glass; two lines of words: the second is to be the name, and before it, black, and the first
+ * again (four bars: the music's, its loops' too). Morning: on cream; the broadcast's end: the bottle empty */
+static void pic_perfume(const pic_t *p)
+{
+    static const uint32_t BG[4][2] = {{0x080408u, 0x4a0c1cu}, {0x030308u, 0x1a1040u}, {0xf0dcc8u, 0xc88a6au},
+                                      {0x060608u, 0x16181cu}};
+    static const uint32_t GOLD[4][2] = {{0xffe0a0u, 0xb05a18u}, {0xffd8b8u, 0x8a4a5au}, {0xffecc0u, 0xd08a3au},
+                                        {0x5a6068u, 0x2a2e34u}};
+    const int hr = p->hour & 3;
+    float q = (float)(p->kbar % 4u) + p->kfrac, sw = 40.0f + 160.0f * q * (1.0f / 3.0f);   /* (where in the four) */
+    const int32_t bx = 120, y0 = 92, y1 = 186, hw = 34;
+    int32_t y, k, x, a;
+    if (q >= 3.12f) {                            /* where the name would be */
+        rect(0, 0, W, H, hr == 2 ? 0xf8f0e8u : 0x000000u, 256);
+        return;
+    }
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, lerpc(BG[hr][0], BG[hr][1], y * 256 / H), 256);
+    if (hr != 3)
+        for (k = 0; k < 13; k++) {               /* the city behind, soft, drifting */
+            uint32_t h = (uint32_t)(k + 2) * 2654435761u;
+            h ^= h >> 13;
+            ct_bokeh((int32_t)(h % 260u) - 10 + (int32_t)(q * 5.0f), 40 + (int32_t)((h >> 9) % 110u), 7 + (int32_t)(h >> 28),
+                     k % 3 ? 0xffb868u : 0xff5a7au, hr == 2 ? 70 : 90);
+        }
+    for (y = 187; y < H; y++)                    /* the black glass it stands on */
+        hspan(0, W, y, hr == 2 ? 0xa86a50u : 0x000000u, 110 + (y - 187));
+    for (y = y0; y < y1; y++) {                  /* the bottle: thick glass, the gold in it, lit from the left */
+        int32_t cut = y < y0 + 10 ? 10 - (y - y0) : y > y1 - 5 ? 5 - (y1 - y) : 0;
+        for (x = -hw + cut; x <= hw - cut; x++) {
+            int32_t in = x > -hw + 6 && x < hw - 6 && y > y0 + 20 && y < y1 - 9;
+            float d = (float)(x + bx) - sw - (float)(y - 140) * 0.35f;
+            uint32_t c = in ? lerpc(GOLD[hr][0], GOLD[hr][1], (x + hw) * 256 / (2 * hw))
+                            : lerpc(hr == 2 ? 0xfff8f0u : 0xb8a8b0u, BG[hr][1], 110 + (x + hw) * 100 / (2 * hw));
+            pblend(bx + x, y, c, in ? (hr == 3 ? 60 : 245) : 170);
+            if (d > -9.0f && d < 9.0f)           /* the light crossing */
+                pblend(bx + x, y, 0xffffffu, (int32_t)((9.0f - fm_fabsf(d)) * 18.0f));
+        }
+    }
+    line_a((float)(bx - hw), (float)(y0 + 10), (float)(bx - hw), (float)(y1 - 5), 0xffffffu, 170);
+    line_a((float)(bx - hw + 10), (float)y0, (float)(bx + hw - 10), (float)y0, 0xffffffu, 200);
+    rect(bx - 17, 134, 34, 22, hr == 2 ? 0xfff8f0u : 0x140a0cu, 220);   /* its label, nothing on it */
+    ellipse(120.0f, 145.0f, 12.0f, 7.0f, 0xd8a860u, 90);
+    rect(bx - 9, y0 - 8, 18, 8, 0xd8a860u, hr == 3 ? 110 : 256);   /* the collar, the stopper */
+    rect(bx - 9, y0 - 8, 4, 8, 0xfff0c8u, hr == 3 ? 60 : 200);
+    for (y = 0; y < 22; y++)
+        hspan(bx - 15 + (y < 4 ? 4 - y : 0), bx + 16 - (y < 4 ? 4 - y : 0), y0 - 30 + y,
+              lerpc(hr == 2 ? 0x8a4a3au : 0x2a1418u, 0x000000u, y * 6), 256);
+    rect(bx - 12, y0 - 26, 2, 16, 0xffffffu, 130);
+    for (y = 0; y < 34; y++) {                   /* its reflection */
+        a = (34 - y) * 3;
+        hspan(bx - hw, bx + hw, 188 + y, GOLD[hr][1], hr == 3 ? a / 3 : a);
+    }
+    a = (int32_t)(fm_clampf((q - 0.35f) * 1.6f, 0, 1) * fm_clampf((1.75f - q) * 3.0f, 0, 1) * 256.0f);
+    if (a > 0)
+        jp_mid(JP_PF_0, 120, 222, hr == 2 ? 0x5a2018u : 0xfff0d8u, a);
+    a = (int32_t)(fm_clampf((q - 2.1f) * 1.8f, 0, 1) * 256.0f);
+    if (a > 0)
+        jp_mid(JP_PF_1, 120, 222, hr == 2 ? 0x5a2018u : 0xfff0d8u, a);
+    glint(138.0f, 98.0f, 9, p->ring_ms, 0xffffffu);
+}
+
+/* CH 24 (5): a launderette late at night. A wall of dryers, one going round, someone's things in it; the neon in the
+ * window, its light on the steel; the minutes left: one. Its bell: the figure blinks, and it goes on. Morning: the
+ * sun in the glass; the broadcast's end: the drum still, the neon out */
+static void pic_laundry(const pic_t *p)
+{
+    static const uint32_t WALL[4][2] = {{0x5a6a8au, 0x3a4464u}, {0x28305au, 0x161a38u}, {0xe0e8e8u, 0xbccaccu},
+                                        {0x1c2224u, 0x0e1214u}};
+    static const uint32_t ST[4] = {0xd4dce8u, 0x7a88b8u, 0xf8fafau, 0x3a4246u};
+    static const uint32_t CL[5] = {0xff7aa8u, 0xffe08au, 0x7ae0e8u, 0xf4f0ffu, 0x8a7ae8u};
+    const int hr = p->hour & 3, off = hr == 3;
+    const uint32_t nc = 0xff4a9au;
+    float t = (float)p->t * 0.001f, th = off ? 0.6f : t * 5.46f;   /* (once round in 1.15 s: its sound's) */
+    int32_t y, k, i, na = off ? 14 : hr == 2 ? 100 : 230 + (int32_t)(26.0f * fm_sinf(t * 31.0f));
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, lerpc(WALL[hr][0], WALL[hr][1], y * 256 / H), 256);
+    rect(0, 0, W, 48, hr == 2 ? 0xc8e4f4u : 0x080818u, 256);   /* the window over them: the street, the neon */
+    ct_skyline(0, W, 48, 34, hr == 2 ? 0x9cb0c4u : 0x14122cu, 55u, hr == 2 ? 0 : off ? 60 : 170, p->t);
+    if (hr != 2 && !p->osd_x) {                  /* (dark while the channel's number has the corner; in the
+                                                  * morning, its clock) */
+        int32_t w = JP[JP_NEON].w, x = 226 - w;
+        rect(x - 7, 8, w + 14, 24, 0x06060cu, off ? 160 : 120);
+        rect(x - 7, 8, w + 14, 1, nc, na);
+        rect(x - 7, 31, w + 14, 1, nc, na);
+        jp(JP_NEON, x + 1, 25, nc, na / 2);
+        jp(JP_NEON, x - 1, 25, nc, na / 2);
+        jp(JP_NEON, x, 25, 0xffd8ecu, na);
+    }
+    rect(0, 48, W, 3, lerpc(ST[hr], 0x000000u, 80), 256);
+    for (k = 0; k < 3; k++) {                    /* the machines: the middle one large */
+        int32_t x = k == 1 ? 60 : k ? 184 : -64, w = 120, cx = x + 60, cy = 142, r = 44;
+        rect(x + 1, 52, w - 2, 170, ST[hr], 256);
+        rect(x + 1, 52, 2, 170, lerpc(ST[hr], 0xffffffu, 120), 256);
+        rect(x + w - 4, 52, 3, 170, lerpc(ST[hr], 0x000000u, 70), 256);
+        rect(x + 8, 60, w - 16, 24, lerpc(ST[hr], 0x000000u, 50), 256);   /* its panel */
+        if (!off && hr != 2)
+            for (y = 52; y < 120; y++)           /* the neon on the steel */
+                hspan(x + 3, x + w - 4, y, nc, (120 - y) * 2 / 3);
+        ellipse_fill(cx, cy, r + 8, r + 8, lerpc(ST[hr], 0x000000u, 60), 256);
+        ellipse_fill(cx, cy, r + 5, r + 5, lerpc(ST[hr], 0xffffffu, 90), 256);
+        ellipse_fill(cx, cy, r, r, 0x0a0a14u, 256);
+        if (k != 1) {
+            ellipse_fill(cx, cy, r - 4, r - 4, 0x16182au, 256);
+            continue;
+        }
+        ellipse_fill(cx, cy, r - 3, r - 3, off ? 0x101218u : 0x4a3a30u, 256);   /* its lamp on; the drum's holes */
+        for (i = 0; i < 24; i++) {
+            float a = th + (float)i * (FM_TWO_PI / 8.0f) + (float)(i / 8) * 0.26f, q = 14.0f + 11.0f * (float)(i / 8);
+            pblend(cx + (int32_t)(q * fm_cosf(a)), cy + (int32_t)(q * fm_sinf(a)), 0x000000u, 200);
+        }
+        for (i = 0; i < 3; i++) {                /* its three fins */
+            float a = th + (float)i * (FM_TWO_PI / 3.0f);
+            thick((float)cx + 40.0f * fm_cosf(a), (float)cy + 40.0f * fm_sinf(a), (float)cx + 29.0f * fm_cosf(a),
+                  (float)cy + 29.0f * fm_sinf(a), 0x9a8a80u, 256);
+        }
+        for (i = 0; i < 5; i++) {                /* the washing: carried up the side, falling across */
+            float u = off ? 0.05f * (float)i : t * 0.87f + (float)i * 0.21f, a, x0, yy;
+            int32_t rx = 12 - i % 3 * 2, ry = 8 + i % 2 * 3;
+            u -= (float)(int32_t)u;
+            if (off) {
+                x0 = -18.0f + 9.0f * (float)i;
+                yy = 27.0f - (float)(i % 2) * 5.0f;
+            } else if (u < 0.6f) {               /* (from the bottom up the left, over the top) */
+                a = 1.75f + u * (1.0f / 0.6f) * 3.1f;
+                x0 = 27.0f * fm_cosf(a);
+                yy = 27.0f * fm_sinf(a);
+            } else {
+                float f = (u - 0.6f) * 2.5f;
+                x0 = 27.0f * fm_cosf(4.85f) * (1.0f - f) + 27.0f * fm_cosf(1.75f) * f;
+                yy = 27.0f * fm_sinf(4.85f) + (27.0f * fm_sinf(1.75f) - 27.0f * fm_sinf(4.85f)) * f * f;
+            }
+            ellipse_fill(cx + (int32_t)x0, cy + (int32_t)yy, rx, ry, lerpc(CL[i], 0x000000u, off ? 150 : 40), 256);
+            ellipse_fill(cx + (int32_t)x0 - 2, cy + (int32_t)yy - 2, rx / 2, ry / 2, lerpc(CL[i], 0xffffffu, 50),
+                         off ? 60 : 200);
+        }
+        for (i = 0; i < 9; i++)                  /* the door's glass: the window in it */
+            line_a((float)(cx - 32 + i), (float)(cy - 12 + i / 3), (float)(cx - 12 + i), (float)(cy - 34 + i / 3),
+                   hr == 2 || off ? 0xffffffu : nc, off ? 14 : 46);
+        rect(cx + r + 1, cy - 8, 5, 16, lerpc(ST[hr], 0x000000u, 100), 256);
+        rect(cx - 16, 63, 32, 18, 0x080a08u, 256);   /* the minutes left */
+        if (!(p->ring_ms < 2400u && p->ring_ms / 300u % 2u)) {
+            seg7n(cx - 9, 66, 1, 0, 0x6aff9au, off ? 30 : 256);
+            seg7n(cx + 2, 66, 1, 1, 0x6aff9au, off ? 30 : 256);
+        }
+        ellipse_fill(cx + 34, 72, 3, 3, off ? 0x3a1a1au : 0xff6a4au, 256);
+    }
+    for (y = 222; y < H; y++)                    /* the floor, the neon's light in it */
+        hspan(0, W, y, lerpc(WALL[hr][1], 0x000000u, 120), 256);
+    if (!off && hr != 2)
+        ellipse_fill(150, 232, 80, 7, nc, 40);
+}
+
+/* CH 24 (6): the answering machine and its old messages. A dark room, the city's light in through the curtains' gap and
+ * across the wall; the machine on its table: a small cassette's window, its reels going while a message plays, how many
+ * there are, in red, blinking while it waits. Four messages, always */
+static void pic_tape(const pic_t *p)
+{
+    static const uint32_t ROOM[4][2] = {{0x2a2046u, 0x4a3058u}, {0x141a3cu, 0x242c5cu}, {0x8a7e90u, 0xb8a6a4u},
+                                        {0x12161au, 0x20262au}};
+    static const uint32_t OUT[4] = {0xff9a7au, 0x6a8affu, 0xfff4d8u, 0x4a5a60u};
+    static const uint32_t BD[4][2] = {{0x7a6e86u, 0x4a4258u}, {0x565c88u, 0x323658u}, {0xd8d0ccu, 0xa49c9cu},
+                                      {0x343a3eu, 0x1c2022u}};
+    const int hr = p->hour & 3, sb = (int)(p->kbar % 8u), n = (int)(p->kbar / 8u % 4u), pl = sb <= 6 && hr != 3;
+    const uint32_t *bd = BD[hr], red = 0xff3a3au;
+    const float t = (float)p->t * 0.001f;
+    int32_t y, k, i, on;
+    for (y = 0; y < H; y++)
+        hspan(0, W, y, lerpc(ROOM[hr][0], ROOM[hr][1], y * 256 / H), 256);
+    rect(168, 0, 72, 128, lerpc(OUT[hr], 0x000000u, hr == 2 ? 0 : 150), 256);   /* the window, the city in the gap */
+    ct_skyline(168, 240, 128, 84, hr == 2 ? 0xa898a8u : 0x0a0816u, 77u, hr == 2 ? 0 : hr == 3 ? 60 : 220, p->t);
+    for (i = 0; i < 2; i++)                      /* the curtains, their folds */
+        for (k = 0; k < 34; k++) {
+            int32_t x = i ? 206 + k : 160 + k, f = (k * 5 + (int32_t)(3.0f * fm_sinf(t * 0.5f + (float)k * 0.2f))) % 24;
+            rect(x, 0, 1, 138, lerpc(ROOM[hr][1], 0x000000u, 40 + (f < 12 ? f : 24 - f) * 7), 256);
+        }
+    for (y = 34; y < 134; y++) {                 /* the gap's light across the wall, a car's now and then in it */
+        int32_t x = 40 + (y - 34) * 2 / 5, c = (int32_t)(t * 26.0f) % 420;
+        if (under_name(p, x, y, y))
+            continue;
+        hspan(x, x + 16, y, OUT[hr], hr == 3 ? 14 : 64);
+        if (hr != 3 && c < 150)
+            hspan(x + c - 20, x + c + 14, y, 0xfff0d0u, 36);
+    }
+    for (y = 178; y < H; y++)                    /* the table */
+        hspan(0, W, y, lerpc(lerpc(ROOM[hr][1], hr == 2 ? 0x8a5a4au : 0x3a2030u, 150), 0x000000u, (y - 178) * 2), 256);
+    rect(0, 178, W, 1, lerpc(ROOM[hr][1], 0xffffffu, 40), 256);
+    ellipse_fill(116, 208, 88, 7, 0x000000u, 110);
+    for (y = 0; y < 26; y++)                     /* the machine: its top sloping to us, its front */
+        hspan(40 - y / 3, 192 + y / 3, 126 + y, lerpc(bd[0], 0xffffffu, 26 - y), 256);
+    rect(31, 152, 170, 54, bd[1], 256);
+    rect(31, 152, 170, 1, lerpc(bd[0], 0xffffffu, 70), 256);
+    for (k = 0; k < 6; k++)                      /* its speaker */
+        rect(150, 132 + k * 3, 34, 1, lerpc(bd[0], 0x000000u, 110), 256);
+    rect(46, 158, 74, 42, lerpc(bd[1], 0x000000u, 110), 256);   /* the cassette, behind its door */
+    rect(50, 162, 66, 34, hr == 2 ? 0x5a5458u : 0x2a2632u, 256);
+    rect(54, 165, 58, 9, hr == 3 ? 0x5a5a5au : 0xe8dcc8u, hr == 1 ? 130 : 220);
+    rect(62, 177, 42, 15, 0x0c0a10u, 256);
+    for (k = 0; k < 2; k++) {                    /* its reels: one filling */
+        int32_t cx = k ? 95 : 71, r = k ? 5 + n : 9 - n;
+        float a = pl ? t * (k ? 2.6f : 2.0f) : 0.4f;
+        ellipse_fill(cx, 184, r > 7 ? 7 : r, r > 7 ? 7 : r, 0x5a4034u, 256);
+        ellipse_fill(cx, 184, 4, 4, 0xe8e4e0u, hr == 3 ? 90 : 240);
+        for (i = 0; i < 3; i++)
+            pblend(cx + (int32_t)(2.6f * fm_cosf(a + (float)i * 2.094f) + 0.5f),
+                   184 + (int32_t)(2.6f * fm_sinf(a + (float)i * 2.094f) + 0.5f), 0x101010u, 256);
+    }
+    line_a(46.0f, 192.0f, 62.0f, 158.0f, 0xffffffu, 26);
+    line_a(50.0f, 192.0f, 66.0f, 158.0f, 0xffffffu, 26);
+    rect(130, 158, 34, 40, 0x0a0406u, 256);      /* how many; which, while it plays */
+    on = hr == 3 ? 40 : pl ? 256 : (p->t / 500u & 1u) ? 256 : 40;
+    ellipse_fill(147, 178, 24, 25, red, on / 8);
+    seg7n(138, 161, 3, pl ? n + 1 : 4, red, on);
+    jp(JP_MSGS, 169, 168, lerpc(bd[0], 0xffffffu, 120), 230);
+    for (k = 0; k < 3; k++) {                    /* its keys; the one for clearing them, dusty */
+        rect(169, 174 + k * 9, 24, 6, lerpc(bd[0], 0xffffffu, k == 2 ? 10 : 34), 256);
+        if (!k)
+            ellipse_fill(174, 177, 1, 1, pl ? 0x5aff8au : 0x1a3a24u, 256);
+    }
+    if (hr != 3)                                 /* the red on the table */
+        ellipse_fill(147, 212, 30, 4, red, on / 5);
+}
 /* the eye-catch (OCT): a card between, then the programme. Flat shapes, near, nothing far off: not a programme */
 static void ec_sun(uint32_t ms)                  /* a sun of bands on a pink sky, its bands rising */
 {

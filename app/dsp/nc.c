@@ -103,6 +103,8 @@ typedef struct {
     float a, d, s, rel, amp;                     /* attack (s), decay (s), sustain (of the peak), release (s), level */
     float vibr, vibd, vibt;                      /* vibrato: rate (Hz), depth (of the pitch), coming in over (s) */
     float trr, trd;                              /* tremolo: rate (Hz), depth */
+    float scd, sct;                              /* coming up into the note: from how far under (of the pitch), over
+                                                  * (s); 0: none */
 } patch_t;
 static const patch_t EP = {1, 2.4f, .35f, .3f, 14, .8f, .04f, .004f, 1.1f, 0, .25f, .1f, 0, 0, 0, 0, 0};
 static const patch_t BASS = {1, 5, .7f, .05f, 3, 1.4f, .015f, .003f, .3f, .3f, .06f, .2f, 0, 0, 0, 0, 0};
@@ -115,14 +117,22 @@ static const patch_t MAR = {4, 2.2f, 0, .035f, 10, .4f, .01f, .002f, .22f, 0, .0
 static const patch_t BRASS = {1, .5f, 2.6f, .07f, 0, 0, 0, .05f, .4f, .65f, .14f, .045f, 0, 0, 0, 0, 0};
 static const patch_t BOX = {1, .5f, .05f, .12f, 6.3f, .7f, .012f, .001f, 1.6f, 0, .4f, .06f, 0, 0, 0, 0, 0};   /* a
                                                   * music box's tooth: near a sine, its pluck a moment of metal */
-enum { P_EP, P_BASS, P_LEAD, P_PAD, P_BELL, P_BASS2, P_VIB, P_MAR, P_BRASS, P_BOX };
-static const patch_t *const PATCH[10] = {&EP, &BASS, &LEAD, &PAD, &BELL, &BASS2, &VIB, &MAR, &BRASS, &BOX};
+static const patch_t SAX = {1, 1.1f, 2.3f, .09f, 2, .5f, .05f, .035f, .6f, .82f, .13f, .07f, 5.0f, .008f, .4f, 0, 0,
+                            .05f, .05f};         /* CH 24's saxophone: a reed's edge at its start, up into each note */
+static const patch_t FRET = {1, 1.7f, .75f, .22f, 0, 0, 0, .012f, 1.3f, .5f, .12f, .19f, 4.6f, .005f, .35f, 0, 0,
+                             .045f, .045f};      /* a fretless bass: rounder, sliding up */
+static const patch_t TONE = {1, 0, 0, .1f, 0, 0, 0, .004f, .5f, 1, .02f, .05f, 0, 0, 0, 0, 0, 0, 0};   /* an answering
+                                                  * machine's: a sine, held */
+enum { P_EP, P_BASS, P_LEAD, P_PAD, P_BELL, P_BASS2, P_VIB, P_MAR, P_BRASS, P_BOX, P_SAX, P_FRET, P_TONE };
+static const patch_t *const PATCH[13] = {&EP, &BASS, &LEAD, &PAD, &BELL, &BASS2, &VIB, &MAR, &BRASS, &BOX, &SAX, &FRET,
+                                         &TONE};
 
 typedef struct {
     float cph, cinc, mph, minc, m2ph, m2inc;
     float idx, idx_t, idx_k, t2, t2_k;
     float env, peak, a_inc, d_k, sus, r_k;
     float vph, vinc, vdep, vg, vg_inc, tph, tinc, tdep;
+    float sc, sck;                               /* how far under its note still; its closing (a sample) */
     uint32_t gate;
     int32_t wait;
     uint8_t on, stage, bus, ens;                 /* ens: the chords, chorused as well (a song that stays) */
@@ -189,6 +199,8 @@ static void voice_start(const patch_t *p, float midi, float vel, float r, uint32
     v->tph = 0.0f;
     v->tinc = p->trr * r * (1.0f / SR);
     v->tdep = p->trd;
+    v->sc = p->scd;
+    v->sck = p->scd > 0.0f ? r / (p->sct * SR) : 0.0f;
     v->gate = dur;
     v->wait = wait;
     v->stage = 0;
@@ -223,6 +235,15 @@ static void voices_render(float *src, float *jb, float *en, uint32_t n)
             if (v->vph >= 1.0f)
                 v->vph -= 1.0f;
             w = 1.0f + v->vdep * v->vg * sine(v->vph);
+            cinc *= w;
+            minc *= w;
+            m2inc *= w;
+        }
+        if (v->sc > 0.0f) {                      /* coming up into the note, once a chunk */
+            float w = 1.0f - v->sc;
+            v->sc -= v->sc * fm_minf(1.0f, v->sck * (float)n);
+            if (v->sc < 1e-4f)
+                v->sc = 0.0f;
             cinc *= w;
             minc *= w;
             m2inc *= w;
@@ -1093,23 +1114,26 @@ typedef struct {
 enum { ST_SONG, ST_WATER, ST_DISC, ST_HAZE, ST_DIALOGS, ST_DESKTOP, ST_MALL, ST_ESCALATOR, ST_ELEVATOR, ST_CORP,
        ST_CHART, ST_SLIDE, ST_ECHO_SUNG, ST_ECHO_SAX, ST_ECHO_KEYS,
        ST_END_CHORD, ST_END_CHOIR, ST_END_RADIO, ST_DRIVE, ST_SAVER, ST_ROOF, ST_HOLD, ST_REV, ST_BOX, ST_DREAM, ST_LOAD, ST_FOUNT, ST_DESK, ST_WALL, ST_SEATS, ST_KARAOKE,
-       ST_WALTZ, ST_DOME, ST_CCTV, ST_POOL, ST_ISLE, ST_N };
+       ST_WALTZ, ST_DOME, ST_CCTV, ST_POOL, ST_ISLE,
+       ST_PLATFORM, ST_LOUNGE, ST_TAXI, ST_PERFUME, ST_LAUNDRY, ST_TAPE, ST_N };
 /* a table a kind a row, written whole (a short one would be filled with nothing, and say nothing) */
 #define ST_ROWS(a) typedef char a##_rows[sizeof a / sizeof a[0] == ST_N ? 1 : -1]
 typedef char st_chans[ST_N == NC_NKIND ? 1 : -1];
 /* the channels' kinds (a kind added to a channel later goes at its end: the others keep their places, their songs) */
-const uint8_t nc_kn[NC_NCH] = {6, 6, 6, 6, 6, 6};
+const uint8_t nc_kn[NC_NCH] = {6, 6, 6, 6, 6, 6, 6};
 const uint8_t nc_kind_of[NC_NCH][NC_KMAX] = {{ST_SONG, ST_WATER, ST_DISC, ST_DRIVE, ST_DREAM, ST_KARAOKE},
                                              {ST_HAZE, ST_DIALOGS, ST_DESKTOP, ST_SAVER, ST_LOAD, ST_ISLE},
                                              {ST_MALL, ST_ESCALATOR, ST_ELEVATOR, ST_ROOF, ST_FOUNT, ST_WALTZ},
                                              {ST_CORP, ST_CHART, ST_SLIDE, ST_HOLD, ST_DESK, ST_CCTV},
                                              {ST_ECHO_SUNG, ST_ECHO_SAX, ST_ECHO_KEYS, ST_REV, ST_WALL, ST_POOL},
-                                             {ST_END_CHORD, ST_END_CHOIR, ST_END_RADIO, ST_BOX, ST_SEATS, ST_DOME}};
+                                             {ST_END_CHORD, ST_END_CHOIR, ST_END_RADIO, ST_BOX, ST_SEATS, ST_DOME},
+                                             {ST_PLATFORM, ST_LOUNGE, ST_TAXI, ST_PERFUME, ST_LAUNDRY, ST_TAPE}};
 /* a kind's chorus on its chords (the electric piano, the pad): its share (0: none). The song that stays, the slow jam
  * by the water, the mall's three: as much */
 static const float ENS_KG[] = {0.7f, 0.7f, 0, 0, 0, 0, 0.7f, 0.7f, 0.7f, 0, 0, 0, 0.7f, 0.7f, 0.7f, 0.7f, 0.7f, 0.5f,
                                0.7f, 0, 0.7f, 0, 0.7f, 0.5f, 0.7f, 0, 0.7f, 0, 0, 0.7f, 0.7f, 0.7f,
-                               0.7f, 0, 0.7f, 0};
+                               0.7f, 0, 0.7f, 0,
+                            0.6f, 0.5f, 0.7f, 0.7f, 0.4f, 0.7f};
 ST_ROWS(ENS_KG);
 static float ens_amt;
 static const style_t STYLE[] = {
@@ -1210,15 +1234,31 @@ static const style_t STYLE[] = {
     /* CH 06 (6): the island in a CD-ROM (a bright tropic of the computer's: its haze light) */
     {96, 104, 3, {4, 4, 4}, {{0, 4, 3, 0}, {3, 0, 1, 4}, {0, 5, 3, 4}}, .7f, .82f, .35f, 8000, .25f, 0, .8f, 0, 1, 2,
      {2, 4}, 0},
-};
+    /* CH 24: the platform after the last train (a quick record slowed deep, as the song that stays); the lounge (hardly
+     * slowed); the taxi's radio (small, its highs gone; the rain for the murmur); the perfume's commercial; the
+     * launderette (its machine for the murmur); the answering machine */
+    {112, 124, 4, {4, 4, 4, 4}, {{3, 2, 1, 4}, {1, 4, 0, 5}, {3, 4, 2, 5}, {5, 1, 3, 4}}, .6f, .72f, .24f, 9500, .1f, 0,
+     1.6f, .08f, 1, 3, {1, 1, 2}, 0},
+    {88, 96, 4, {8, 8, 4, 8}, {{3, 2, 1, 4, 0, 5, 1, 4}, {1, 4, 0, 3, 1, 4, 0, 0}, {3, 4, 2, 5},
+     {5, 1, 4, 0, 3, 2, 1, 4}}, .82f, .92f, .24f, 12000, 0, 0, .3f, .07f, 1, 2, {4, 8}, 0},
+    {90, 100, 3, {8, 8, 8}, {{0, 5, 1, 4, 3, 2, 1, 4}, {3, 4, 2, 5, 1, 2, 3, 4}, {5, 3, 0, 4, 5, 3, 1, 4}}, .68f, .8f, .2f,
+     3400, 0, .06f, 1, .05f, 1, 3, {1, 2, 4}, 0},
+    {84, 94, 3, {4, 4, 4}, {{3, 2, 1, 4}, {0, 5, 1, 4}, {5, 3, 1, 4}}, .64f, .76f, .42f, 9000, .25f, 0, .8f, 0, 1, 3,
+     {1, 2, 4}, 0},
+    {104, 114, 4, {4, 4, 2, 4}, {{1, 4, 0, 5}, {3, 2, 3, 2}, {1, 4}, {5, 3, 1, 4}}, .74f, .84f, .2f, 6500, 0, .05f, .6f,
+     .09f, 1.4f, 2, {2, 4}, 0},
+    {88, 98, 3, {4, 4, 4}, {{3, 4, 2, 5}, {5, 3, 0, 4}, {1, 4, 0, 5}}, .62f, .72f, .26f, 6000, .2f, 0, 1, .05f, 1.2f, 3,
+     {1, 2, 4}, 0},};
 ST_ROWS(STYLE);
 /* the source's level a programme (those without drums a little up, to sit near the others) */
 /* the record's air: a second lift above ~3.5 kHz (the hats, the breath: an old record's top, slowed) */
 static const float AIR[] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, .4f, 0, 0, 0, 0, 0, .4f, 0, 0, 0, 0, 0,
-                            0, 0, 0, 0, 0, 0};
+                            0, 0, 0, 0, 0, 0,
+                            .6f, .5f, 0, 0, 0, 0};
 ST_ROWS(AIR);
 static const float LVL[] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f, 1.35f, 2, 2, 2.4f, .85f, 1.2f, 1.6f, 1.5f, 1.8f, 3.2f, 2, 2.3f, .62f, 2, 1.95f, 1.5f, 1.15f, 2,
-                            1.03f, 1.19f, 2.08f, 1.92f, 1.8f, 1.9f};
+                            1.03f, 1.19f, 2.08f, 1.92f, 1.8f, 1.9f,
+                            1.1f, 1.33f, 1, 1.55f, 1.55f, .92f};
 ST_ROWS(LVL);
 /* and each programme's own (a kind at its hour), on the whole of it (its dust and air too, as it was mixed; not the
  * set's sounds): all as loud as the song that stays at the same hour (BS.1770, gated, ten minutes of each from
@@ -1261,6 +1301,12 @@ static const float LVT[][NC_NHOUR] = {
     {1, 0.977f, 0.944f, 1.047f, 0.955f},
     {1, 0.989f, 1.035f, 0.923f, 0.881f},
     {1, 1.072f, 1.047f, 0.977f, 1.023f},
+    {0.977f, 1.072f, 0.977f, 1.072f, 1.012f},
+    {1.000f, 1.109f, 1.047f, 1.084f, 1.023f},
+    {0.933f, 0.977f, 0.891f, 0.933f, 0.966f},
+    {0.944f, 0.966f, 0.912f, 0.966f, 0.944f},
+    {1.012f, 1.084f, 1.000f, 1.135f, 1.035f},
+    {0.892f, 0.892f, 0.966f, 0.933f, 0.901f},
 };
 ST_ROWS(LVT);
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
@@ -1299,14 +1345,20 @@ static const prod_t PROD[] = {
     {.05f, {4, 8}, .1f, .3f, .1f, .3f, .25f},
     {.03f, {4, 8}, 0, .1f, 0, .6f, .2f},
     {.04f, {4, 8}, 0, .2f, 0, .5f, .2f},
-};
+    /* (CH 24: the hand's own channel: short loops, chopped; the lounge hardly, the launderette round and round) */
+    {.1f, {1, 2}, .35f, .8f, .2f, .15f, .25f},
+    {.03f, {4, 8}, 0, .15f, 0, .2f, .15f},
+    {.09f, {1, 2}, .3f, .7f, .15f, .2f, .3f},
+    {.08f, {2, 4}, .2f, .6f, .35f, .3f, .2f},
+    {.09f, {2, 4}, 0, .2f, 0, .2f, .3f},
+    {.06f, {2, 4}, .3f, .6f, .3f, .3f, .2f},};
 ST_ROWS(PROD);
 /* a fragment off the beat (of those caught), a kind: the songs' and the office's the most, the mall's and the
  * endings' the least; the song that stays none (as it was heard and kept) */
 static const float OFFB[] = {
     0, .5f, .5f, .25f, .25f, .25f, .2f, .2f, .2f, .4f, .4f, .4f, .3f, .3f, .3f, .15f, .15f, .15f,
     .5f, .25f, .2f, .4f, .3f, .15f, .5f, .25f, .2f, .4f, .3f, .15f, .5f, .2f, .15f, .4f, .3f, .25f,
-};
+    .5f, .1f, .4f, .3f, .1f, .5f};
 ST_ROWS(OFFB);
 /* the programmes' hours: each hour a channel's kinds (1-6 as written, 7-12 night, 13-18 morning ..). Night: slower, a bigger and
  * darker room, the haze's heads, half time, the chords moved (the tonic to the sixth, most others a third below;
@@ -1510,15 +1562,18 @@ static float echo_t = 0.5f;
  * the room of echoes' (a moment's echoes are what it is) and the roof's (the wall across: a slap, off the beat) */
 static const float ECHO_B[] = {1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1, 1.5f, .75f,
                                1.5f, 1.5f, 1.5f, 1.5f, 1.5f, .4f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f,
-                               1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f};
+                               1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f,
+                               .75f, 1.5f, 1.5f, 1, 1.5f, .75f};
 ST_ROWS(ECHO_B);
 static const float ECHO_FB[] = {.28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .28f, .55f, .5f, .6f,
                                 .28f, .28f, .28f, .28f, .28f, .18f, .28f, .2f, .28f, .35f, .28f, .28f, .28f, .3f, .28f,
-                                .28f, .28f, .28f, .28f, .35f, .28f};
+                                .28f, .28f, .28f, .28f, .35f, .28f,
+                                .4f, .25f, .28f, .45f, .2f, .4f};
 ST_ROWS(ECHO_FB);
 static const float ECHO_RD[] = {.2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .2f, .55f, .5f, .55f,
                                 .2f, .2f, .2f, .2f, .2f, .3f, .2f, .1f, .2f, .3f, .2f, .2f, .2f, .2f, .2f,
-                                .2f, .2f, .2f, .2f, .35f, .2f};
+                                .2f, .2f, .2f, .2f, .35f, .2f,
+                                .28f, .15f, .2f, .35f, .14f, .32f};
 ST_ROWS(ECHO_RD);
 static float echo_fb = 0.28f, echo_rd = 0.2f;
 
@@ -1542,7 +1597,7 @@ static void note(float b, int patch, int m, float len, float vel)   /* at beat b
                                                   * on the vibraphone (as loud as they were) */
         vel *= patch == P_BRASS ? 0.45f : 1.7f;
         patch = patch == P_BRASS ? P_EP : P_VIB;
-    } else if (hour == 2 && patch == P_LEAD) {   /* morning: the line on the vibraphone */
+    } else if (hour == 2 && (patch == P_LEAD || patch == P_SAX)) {   /* morning: the line on the vibraphone */
         vel *= 1.07f;
         patch = P_VIB;
     }
@@ -1921,6 +1976,254 @@ static void arr_isle(void)                       /* the island in a CD-ROM: its 
     if (bar % 2)
         for (i = 0; i < 4; i++)
             note(3.0f + 0.25f * (float)i, P_VIB, fold(key + 24 + tone(deg, 2 * i), 67, 86), 0.5f, 0.3f);
+}
+
+/* CH 24, the city: what a smooth record is, and what a hand does with one line of it. Its own parts: the chords with
+ * their ninths (not over the third and the seventh degrees: there a ninth is a semitone off the root), a chord a
+ * semitone over the next one just before it, a saxophone and a fretless bass that come up into their notes */
+static void ct_chord(float b, int deg, int key, int up, float len, float vel)   /* the electric piano: the third, the
+                                                  * seventh, the ninth (or the fifth); up: semitones */
+{
+    int i, d7 = deg % 7;
+    static const int8_t K[3] = {2, 6, 8};
+    for (i = 0; i < 3; i++)
+        note(b, P_EP, fold(key + 12 + tone(deg, i == 2 && (d7 == 2 || d7 == 6) ? 4 : K[i]), 56, 73) + up, len,
+             vel * (i ? 0.88f : 1.0f));
+}
+static void ct_into(int deg, int key, float vel)  /* the bar's last eighth: the next chord's, a semitone over it
+                                                  * (nothing if the chord stays) */
+{
+    int nd = song.prog[(bar + 1) % song.nprog];
+    if (nd != deg)
+        ct_chord(sw(3.5f), nd, key, 1, 0.33f, vel);   /* (let go before the bar's line: eight voices) */
+}
+static void ct_bass(int deg, int key, float vel)  /* the fretless: the root held, the fifth, the octave let go, a
+                                                  * semitone into the next */
+{
+    int root = fold(key - 12 + tone(deg, 0), 33, 45), nd = song.prog[(bar + 1) % song.nprog],
+        nx = fold(key - 12 + tone(nd, 0), 33, 45);
+    note(0, P_FRET, root, 1.4f, vel);
+    note(sw(1.5f), P_FRET, root + tone(deg, 4) - tone(deg, 0), 0.9f, vel * 0.75f);
+    note(sw(2.5f), P_FRET, root + 12, 0.8f, vel * 0.7f);
+    note(sw(3.5f), P_FRET, nd == deg ? root + tone(deg, 4) - tone(deg, 0) : nx + (nx > root ? -1 : 1), 0.36f,
+         vel * 0.75f);
+}
+static void ct_line(int patch, int half, int i0, int i1, float b, int base, float vel)   /* the motif's eighths i0 ..
+                                                  * i1-1 of its bar half, from beat b */
+{
+    int i;
+    for (i = i0; i < i1; i++) {
+        int d = song.motif[half * 8 + i], k = 1;
+        if (d < 0)
+            continue;
+        while (i + k < i1 && song.motif[half * 8 + i + k] < 0 && k < 4)
+            k++;
+        note(sw(b + 0.5f * (float)(i - i0)), patch, base + PENT[d % 5] + 12 * (d / 5), (float)k * 0.5f * 0.95f, vel);
+    }
+}
+
+static int ct_half(void)                         /* the motif's fuller bar: the one line kept (a bar of rests would
+                                                  * leave nothing to go round) */
+{
+    int i, n = 0;
+    for (i = 0; i < 8; i++)
+        n += (song.motif[i] >= 0) * (i < 4 ? 2 : 1) - (song.motif[8 + i] >= 0) * (i < 4 ? 2 : 1);
+    return n < 0;
+}
+
+static void arr_platform(void)                   /* the platform after the last train: a whole band, and of its tune
+                                                  * only one bar of the saxophone, over and over: whole, then its
+                                                  * first half twice; every eighth bar the band out from under it;
+                                                  * every sixteenth, the platform's bells for a train there is not */
+{
+    static const int8_t CHIME[6] = {0, 4, 2, 7, 5, 11};
+    int i, deg = c.deg, key = c.key, out = bar % 8 == 7;
+    ct_chord(0, deg, key, 0, 1.3f, 0.62f);
+    if (!out) {
+        ct_chord(sw(1.5f), deg, key, 0, 1.7f, 0.5f);
+        ct_into(deg, key, 0.42f);
+        ct_bass(deg, key, 0.95f);
+        drum(0, K_KICK, 0, 0.75f, 0);
+        drum(1.75f, K_KICK, 0, 0.45f, 0);
+        drum(2.5f, K_KICK, 0, 0.7f, 0);
+        drum(1, K_SNARE, 0, 0.7f, 0);
+        drum(3, K_SNARE, 0, 0.7f, 0);
+        for (i = 0; i < 16; i++)
+            drum(sw16(0.25f * (float)i), K_HIT, H_HAT, i % 4 == 0 ? 0.45f : i & 1 ? 0.2f : 0.36f, 0);
+    } else
+        note(0, P_FRET, fold(key - 12 + tone(deg, 0), 33, 45), 3.6f, 0.8f);
+    if (bar % 2 == 0)
+        ct_line(P_SAX, ct_half(), 0, 8, 0, key + 12, 0.95f);
+    else {
+        ct_line(P_SAX, ct_half(), 0, 4, 0, key + 12, 0.95f);
+        ct_line(P_SAX, ct_half(), 0, 4, 2, key + 12, 0.8f);
+    }
+    if (bar % 16 == 15)
+        for (i = 0; i < 6; i++)
+            note(0.5f * (float)i, P_BELL, key + 24 + CHIME[i], 0.9f, 0.4f);
+    if (bar % 8 == 0)
+        drum(0, K_HIT, H_CRASH, 0.45f, 0);
+}
+
+static void arr_lounge(void)                     /* the lounge on a high floor: the record itself, hardly touched: the
+                                                  * electric piano, the fretless, the guitar's chops, the saxophone's
+                                                  * tune three bars of four, the piano answering on the fourth */
+{
+    int i, deg = c.deg, key = c.key, sb = bar % 4;
+    ct_chord(0, deg, key, 0, 1.4f, 0.55f);
+    ct_chord(sw(1.5f), deg, key, 0, 1.0f, 0.4f);
+    ct_into(deg, key, 0.38f);
+    ct_bass(deg, key, 0.9f);
+    if (chorus())
+        guitar(deg, key);
+    drum(0, K_KICK, 0, 0.65f, 0);
+    drum(2.5f, K_KICK, 0, 0.6f, 0);
+    drum(1, K_HIT, H_CLAP2, 0.55f, 0);           /* (a rim's) */
+    drum(3, K_HIT, H_CLAP2, 0.55f, 0);
+    drum(1, K_HIT, H_BRUSH, 0.7f, 0);
+    drum(3, K_HIT, H_BRUSH, 0.7f, 0);
+    for (i = 0; i < 8; i++)
+        drum(sw(0.5f * (float)i), K_HIT, H_HAT, i & 1 ? 0.24f : 0.42f, 0);
+    if (bar % 8 == 0)
+        drum(0, K_HIT, H_CRASH, 0.4f, 0);
+    if (sb < 3)
+        ct_line(P_SAX, bar & 1, 0, 8, 0, key + 12, chorus() ? 0.95f : 0.8f);
+    else
+        for (i = 0; i < 4; i++)                  /* (up the chord, the last held) */
+            note(sw(1.0f + 0.5f * (float)i), P_VIB, fold(key + 24 + tone(deg, 2 * i), 68, 87), i == 3 ? 1.4f : 0.45f,
+                 0.5f);
+}
+
+static void arr_taxi(void)                       /* the taxi in the rain: a ballad on its radio, sung; always about to
+                                                  * come to its chorus: the bar before it caught, its first beat four
+                                                  * times, and the verse again. The wipers, on one and three */
+{
+    int i, b, deg = c.deg, key = c.key, sb = bar % 8;
+    drum(0, K_HIT, H_BRUSH, 0.45f, 0);
+    drum(2, K_HIT, H_BRUSH, 0.32f, 0);
+    if (sb == 7) {
+        int m = fold(key - 12 + tone(deg, 0), 33, 45), d = song.vs[0][0][2];
+        for (i = 0; i < 4; i++) {
+            float v = 1.0f - 0.16f * (float)i;
+            ct_chord((float)i, deg, key, 0, 0.7f, 0.6f * v);
+            note((float)i, P_FRET, m, 0.7f, 0.85f * v);
+            drum((float)i, K_KICK, 0, 0.6f * v, 0);
+            ev_add(at((float)i), K_VOX, 0, key + PENT[d % 5] + 12 * (d / 5), (uint32_t)(0.62f * c.beat), 0.65f * v, c.r,
+                   (uint32_t)song.vs[0][0][3]);
+        }
+        return;
+    }
+    for (b = 0; b < 2; b++)
+        ct_chord(2.0f * (float)b, deg, key, 0, 1.9f, b ? 0.48f : 0.58f);
+    note(0, P_PAD, fold(key + 12 + tone(deg, 4), 60, 77), 3.8f, sb >= 4 ? 0.95f : 0.6f);
+    ct_bass(deg, key, 0.85f);
+    drum(0, K_KICK, 0, 0.6f, 0);
+    drum(2, K_KICK, 0, 0.5f, 0);
+    drum(1, K_SNARE, 0, 0.55f, 0);
+    drum(3, K_SNARE, 0, 0.55f, 0);
+    if (sb >= 4)                                 /* (on the way up to it) */
+        for (i = 0; i < 8; i++)
+            drum(sw(0.5f * (float)i), K_HIT, H_HAT, i & 1 ? 0.22f : 0.38f, 0);
+    if (sb == 6)
+        for (i = 0; i < 4; i++)
+            drum(2.0f + 0.5f * (float)i, K_HIT, H_SNARE, 0.3f + 0.12f * (float)i, 0);
+    vox(1, key, 0.6f);
+}
+
+static void arr_perfume(void)                    /* a perfume's commercial that never says its name: four bars: the
+                                                  * strings and the saxophone's line, the line again, the run up
+                                                  * to the name, and where the name would be, nothing; from the top */
+{
+    int i, deg = c.deg, key = c.key, sb = bar % 4;
+    if (sb == 3) {                               /* (the run's last chord, cut at once; a breath) */
+        ct_chord(0, deg, key, 0, 0.3f, 0.6f);
+        note(0, P_FRET, fold(key - 12 + tone(deg, 0), 33, 45), 0.35f, 0.9f);
+        return;
+    }
+    for (i = 0; i < 2; i++)
+        note(0, P_PAD, fold(key + 12 + tone(deg, i ? 6 : 2), 60, 78), 3.7f, 0.85f);
+    note(0, P_FRET, fold(key - 12 + tone(deg, 0), 33, 45), 2.8f, 0.9f);
+    note(sw(3.5f), P_FRET, fold(key - 12 + tone(deg, 4), 33, 47), 0.45f, 0.6f);
+    drum(0, K_KICK, 0, 0.5f, 0);                 /* (a heart's two) */
+    drum(0.5f, K_KICK, 0, 0.3f, 0);
+    drum(2, K_HIT, H_CLAP2, 0.35f, 0);
+    if (sb < 2) {
+        for (i = 0; i < 4; i++)
+            note(1.0f + 0.5f * (float)i, P_EP, fold(key + 12 + tone(deg, 2 * i), 57, 76), 0.9f, 0.36f);
+        ct_line(P_SAX, ct_half(), 0, 8, 0, key + 12, sb ? 1.0f : 0.85f);
+    } else
+        for (i = 0; i < 8; i++)                  /* the run: up through the chord, faster, to its bells */
+            note(2.0f + 0.25f * (float)i, i < 5 ? P_VIB : P_BELL, fold(key + 12 + tone(deg, 2 * (i % 4)), 60, 71) +
+                 12 * (i / 4), 0.4f, i < 5 ? 0.5f : 0.35f);
+}
+
+static void arr_laundry(void)                    /* a launderette late at night: one bar's groove, the same each time
+                                                  * round as the drum is (two bars a chord); the drum's thump on the
+                                                  * one and the three; every sixteenth bar the machine's bell, and
+                                                  * it goes on */
+{
+    static const float RF[5] = {0, .75f, 1.5f, 2.25f, 3};
+    static const int8_t RT[5] = {2, 6, 4, 8, 6};
+    int i, key = c.key, deg = song.prog[(bar / 2) % song.nprog], d7 = deg % 7,
+        root = fold(key - 12 + tone(deg, 0), 33, 45);
+    sp_deg = deg;
+    for (i = 0; i < 5; i++) {                    /* the riff, turning over */
+        int k = RT[i] == 8 && (d7 == 2 || d7 == 6) ? 4 : RT[i];
+        note(sw16(RF[i]), P_EP, fold(key + 12 + tone(deg, k), 58, 75), 0.7f, i ? 0.5f : 0.64f);
+        if (i == 0 || i == 2)
+            note(sw16(RF[i]), P_EP, fold(key + 12 + tone(deg, 0), 55, 66), 0.7f, 0.36f);
+    }
+    note(0, P_FRET, root, 0.7f, 1);
+    note(sw16(.75f), P_FRET, root, 0.4f, 0.6f);
+    note(1.5f, P_FRET, root + 7 + (d7 == 6 ? -1 : 0), 0.9f, 0.8f);
+    note(sw16(2.75f), P_FRET, root + 12, 0.5f, 0.65f);
+    note(3.5f, P_FRET, root + 7 + (d7 == 6 ? -1 : 0), 0.4f, 0.6f);
+    drum(0, K_KICK, 0, 0.7f, 0);
+    drum(2, K_KICK, 0, 0.6f, 0);
+    drum(1, K_HIT, H_CLAP2, 0.5f, 0);
+    drum(3, K_HIT, H_CLAP2, 0.5f, 0);
+    for (i = 0; i < 8; i++)
+        drum(0.5f * (float)i, K_HIT, H_SHAKER, i & 1 ? 0.55f : 0.35f, 0);
+    if (bar % 8 >= 4)
+        ct_line(P_VIB, ct_half(), 0, 8, 0, key + 12, 0.5f);
+    if (bar % 16 == 15)
+        for (i = 0; i < 3; i++)
+            note(2.0f + 0.5f * (float)i, P_BELL, fold(key + 24, 74, 85), 0.4f, 0.5f);
+}
+
+static void arr_tape(void)                       /* the answering machine and its old messages: a tone, then someone's song
+                                                  * left on it, cut off as the tape ran out of message; four messages,
+                                                  * each lower and duller than the last; then the first again */
+{
+    static const uint16_t DULL[4] = {5200, 3000, 1700, 1000};
+    int i, deg = c.deg, key = c.key, sb = bar % 8, n = (bar / 8) % 4;
+    float r0 = c.r;
+    if (sb == 7) {                               /* the machine's own: a click, its tone, not the message's */
+        drum(0.5f, K_HIT, H_CLAP, 0.3f, 0);
+        note(1.5f, P_TONE, 83, 1.2f, 1.3f);
+        drum(3.25f, K_HIT, H_CLAP, 0.25f, 0);
+        return;
+    }
+    c.r = r0 * (1.0f - 0.03f * (float)n);        /* (half a semitone lower each) */
+    if (sb == 0)
+        ev_add(at(0), K_MUF, 0, 0, 0, 1, 1, DULL[n]);
+    ct_chord(0, deg, key, 0, sb == 6 ? 0.9f : 1.6f, 0.62f);
+    note(0, P_FRET, fold(key - 12 + tone(deg, 0), 33, 45), sb == 6 ? 0.9f : 1.7f, 0.85f);
+    drum(0, K_KICK, 0, 0.55f, 0);
+    if (sb == 6) {                               /* cut, a syllable begun */
+        int d = song.vs[0][0][2];
+        ev_add(at(1.5f), K_MUF, 0, 0, 0, 1, 1, 0);   /* (the room again: open by its tone) */
+        ev_add(at(0.5f), K_VOX, 0, key + PENT[d % 5] + 12 * (d / 5), (uint32_t)(0.45f * c.beat), 0.62f, c.r,
+               (uint32_t)song.vs[0][0][3]);
+    } else {
+        ct_chord(2, deg, key, 0, 1.7f, 0.5f);
+        note(sw(2.5f), P_FRET, fold(key - 12 + tone(deg, 4), 33, 47), 1.2f, 0.65f);
+        drum(2, K_HIT, H_SNARE, 0.3f, 0);
+        for (i = 0; i < 4; i++)
+            drum((float)i, K_HIT, H_HAT, 0.28f, 0);
+        vox(sb < 2 ? 1 : 0, key, 0.62f);
+    }
+    c.r = r0;
 }
 
 static void arr_haze(void)                       /* layers in a haze: a ballad without drums; the layering is the
@@ -2715,13 +3018,16 @@ static void fm_sec_set(fsec_t *s, int kind, int w, int cut, int passes)
     s->gap = 0;
 }
 static int fm_kind(int k)                        /* a kind whose loops are placed: CH 03's (all, but the dream: its
-                                                  * song breaks off by itself), most; CH 12's, less; CH 09's, least.
+                                                  * song breaks off by itself), most; CH 12's, less; CH 09's, least;
+                                                  * CH 24's, the most of all (but the answering machine: its
+                                                  * messages break off by themselves).
                                                   * CH 06, 02 and 62 keep theirs by chance: the computer idling, the
                                                   * rooms' echoes (a loop of their own), the endings held */
 {
     return k == ST_SONG || k == ST_WATER || k == ST_DISC || k == ST_DRIVE || k == ST_KARAOKE || k == ST_CORP ||
            k == ST_CHART || k == ST_SLIDE || k == ST_HOLD || k == ST_DESK || k == ST_MALL || k == ST_ESCALATOR ||
-           k == ST_ELEVATOR || k == ST_ROOF || k == ST_FOUNT || k == ST_WALTZ || k == ST_CCTV;
+           k == ST_ELEVATOR || k == ST_ROOF || k == ST_FOUNT || k == ST_WALTZ || k == ST_CCTV ||
+           (k >= ST_PLATFORM && k <= ST_LAUNDRY);
 }
 static int fm_pick(int kind, uint32_t seed)      /* this record's loops placed? The kinds above, always (筋書き where
                                                   * it starts); the others now and then, faintly (the dream the
@@ -2789,7 +3095,24 @@ static int fm_plan(int kind, int k)              /* the records other than the s
         fm_sec_set(&s[n++], FM_SHORT, 2, 0, 4 + fm_irand(3));
         fm_sec_set(&s[n++], FM_LONG, k, 0, 2);
         fm_close = 0;
-    } else {                                     /* CH 09, the least of a hand: the shop's music now and then going
+    } else if (kind == ST_PLATFORM || kind == ST_TAXI || kind == ST_PERFUME) {   /* CH 24: one line of the record and
+                                                  * no other: a bar or two caught early and round and round, a skip in
+                                                  * it, the same length again, longer still, then the threes; it
+                                                  * mostly ends skipping. (The commercial: its four bars whole) */
+        int w = kind == ST_PERFUME ? 4 : 1 + fm_irand(2);
+        fm_sec_set(&s[n], FM_SHORT, w, 0, w == 1 ? 10 + fm_irand(5) : w == 2 ? 7 + fm_irand(4) : 4 + fm_irand(2));
+        s[n++].gap = 8;
+        fm_sec_set(&s[n++], FM_STUT, 1, 13, 6 + fm_irand(5));
+        fm_sec_set(&s[n++], FM_SHORT, 2, fm_frand() < 0.4f ? 2 : 0, 7 + fm_irand(5));
+        fm_sec_set(&s[n++], FM_THREE, 2, 8, 8 + fm_irand(5));
+        fm_close = fm_frand() < 0.7f;
+    } else if (kind == ST_LAUNDRY) {             /* the machine: round and round, whole bars, nothing cut across */
+        fm_sec_set(&s[n], FM_SHORT, 2, 0, 8 + fm_irand(4));
+        s[n++].gap = 8;
+        fm_sec_set(&s[n++], FM_LONG, k, 0, 3);
+        fm_sec_set(&s[n++], FM_SHORT, 2, 0, 8 + fm_irand(5));
+        fm_close = 0;
+    } else {                                     /* CH 09 (and the lounge), the least of a hand: the shop's music now and then going
                                                   * over a stretch again, a long one twice or three times, later
                                                   * another; nothing short, nothing cut */
         fm_sec_set(&s[n], FM_LONG, k, 0, 2 + fm_irand(2));
@@ -3339,8 +3662,9 @@ static const uint8_t SPILL_P[NC_NKIND] = {
     P_EP, P_EP, P_EP, P_EP, P_VIB, P_EP,         /* the echoes', the endings' */
     P_EP, P_VIB, P_EP, P_VIB, P_EP, P_BOX,       /* the night's */
     P_EP, P_VIB, P_VIB, P_VIB, P_EP, P_EP,       /* the rest */
+    P_EP, P_EP, P_EP, P_EP, P_EP, P_EP,
+    P_EP, P_VIB, P_EP, P_VIB, P_VIB, P_EP,       /* the city's */
 };
-typedef char sp_rows[sizeof SPILL_P == NC_NKIND ? 1 : -1];
 static uint32_t sp_r = 0x5f1e3a2bu;
 static float sp_rand(void)
 {
@@ -3502,6 +3826,12 @@ static uint32_t bar_next(uint32_t t0)
     case ST_CCTV: arr_cctv(); break;
     case ST_POOL: arr_pool(); break;
     case ST_ISLE: arr_isle(); break;
+    case ST_PLATFORM: arr_platform(); break;
+    case ST_LOUNGE: arr_lounge(); break;
+    case ST_TAXI: arr_taxi(); break;
+    case ST_PERFUME: arr_perfume(); break;
+    case ST_LAUNDRY: arr_laundry(); break;
+    case ST_TAPE: arr_tape(); break;
     default: arr_end(); break;
     }
     if (P[NC_P_SPILL] > 0.0f)                    /* ARP */
@@ -3664,11 +3994,13 @@ static void linger_stop(void)
  * they would not fit) */
 static const float RM_KG[] = {0.27f, 0.25f, 0.2f, 0, 0, 0, 0.2f, 0.18f, 0.15f, 0.2f, 0.18f, 0.22f, 0.3f, 0.25f, 0.25f,
                               0.35f, 0.35f, 0.15f, 0.22f, 0, 0.18f, 0, 0.25f, 0.35f, 0.3f, 0, 0.22f, 0.2f, 0.18f, 0.35f,
-                              0.3f, 0.2f, 0.35f, 0.2f, 0.35f, 0};
+                              0.3f, 0.2f, 0.35f, 0.2f, 0.35f, 0,
+                              0.27f, 0.2f, 0.12f, 0.3f, 0.15f, 0.12f};
 ST_ROWS(RM_KG);
 static const float RM_KT[] = {1.6f, 2.0f, 1.2f, 0, 0, 0, 2.4f, 2.0f, 1.0f, 1.8f, 1.5f, 2.2f, 2.4f, 2.0f, 2.4f, 2.4f, 2.4f,
                               1.0f, 1.8f, 0, 2.0f, 0, 2.0f, 2.4f, 2.2f, 0, 2.6f, 2.0f, 1.0f, 2.4f, 2.0f,
-                              2.4f, 2.4f, 1.8f, 2.6f, 0};
+                              2.4f, 2.4f, 1.8f, 2.6f, 0,
+                              2.2f, 1.8f, 1.0f, 2.4f, 1.0f, 1.0f};
 ST_ROWS(RM_KT);
 static float rm_amt, rm_rt;
 #define RM_MOD 6.0f                              /* the lines' sway (samples): its modes smeared, not a ringing */
@@ -3962,7 +4294,7 @@ static void tune_in(int ch, int prog, uint32_t when)   /* a new song from when o
     st_kind = nc_kind(ch, prog);
     vox_even = st_kind == ST_SONG;
     vox_hum = st_kind == ST_SONG || st_kind == ST_DISC || st_kind == ST_ECHO_SUNG || st_kind == ST_END_CHOIR ||
-              st_kind == ST_DREAM || st_kind == ST_WALL;
+              st_kind == ST_DREAM || st_kind == ST_WALL || st_kind == ST_TAXI || st_kind == ST_TAPE;
     if (st_kind == ST_WALL) {                    /* (the wall: shut, its filter empty, not as it was left) */
         nc_door = 0;
         wl_open = wl_shut = 0;
@@ -4367,7 +4699,7 @@ static void fire(const ev_t *e, int32_t wait)
             nc_bells++;
         else if (e->p == P_EP)
             nc_keys++;
-        else if (e->p == P_LEAD || e->p == P_VIB)
+        else if (e->p == P_LEAD || e->p == P_VIB || e->p == P_SAX)
             nc_leads++;
         break;
     case K_SPILL: {                              /* ARP's note: only on a voice free (or letting go), none of the
@@ -4952,7 +5284,17 @@ static void chunk(float *l, float *r, uint32_t n)
         l = 0.5f + 0.5f * sine(pl_ph);
         mur = g_mur * (0.2f + 1.6f * l * l);
     }
-    else if (st_kind == ST_FOUNT) {              /* the fountain's water, not a crowd: as high as its jets */
+    else if (st_kind == ST_TAXI) {               /* the rain on the roof, not a crowd: heavier, lighter */
+        pl_ph += (float)n * (1.0f / (9.0f * SR));
+        if (pl_ph >= 1.0f)
+            pl_ph -= 1.0f;
+        mur = g_mur * (1.0f + 0.35f * sine(pl_ph));
+    } else if (st_kind == ST_LAUNDRY) {          /* the dryer, not a crowd: its drum, a swell each time round */
+        pl_ph += (float)n * (1.0f / (1.15f * SR));
+        if (pl_ph >= 1.0f)
+            pl_ph -= 1.0f;
+        mur = g_mur * (0.75f + 0.5f * (0.5f + 0.5f * sine(pl_ph)));
+    } else if (st_kind == ST_FOUNT) {            /* the fountain's water, not a crowd: as high as its jets */
         g_ft += (0.35f + 0.13f * (float)nc_jet - g_ft) * 0.01f;   /* (as loud as its jets are high) */
         mur = g_mur * g_ft;
     }
@@ -5058,11 +5400,11 @@ static void chunk(float *l, float *r, uint32_t n)
                 if (pj_ph >= 1.0f)
                     pj_ph -= 1.0f;
                 tp += svf_bp(&pj_bp, noise()) * mur * (pj_ph < 0.25f ? 1.6f : 0.4f);
-            } else if (st_kind == ST_FOUNT) {    /* (the water: its splash flickering) */
+            } else if (st_kind == ST_FOUNT || st_kind == ST_TAXI) {   /* (the water: its splash flickering) */
                 ft_e += (fm_fabsf(noise()) - ft_e) * 0.004f;
                 tp += svf_bp(&ft_bp, noise()) * mur * (0.2f + 2.4f * ft_e);
             } else
-                tp += svf_bp(st_kind == ST_ROOF || st_kind == ST_POOL ? &wd_bp : &mur_bp, noise()) * mur;
+                tp += svf_bp(st_kind == ST_ROOF || st_kind == ST_POOL || st_kind == ST_LAUNDRY ? &wd_bp : &mur_bp, noise()) * mur;
         }
         pre = y * g_dry + tp;
         pre2 = y2 * g_dry + tp;

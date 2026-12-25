@@ -6,13 +6,13 @@
 #pragma once
 #include <stdint.h>
 
-#define NC_NCH 6                         /* channels (worlds) */
+#define NC_NCH 7                         /* channels (worlds) */
 #define NC_KMAX 6                        /* kinds a channel, at most; each is heard at the five hours (as written,
                                           * night, morning, the broadcast's end, the rerun after it) */
 #define NC_NHOUR 5
 #define NC_RERUN 4                       /* the rerun: the records as written again, off a worn tape */
 #define NC_PROGS_MAX (NC_NHOUR * NC_KMAX)
-#define NC_NKIND 36                      /* kinds in all (a picture each) */
+#define NC_NKIND 42                      /* kinds in all (a picture each) */
 extern const uint8_t nc_kn[NC_NCH];      /* a channel's kinds */
 extern const uint8_t nc_kind_of[NC_NCH][NC_KMAX];   /* and which, in PRESET's order within an hour */
 static inline int nc_progs(int ch) { return NC_NHOUR * nc_kn[ch]; }

@@ -123,7 +123,7 @@ Now and then a key's light comes on. The way depends on the channel, and how muc
 
 ## 5. Channels and programmes
 
-ALGORITHM is the dial. From low to high it goes CH 02, CH 03, CH 06, CH 09, CH 12, CH 62, and after the last it wraps to the first.
+ALGORITHM is the dial. From low to high it goes CH 02, CH 03, CH 06, CH 09, CH 12, CH 24, CH 62, and after the last it wraps to the first.
 
 When you change channel, a moment of snow shows, like an old TV, and then the programme. The programme number stays as it was (the same [hour](#the-five-hours) and the same place in the channel).
 
@@ -219,6 +219,17 @@ In the sixth, a waltz telling the shoppers it is closing time plays from the cei
 
 In the sixth, music plays to an empty building, and the security cameras' screen, split in four, shows the corridor, the lifts and the rest. Now and then a lift's doors open, but no one comes out.
 
+**CH 24.** The city, always seen from inside.
+
+1. 終電のあとのホーム (the platform after the last train)
+2. 高層階のラウンジ (the lounge on a high floor)
+3. 雨のタクシー (a taxi in the rain)
+4. 名前の出ない香水のコマーシャル (a perfume ad that never says its name)
+5. 深夜のコインランドリー (a launderette late at night)
+6. 古い伝言の残る留守番電話 (an answering machine with old messages on it)
+
+Its songs are something like smooth jazz, on electric piano, fretless bass and saxophone, and short pieces of them are caught and repeated again and again. On the platform the departure bells ring now and then and a light catches the rails, but no train comes, and the board says today's service is over. The song on the taxi's radio catches just before its chorus and goes back to the verse, while the meter climbs and nobody is at the wheel. Every four bars the perfume ad builds to the name, goes black and starts over. The launderette's dryer always has one minute left, and the answering machine's four messages get lower and duller in turn, then the first comes round again.
+
 **CH 62.** Endings that don't end.
 
 1. 終わらない最後の和音 (the last chord, never ending)
@@ -253,7 +264,9 @@ On CH 03, the loops come in an order set for each song. Each kind of programme h
 
 On CH 12 and CH 09 the loops also come in a set order, but more quietly. On CH 12, long and short loops come in a tidy order, and the hold music goes round the same stretch many times. On CH 09, a long loop just comes now and then.
 
-On CH 06, CH 02 and CH 62, and in 夢の中で思い出せない歌, the loops usually come by chance. Now and then a song has its long loops in a set order. How much of this there is can be changed with 筋書き on [SEQ](#seq).
+On CH 24 too the loops come in a set order, and there are more of them than on any other channel. Early on, 終電のあとのホーム (the platform after the last train) and 雨のタクシー (a taxi in the rain) catch a bar or two, and 名前の出ない香水のコマーシャル (a perfume ad that never says its name) its four bars whole, and repeat it many times. Then comes a stutter, a short loop again and a stretch cut three beats at a time. They usually end on a fine stutter. 高層階のラウンジ (the lounge on a high floor) is hardly slowed, and has only a long loop now and then. 深夜のコインランドリー (a launderette late at night) goes round whole bars, with no fine chopping.
+
+On CH 06, CH 02 and CH 62, in 夢の中で思い出せない歌 and in 古い伝言の残る留守番電話 (an answering machine with old messages on it), the loops usually come by chance. Now and then a song has its long loops in a set order. How much of this there is can be changed with 筋書き on [SEQ](#seq).
 
 The picture follows the music. It runs at the music's speed, and when a loop repeats bars, the picture goes back too (a line of noise runs up the screen). It darkens when a song ends, and slips sideways when the tape catches.
 
@@ -422,6 +435,7 @@ It doesn't begin until 20 seconds after you last touched anything, and it stops 
 - CH 06: short blinks.
 - CH 09: slowly brightens and slowly fades.
 - CH 12: blinks evenly for a while.
+- CH 24: a key lights, stays lit a good while, then goes out, like a window.
 - CH 62: rarely, faintly, for long.
 
 Above the settings, 負荷 (load) shows how hard the set is working. You can ignore it.

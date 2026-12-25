@@ -5,8 +5,9 @@
 # number shown. Again during the card: from its start. Eleven cards, never the same twice running
 # (The whim is put to none first, as it was before it started on: the programmes and the card picked by chance are those
 # of that start; measured again after GLO was opened and closed, and again when a channel came to have
-# twenty-five programmes, the rerun's five after the broadcast's end; and again when CH 12 came to have thirty. When
-# the programmes came to be numbered hour by hour, the numbers picked stayed, the programmes they name moved.)
+# twenty-five programmes, the rerun's five after the broadcast's end; and again when CH 12 came to have thirty, and
+# again when CH 24 came. When the programmes came to be numbered hour by hour, the numbers picked stayed, the
+# programmes they name moved.)
 tap GLO
 turn K2 -20 12
 tap GLO
@@ -21,7 +22,7 @@ expect ec_sting 1
 expect ecs 1
 expect static 0
 expect osd 0
-expect ch 3
+expect ch 2
 expect prog 27
 wait 2600
 expect ec 0
@@ -30,7 +31,7 @@ expect osd 1
 tap OCT-
 wait 100
 expect ec 1
-expect ch 3
+expect ch 2
 expect prog 20
 wait 1500
 tap OCT-

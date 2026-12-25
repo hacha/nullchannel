@@ -22,15 +22,16 @@
 #include <stdlib.h>
 #endif
 
-static const uint8_t CH_NUM[] = {3, 6, 9, 12, 2, 62};    /* a channel's number (by its index: its kinds, its seeds) */
+static const uint8_t CH_NUM[] = {3, 6, 9, 12, 2, 62, 24}; /* a channel's number (by its index: its kinds, its seeds) */
 /* the channels as ALGO meets them, low to high (not their indices': a channel added later keeps the others') */
-static const uint8_t CH_ORD[] = {4, 0, 1, 2, 3, 5};
+static const uint8_t CH_ORD[] = {4, 0, 1, 2, 3, 6, 5};
 /* the pictures with no sky: no stars at night (the room where a set shows itself; under the water; the radio's room;
  * the screensaver's screen; the office with the phone) */
 static int indoors(int pic)
 {
     return pic == 12 || pic == 16 || pic == 17 || pic == 19 || pic == 21 || pic == 23 || pic == 26 || pic == 27 || pic == 28 || pic == 29 ||
-           pic == 31 || pic == 32 || pic == 33 || pic == 34 || pic == 35;
+           pic == 31 || pic == 32 || pic == 33 || pic == 34 || pic == 35 ||
+           pic >= 36;                            /* (CH 24: all, a roof over each) */
 }
 typedef char ch_rows[sizeof CH_NUM == NC_NCH && sizeof CH_ORD == NC_NCH ? 1 : -1];
 static int ch_turn(int ch, int32_t d)           /* the channel d along the dial from ch (round) */
@@ -1149,7 +1150,8 @@ static void draw(uint32_t now)
                 pic_echo_ghost, pic_echo_arches, pic_end_sun, pic_end_sea, pic_end_radio,
                                  pic_drive, pic_saver, pic_roof, pic_hold, pic_rev, pic_box, pic_dream, pic_load, pic_fount, pic_desk, pic_wall, pic_seats,
                                  pic_karaoke, pic_waltz, pic_dome,
-                                 pic_cctv, pic_pool, pic_isle};
+                                 pic_cctv, pic_pool, pic_isle,
+                                 pic_platform, pic_lounge, pic_taxi, pic_perfume, pic_laundry, pic_tape};
             (void)sizeof(char[sizeof PIC / sizeof PIC[0] == NC_NKIND ? 1 : -1]);   /* (all of them) */
             if (now < ui.ec_until)               /* OCT: the eye-catch's card */
                 pic_catch(now - ui.ec_at, ui.ec_kind);
@@ -1361,13 +1363,14 @@ static const struct {
                                                   * moment after; on and off evenly a while */
     int8_t bright;                               /* brighter (+) or fainter (-) than the setting's own */
     uint8_t many;                                /* how many at once, in quarters of the setting's */
-} LCH[6] = {
+} LCH[NC_NCH] = {
     {1.0f, 300, 2500, LK_FLICK, 0, 4},           /* CH 03 */
     {2.5f, 50, 170, LK_BLINK, 1, 4},             /* CH 06: a computer's lamp */
     {0.6f, 1500, 3000, LK_SWELL, 0, 4},          /* CH 09 */
     {0.35f, 3000, 5000, LK_PULSE, 0, 2},         /* CH 12: a call held */
     {0.8f, 400, 1200, LK_ECHO, 1, 4},            /* CH 02: its echo */
     {0.3f, 2500, 4500, LK_SWELL, -1, 2},         /* CH 62 */
+    {0.7f, 3000, 7000, LK_FLICK, 0, 4},          /* CH 24: a window lit, a long while, then not */
 };
 static struct {
     uint32_t t0[NKEYS], len[NKEYS];              /* (on the lights' clock) */
@@ -1402,7 +1405,7 @@ static void lights(uint32_t now)
     static const uint8_t MAXN[GLO_MAX + 1] = {0, 1, 2, 3, 4, 5, 6, 8, 10};
     uint32_t i, lit = 0, dim = 0, mid = 0, b = (ui.on ? LED_PLAY_GREEN : 0u) | (ui.page >= 0 ? 1u << PAGE_BTN[ui.page] : 0u) |
                                                (now < ui.saved_until ? 1u << B_SAVE : 0u) | (nc_held ? 1u << B_REC : 0u);
-    int n = 0, lv = set.lights > GLO_MAX ? 0 : set.lights, c = ui.ch < 0 || ui.ch > 5 ? 0 : ui.ch;
+    int n = 0, lv = set.lights > GLO_MAX ? 0 : set.lights, c = ui.ch < 0 || ui.ch >= NC_NCH ? 0 : ui.ch;
     uint32_t dt = now - lt.last;
     lt.last = now;
     if (!nc_stuck) {
