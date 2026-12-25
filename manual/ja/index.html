@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>マニュアル · NULL CHANNEL</title>
+<meta name="description" content="The manual for NULL CHANNEL, a firmware for the M-VAVE FM-1.">
+<style>
+/* paper and ink: warm white paper, ink-blue type, vermilion for what is played, mustard for asides; a shade of the
+   paper for code and callouts (CTL-1's; a firmware may restyle its site) */
+:root {
+  --paper: #fbf8f1; --sheet: #efe9dc; --rule: #ddd4c2; --ink: #1e2b5a; --muted: #5d6585;
+  --hot: #e5482e; --hot-t: #f8d3c9; --cool: #d9a21b; --cool-t: #f5e4b8;
+  --hot-ink: #c23a22;                                 /* the vermilion as text: 4.5:1 on the paper */
+  color-scheme: light;
+}
+body {
+  background: var(--paper); color: var(--ink); margin: 0;
+  font: 400 17px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  padding-inline: 16px; padding-block: 32px 64px;
+}
+main { max-width: 46rem; margin: 0 auto; }
+.page > .site { max-width: 46rem; margin-inline: auto; }
+main:focus { outline: none; }
+h1, h2, h3 { font-family: inherit; text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2.2rem; font-weight: 700; margin: 0 0 .4rem; letter-spacing: .02em; }
+h2 { font-size: 1.3rem; font-weight: 700; margin: 3rem 0 .8rem; padding-top: .8rem; border-top: 2px solid var(--ink); }
+h2 .num { color: var(--hot); margin-right: .5em; font-variant-numeric: tabular-nums; }
+h3 { font-size: 1.1rem; font-weight: 700; margin: 2rem 0 .5rem; }
+p, li { max-width: 65ch; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.3rem; margin: 0 0 1rem; }
+li { margin: .2rem 0; }
+li::marker { color: var(--hot); }
+strong { font-weight: 700; }
+a { color: var(--ink); text-decoration-color: var(--hot); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { background: var(--hot-t); }
+:focus-visible { outline: 3px solid var(--hot-ink); outline-offset: 2px; }
+.skip { position: absolute; left: 16px; top: -100px; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 0 0 6px 6px; z-index: 1; }
+.skip:focus { top: 0; }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86em; }
+code { background: var(--sheet); padding: .08em .35em; border-radius: 3px; }
+pre { background: var(--sheet); border-radius: 6px; padding: 14px 16px; overflow-x: auto; line-height: 1.45; margin: 0 0 1.2rem; }
+pre code { background: none; padding: 0; font-size: inherit; }
+hr { display: none; }
+.table { overflow-x: auto; margin: 0 0 1.3rem; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .7rem .45rem 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; color: var(--muted); border-bottom: 2px solid var(--ink); }
+td:first-child { white-space: nowrap; }
+.lede { margin-bottom: 1.6rem; }
+.status { background: var(--sheet); border-radius: 6px; padding: 12px 16px; }
+.status p { margin: 0; }
+.site { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.2rem; margin: 0 0 1.6rem; padding-bottom: .5rem; border-bottom: 2px solid var(--ink); }
+.site .home { font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; color: var(--ink); text-decoration: none; }
+.site .home:hover { color: var(--hot-ink); background: none; }
+.site nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .92rem; }
+.site nav a { color: var(--ink); text-underline-offset: 3px; }
+.site nav a[aria-current] { text-decoration: none; color: var(--hot-ink); }
+a.home { color: inherit; text-decoration: none; }
+a.home:hover { background: none; color: var(--hot-ink); }
+main > a.home { display: inline-block; font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 .4rem; }
+.callout { border-left: 4px solid var(--cool); background: var(--cool-t); padding: 10px 16px; margin: 0 0 1.2rem; max-width: 65ch; border-radius: 0 6px 6px 0; }
+.callout p { margin: 0; }
+details { background: var(--sheet); border-radius: 6px; padding: 0 16px; margin: 0 0 1.2rem; }
+details > summary { cursor: pointer; padding: 10px 0; }
+details[open] > summary { margin-bottom: .4rem; }
+details > :last-child { margin-bottom: 1rem; }
+.swatch { display: inline-block; width: .7em; height: .7em; margin-right: .4em; vertical-align: .02em; }
+nav.contents ol { columns: 2 14rem; column-gap: 2rem; padding-left: 1.3rem; }
+.figs { display: flex; flex-wrap: wrap; gap: 20px; margin: .4rem 0 1.6rem; }
+figure { margin: 0; flex: 0 1 auto; }
+figure img { display: block; max-width: 100%; height: auto; }
+figure.shot img { width: 300px; image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 1px var(--rule); }
+figure.wide { flex-basis: 100%; }
+figure.wide img { width: 100%; }
+figcaption { color: var(--muted); font-size: .88rem; margin-top: .4rem; max-width: 300px; }
+figure.wide figcaption { max-width: none; }
+nav.contents li { break-inside: avoid; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+<!-- nullchannel theme -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffc58f'/><stop offset='1' stop-color='%23ff9ad5'/></linearGradient></defs><rect width='32' height='32' rx='6' fill='%2314111d'/><path d='M4 22a12 12 0 0 1 24 0z' fill='url(%23s)'/><rect x='4' y='14.6' width='24' height='1.5' fill='%2314111d'/><rect x='4' y='18.2' width='24' height='1.8' fill='%2314111d'/><rect x='2' y='22' width='28' height='2.2' fill='%237ef0ff'/><rect x='4' y='26.4' width='24' height='1.3' fill='%239a7ce0'/></svg>">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NULL CHANNEL">
+<meta property="og:title" content="マニュアル · NULL CHANNEL">
+<meta property="og:description" content="The manual for NULL CHANNEL, a firmware for the M-VAVE FM-1.">
+<meta property="og:url" content="https://hacha.github.io/nullchannel/manual/ja/">
+<meta property="og:image" content="https://hacha.github.io/nullchannel/manual/img/screen-start.png">
+<meta property="og:image:width" content="240">
+<meta property="og:image:height" content="240">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap">
+<style>
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 hacha
+ * NULL CHANNEL's site, as its screen late at night: a dark violet ground, the boot's pink name and cyan line, the
+ * channel's green number, a sunset's band from pink to cyan; pale type. Put last in every page's <head> by
+ * app/site/theme.py, over fm1-base's paper (whatever the system's light or dark). */
+:root, :root:not([data-theme="light"]), :root[data-theme="dark"], :root[data-theme="light"] {
+  --nc-ground: #07060b; --nc-sheet: #14111d; --nc-rule: #2f2940; --nc-ink: #ece6f2; --nc-muted: #a9a1b8;
+  --nc-violet: #9a7ce0; --nc-pink: #ff9ad5; --nc-cyan: #7ef0ff; --nc-green: #6dff8a;
+  --nc-pink-t: rgba(255, 154, 213, .13); --nc-on-pink: #1c0614;
+  --nc-band: linear-gradient(90deg, var(--nc-pink), var(--nc-violet) 50%, var(--nc-cyan));
+  /* the manual and the front page */
+  --paper: var(--nc-ground) !important; --sheet: var(--nc-sheet) !important; --rule: var(--nc-rule) !important;
+  --ink: var(--nc-ink) !important; --muted: var(--nc-muted) !important;
+  --hot: var(--nc-pink) !important; --hot-t: var(--nc-pink-t) !important; --hot-ink: var(--nc-pink) !important;
+  --cool: var(--nc-cyan) !important; --cool-t: var(--nc-sheet) !important;
+  /* the installer */
+  --bg: var(--nc-ground) !important; --fg: var(--nc-ink) !important; --dim: var(--nc-muted) !important;
+  --accent: var(--nc-pink) !important; --on-accent: var(--nc-on-pink) !important; --focus: var(--nc-cyan) !important;
+  --bad: #ff7d6b !important;
+  /* the emulator */
+  --ground: var(--nc-ground) !important; --card: var(--nc-sheet) !important; --teal: var(--nc-pink) !important;
+  color-scheme: dark !important;
+}
+html { background: var(--nc-ground); }
+body { font-family: "IBM Plex Sans", "Noto Sans JP", "Helvetica Neue", Arial, sans-serif; }
+:lang(ja) body, body:lang(ja) { font-family: "IBM Plex Sans", "Noto Sans JP", "Hiragino Sans", sans-serif; line-height: 1.8; }
+h1, h2, h3, .site .home, th { font-family: "Barlow Semi Condensed", "Noto Sans JP", "Helvetica Neue", Arial, sans-serif; }
+h2 .num { font-family: "Barlow Semi Condensed", ui-monospace, monospace; }
+
+/* the width follows the window; the contents beside the text when there is room */
+main, .page > .site { max-width: 60rem; }
+/* the text: a little larger on a wider window, but a line no longer than the eye takes in one sweep (about 80
+   letters, 38 Japanese characters); pictures and tables keep the column's whole width. Short paragraphs, air
+   between them. */
+main { font-size: clamp(1rem, .86rem + .32vw, 1.18rem); }
+p, li { max-width: 40em; }
+:lang(ja) p, :lang(ja) li { max-width: 38em; }
+main p { margin: 0 0 1.15em; }
+main li { margin: .55em 0; }
+main li > p { margin: 0 0 .55em; }
+main li > p:last-child { margin-bottom: 0; }
+main li > ul, main li > ol { margin: .4em 0 .2em; }
+.page { max-width: 72rem; margin: 0 auto; }
+
+/* the band: the title, the rules, the header's line; the first words larger */
+main > p.lede { font-size: 1.14em; line-height: 1.7; color: #fff; max-width: 38em; }
+:lang(ja) main > p.lede { font-size: 1.07em; line-height: 1.9; max-width: 36em; }
+h1 { background: var(--nc-band); -webkit-background-clip: text; background-clip: text; color: transparent;
+     font-size: clamp(2.2rem, 5vw, 3.2rem); letter-spacing: .04em; }
+.site { border-bottom: 2px solid transparent !important; border-image: var(--nc-band) 1; }
+.site .home { letter-spacing: .1em; text-transform: uppercase; }
+/* the name in a big heading: full-width, as on the screen (app/site/pages.py), in the screen's face; read out as typed */
+h1 .nc-wide { font-family: "Noto Sans JP", "Hiragino Sans", sans-serif; font-weight: 700; letter-spacing: 0;
+              word-break: keep-all; }
+h1 .nc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+h2 { border-top: 1px solid var(--nc-rule) !important; position: relative; letter-spacing: .03em; }
+h2::before { content: ""; position: absolute; left: 0; top: -1px; width: 4.5rem; height: 2px; background: var(--nc-band); }
+h2 .num { color: var(--nc-cyan); margin-right: .55em; }
+main > h2 { font-size: clamp(1.5rem, 2.6vw, 1.9rem); margin-top: 3.2rem; padding-top: 1.1rem; }
+main > h3 { font-size: 1.2rem; margin-top: 2.2rem; }
+h3 { color: var(--nc-pink); letter-spacing: .03em; }
+h4 { color: var(--nc-cyan); letter-spacing: .03em; margin: 1.6rem 0 .4rem; }
+li::marker { color: var(--nc-violet); }
+strong { color: #fff; }
+em { color: var(--nc-cyan); font-style: normal; font-weight: 600; }
+a { color: var(--nc-ink); text-decoration-color: var(--nc-pink); }
+main a, header nav a { color: var(--nc-pink); }
+a:hover { background: var(--nc-pink-t); }
+.site nav a[aria-current] { color: var(--nc-cyan); }
+.site nav a[hreflang] { border: 1px solid var(--nc-rule); border-radius: 3px; padding: 0 .45em; text-decoration: none; }
+.site nav a[hreflang]:hover { border-color: var(--nc-pink); }
+code { color: var(--nc-green); background: var(--nc-sheet); }
+th { color: var(--nc-muted); border-bottom: 1px solid var(--nc-violet) !important; letter-spacing: .08em; }
+td:first-child { color: #fff; font-weight: 600; }
+tbody tr:hover td { background: rgba(255, 255, 255, .03); }
+
+/* the screen as it shows on the FM-1: its pixels, a thin frame */
+figure.shot img { width: 480px; image-rendering: pixelated; border-radius: 2px;
+                  box-shadow: 0 0 0 1px var(--nc-rule), 0 0 28px rgba(154, 124, 224, .16); }
+figcaption { max-width: 480px; color: var(--nc-muted); }
+.figs { gap: 24px; }
+img { max-width: 100%; height: auto; }
+
+/* the contents: in the text on a narrow window, beside it on a wide one */
+nav.contents { background: var(--nc-sheet); border-radius: 6px; padding: .2rem 1.2rem .4rem; margin: 1rem 0 0; }
+nav.contents h2 { border: 0 !important; margin-top: .8rem; padding-top: 0; font-size: 1rem; color: var(--nc-muted); }
+nav.contents h2::before { display: none; }
+nav.contents li::marker { color: var(--nc-cyan); }
+nav.contents a { text-decoration: none; color: var(--nc-ink); }
+nav.contents a:hover { color: var(--nc-pink); }
+aside.toc { display: none; }
+@media (min-width: 1180px) {
+  .page.has-toc { display: grid; grid-template-columns: 14rem minmax(0, 1fr); column-gap: 3rem; }
+  .page.has-toc > .site { grid-column: 1 / -1; max-width: none; width: 100%; }
+  .page.has-toc > main { grid-column: 2; margin: 0; }
+  .page.has-toc main nav.contents { display: none; }
+  aside.toc { display: block; grid-column: 1; grid-row: 2; position: sticky; top: 1.5rem; align-self: start;
+              max-height: calc(100vh - 3rem); overflow-y: auto; font-size: .9rem; }
+  aside.toc h2 { font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--nc-muted); margin: 0 0 .6rem; }
+  aside.toc ol { list-style: none; padding: 0; margin: 0; border-left: 1px solid var(--nc-rule); }
+  aside.toc li { margin: 0; }
+  aside.toc a { display: block; padding: .28rem 0 .28rem .9rem; margin-left: -1px; border-left: 2px solid transparent;
+                color: var(--nc-muted); text-decoration: none; line-height: 1.35; }
+  aside.toc a:hover { color: var(--nc-ink); background: none; }
+  aside.toc a.here { color: var(--nc-ink); border-left-color: var(--nc-pink); }
+  aside.toc .n { color: var(--nc-cyan); font-family: "Barlow Semi Condensed", monospace; margin-right: .5em; }
+}
+
+/* the emulator's own colours */
+.start button { background: var(--nc-pink) !important; color: var(--nc-on-pink) !important; }
+.held .btnface, .held .keyface { stroke: var(--nc-pink) !important; }
+.latched .btnface, .latched .keyface { stroke: var(--nc-violet) !important; }
+.hit:focus-visible { outline-color: var(--nc-cyan) !important; box-shadow: 0 0 0 6px var(--nc-ground) !important; }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">本文へ</a>
+<div class="page has-toc">
+<header class="site"><a class="home" href="../../ja/">NULL CHANNEL</a><nav><a href="../../emu/">エミュレーター</a><a href="../../install/">インストール</a><a href="./" aria-current="page">マニュアル</a><a href="https://github.com/hacha/nullchannel">ソース</a><a href="../" lang="en" hreflang="en">English</a></nav></header>
+<aside class="toc" aria-label="目次"><h2>目次</h2>
+<ol><li><a href="#s1"><span class="n">1</span>インストール</a></li><li><a href="#s2"><span class="n">2</span>起動</a></li><li><a href="#s3"><span class="n">3</span>画面</a></li><li><a href="#s4"><span class="n">4</span>操作</a></li><li><a href="#s5"><span class="n">5</span>チャンネルと番組</a></li><li><a href="#s6"><span class="n">6</span>ひとりでに起きること</a></li><li><a href="#s7"><span class="n">7</span>ページ</a></li><li><a href="#s8"><span class="n">8</span>REC</a></li><li><a href="#s9"><span class="n">9</span>OCT とアイキャッチ</a></li><li><a href="#s10"><span class="n">10</span>SAVE</a></li><li><a href="#s11"><span class="n">11</span>画面をコンピューターに映す</a></li><li><a href="#s12"><span class="n">12</span>ライセンス</a></li></ol>
+</aside>
+<main id="content" tabindex="-1"><h1>マニュアル</h1>
+<p class="lede">NULL CHANNEL は、M-VAVE FM-1 をつけっぱなしのテレビにするファームウェアです。どこかで聴いたような、ゆっくりで色の褪せた音楽が、小さな画面の絵といっしょに、終わりなく流れ続けます。vaporwave の、深夜の放送局です。</p>
+<p>鍵盤を弾く必要はありません。音はすべて本体で作っていて、録音した音は使っていません。</p>
+<p>この説明書では、NULL CHANNEL の入った FM-1 を、テレビにならって「セット」と呼びます。</p>
+<nav class="contents" aria-label="目次"><h2 id="contents">目次</h2>
+<ol><li><a href="#s1">インストール</a></li><li><a href="#s2">起動</a></li><li><a href="#s3">画面</a></li><li><a href="#s4">操作</a></li><li><a href="#s5">チャンネルと番組</a></li><li><a href="#s6">ひとりでに起きること</a></li><li><a href="#s7">ページ</a></li><li><a href="#s8">REC</a></li><li><a href="#s9">OCT とアイキャッチ</a></li><li><a href="#s10">SAVE</a></li><li><a href="#s11">画面をコンピューターに映す</a></li><li><a href="#s12">ライセンス</a></li></ol>
+</nav>
+<hr>
+<h2 id="s1"><span class="num">1</span>インストール</h2>
+<p>FM-1 を USB でつないで、次のどれかで書き込みます。</p>
+<ul><li>Chrome か Edge でインストールのページ https://hacha.github.io/nullchannel/install/ を開きます。パッケージはページが書き込みます。</li><li><a href="https://github.com/hacha/nullchannel/releases">GitHub Releases</a> のパッケージ <code>nullchannel-X.Y.fwsc</code> を、fm1-base（FM-1 のファームウェアの土台）のコマンドラインのインストーラーで書き込みます。ソースの中で <code>python3 base/tools/fm1_install.py nullchannel-X.Y.fwsc</code> を実行してください。</li><li>ソースから、<code>./install.sh</code> を実行します。ビルドしてから書き込みます。</li></ul>
+<p>ソースは https://github.com/hacha/nullchannel にあります。<code>./install.sh --info</code> で、つないでいる FM-1 の情報が見られます。</p>
+<p>NULL CHANNEL が保存するのは、自分の設定と、ひとつの保存状態だけです。純正ファームウェアが保存したもの（音色など）は読みません。純正に戻したときに残っているとも限らないので、必要なら書き込む前に、純正のファームウェアのうちにバックアップしておいてください。</p>
+<p>インストールは自己責任です。純正のファームウェアに戻すには、M-VAVE のファームウェアファイルを fm1-base のインストーラーで書き込みます。</p>
+<hr>
+<h2 id="s2"><span class="num">2</span>起動</h2>
+<p>FM-1 の電源を入れます。3秒ほど、砂嵐の上に「NULL CHANNEL」と「うつろみ専門放送」が出ます。そのあとチャンネルが現れ、音がひとりでに始まります。PLAY を押す必要はありません。</p>
+<div class="figs"><figure class="shot"><img src="../img/screen-start.png" alt="起動直後の画面。砂嵐の上に、ピンクの文字で NULL CHANNEL、水色の文字で うつろみ専門放送" loading="lazy"><figcaption>起動</figcaption></figure></div>
+<p>始まるのは、<a href="#s10">SAVE</a> で最後に保存した場所です。何も保存していないときは、CH 03 の番組 1 です。</p>
+<h3 id="h1">覚えておくと楽なこと</h3>
+<p>ボタンもノブも、決まりはどこでもほとんど同じです。</p>
+<ul><li><strong>FX、LFO、ENV、SEQ、ARP、EDIT、SEL、GLO のボタンは、その名前のページを開きます。</strong> SAVE、REC、HOME も、名前のとおりに働きます。OCT には、この CFW だけの役目があります（<a href="#s4">操作</a> を参照）。</li><li><strong>ページを開くと、K1〜K4 の4つのノブがはっきりした値を動かします。</strong> 名前と値が画面の下に出ます。ページを開いていないときの K1〜K4 は、見えない何かを動かします（<a href="#s4">操作</a> を参照）。</li><li><strong>SELECT（ノブ）は、ページを順に回ります。</strong></li><li><strong>HOME は、画面に重なっているものを消します。何も重なっていなければ、番組とチャンネルを出します。</strong></li><li><strong>ボタンを押しながら別のものを操作する必要はありません。</strong></li><li><strong>音量は MASTER です。</strong> 設定の中に音量はありません。</li></ul>
+<h3 id="5">はじめての5分</h3>
+<ol><li>電源を入れて、そのまま聴きます。映像を見ながら、何も押さずにしばらく流しておきます。</li><li>ALGORITHM を回します。砂嵐のあと、別のチャンネルになります（<a href="#s5">チャンネルと番組</a> を参照）。</li><li>PRESETS を回します。同じチャンネルの、別の番組になります。番組の名前も出ます。</li><li>HOME を押します。番組の番号と名前、チャンネルが出ます。もう一度押すと消えます。</li><li>FX を押してページを開き、K1 を回します。音が変わるのが分かります（<a href="#s7">ページ</a> を参照）。HOME を押すと、ページが消えます。</li><li>OCT+ を押します。短いアイキャッチのあと、別のチャンネルの番組が始まります（<a href="#s9">OCT とアイキャッチ</a> を参照）。</li><li>気に入った場所で SAVE を押します。次に電源を入れたとき、そこから始まります（<a href="#s10">SAVE</a> を参照）。</li></ol>
+<hr>
+<h2 id="s3"><span class="num">3</span>画面</h2>
+<p>画面には、番組の絵が全面に出ます。音楽に合わせて動き、曲が終わるときには暗くなります。</p>
+<div class="figs"><figure class="shot"><img src="../img/screen-channel.png" alt="CH 03 の番組 1 の絵。横顔の胸像、帯の入った夕日、光る格子の床。緑の文字で、左上に番組01 とその下に ずっといる歌、右上に CH03" loading="lazy"><figcaption>CH 03 番組 1</figcaption></figure></div>
+<ul><li><strong>絵。</strong> 番組ごとに違います（<a href="#s5">チャンネルと番組</a> を参照）。</li><li><strong>上の緑の番号。</strong> 左上が番組（番組01）、右上がチャンネル（CH03）です。左上の番組は左の PRESETS、右上のチャンネルは右の ALGORITHM と同じ並びです。チャンネルや番組が変わるたびに、数秒のあいだ出ます。チャンネルを変えたときは、砂嵐が終わって番組の絵が出てから出ます。</li><li><strong>下のページ。</strong> FX などのページを開くと、画面の下に出ます（<a href="#s7">ページ</a> を参照）。</li><li><strong>メッセージ。</strong> 保存したときの「保存しました」などが、番組の番号の下に出ます。</li></ul>
+<p>番組が変わるたびに、番組の名前が番組の番号の下に出ます。何も出ていないときに HOME を押しても、名前が出ます。</p>
+<div class="figs"><figure class="shot"><img src="../img/screen-name.png" alt="番組が変わったときの画面。左上の番組の番号の下に、番組の名前が出ている" loading="lazy"><figcaption>番組の名前</figcaption></figure></div>
+<p>MASTER を回すと、「音量」の文字と緑のバーが、昔のテレビの音量表示のように、画面の下にしばらく出ます。ページを開いているときは、ページのすぐ上に出ます。</p>
+<p>HOME を押すと、絵に重なっているもの（ページ、番号、音量のバー、メッセージ）がすぐに消えます。何も重なっていないときは、番組とチャンネルが出ます。</p>
+<hr>
+<h2 id="s4"><span class="num">4</span>操作</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table: 操作 (操作, 働き)"><table><thead><tr><th>操作</th><th>働き</th></tr></thead><tbody><tr><td>MASTER</td><td>音量。純正ファームウェアと同じです。回すと、画面に音量がしばらく出ます。設定の中に音量はありません。</td></tr><tr><td>ALGORITHM</td><td>チャンネルを回します。次のチャンネルへ変わる間、砂嵐が少し出ます（<a href="#s5">チャンネルと番組</a> を参照）。</td></tr><tr><td>PRESETS</td><td>同じチャンネルの中で、番組を回します。砂嵐は出ません。</td></tr><tr><td>K1〜K4</td><td>ページを開いていないときは、音の見えない何か（下を参照）。開いているときは、そのページの4つの値です（<a href="#s7">ページ</a> を参照）。</td></tr><tr><td>鍵盤</td><td>押すたびに、絵に跡がつきます。押している間は残り、離すと消えていきます。音も、ほんの少し変わります（<a href="#sel">SEL</a> を参照）。音階を弾くものではありません。</td></tr><tr><td>PLAY</td><td>セットを切ったり入れたりします。切ると、昔のブラウン管のように絵が横線になり、点になって消えます。音も止まります。もう一度押すと戻ります。</td></tr><tr><td>FX、LFO、ENV、SEQ、ARP、EDIT、SEL、GLO</td><td>画面の下にページを開きます。同じボタンをもう一度押すと閉じます（<a href="#s7">ページ</a> を参照）。</td></tr><tr><td>SELECT（ノブ）</td><td>ページを順に回ります。ページが開いていないときは、最後に使ったページを開きます。</td></tr><tr><td>SEL（ボタン）</td><td>鍵盤の跡を決めるページを開きます（<a href="#sel">SEL</a> を参照）。SELECT とは別のものです。</td></tr><tr><td>HOME</td><td>絵に重なっているものをすぐに消します。ページ、番号、音量のバー、メッセージです。何も重なっていないときは、番組とチャンネルを出します。放送そのものの部分（コマーシャル、局名、テストカード、アイキャッチ。<a href="#s5">チャンネルと番組</a> と <a href="#s9">OCT とアイキャッチ</a> を参照）は消えません。</td></tr><tr><td>SAVE</td><td>押してすぐ離すと、いまの状態を保存します。0.7秒押し続けると、保存したものを消します（<a href="#s10">SAVE</a> を参照）。</td></tr><tr><td>REC</td><td>音楽の一区間をつかまえて（長さはくじで決まります）、くり返します。長押しで消します（<a href="#s8">REC</a> を参照）。</td></tr><tr><td>OCT+</td><td>別のチャンネルのランダムな番組へ跳びます（<a href="#s9">OCT とアイキャッチ</a> を参照）。</td></tr><tr><td>OCT-</td><td>同じチャンネルの別の番組へ跳びます。</td></tr></tbody></table></div>
+<p>ページを開いていないときの K1〜K4 は、音の見えない何かを動かします。回すと音が沈んだり、尾を引いたり、遠のいたり、擦り切れたりしますが、ノブに決まった意味はなく、効き方は時間とともにゆっくり変わっていきます。絵もそれにつれてうっすら変わり、回している間は、しばらくはっきり変わります。</p>
+<p>ボタンを、ほかのボタンと同時に押し続ける操作はありません。押し続けるのは SAVE だけです。</p>
+<p>ときどき、鍵盤の明かりが灯ります。灯り方はチャンネルごとに違い、どれくらい灯るかは <a href="#glo">GLO</a> の「明かり」で決まります。ページのボタンは、そのページが開いている間、光ります。REC は区間をつかまえている間ととっておいている間、SAVE は保存や消去の直後に少しだけ光ります。</p>
+<hr>
+<h2 id="s5"><span class="num">5</span>チャンネルと番組</h2>
+<p>ALGORITHM がダイヤルです。低い方から、CH 02、CH 03、CH 06、CH 09、CH 12、CH 24、CH 62 の順で、最後の次は最初に戻ります。</p>
+<p>チャンネルを変えると、昔のテレビのように砂嵐が少し出てから、番組になります。番組の番号はそのまま引き継がれます（同じ<a href="#h2">時間帯</a>の、同じ位置の番組です）。</p>
+<p>PRESETS は、チャンネルの中で番組を回します。砂嵐は出ません。各チャンネルに番組は30あります（番組 1〜30。画面には 番組01 のように出ます）。</p>
+<p>番組は、6つの種類が、5つの<a href="#h2">時間帯</a>でくり返されます。番組 1〜6 がそれぞれの種類のそのままの姿で、7〜12、13〜18、19〜24、25〜30 は、同じ種類の別の時間帯です。</p>
+<p>ひとつの番組では、ひとつの曲が数分鳴ります。終わるときは、フェードするか、テープが止まるか、溶けていき、そのあと同じ種類の次の曲が始まります。曲はこのセットが作るもので、録音を流しているのではありません。</p>
+<h3 id="h2">時間帯</h3>
+<ul><li><strong>番組 1〜6。</strong> それぞれの種類の、そのままの姿です。</li><li><strong>番組 7〜12。夜。</strong> 遅く、暗く、エコーが多くなります。ドラムは半分の速さになり、絵には月と星が出ます。</li><li><strong>番組 13〜18。朝。</strong> 少し明るくなります。左上から暖かい光が差し、右上には朝の番組のような時計が出ます（チャンネルの番号が出ているあいだは隠れます）。</li><li><strong>番組 19〜24。放送の終わり。</strong> 遠く、鈍くなります。絵には薄い砂嵐がかかり、ときどき電波が一瞬弱まります。店は閉まり、会社はその日の業務を終えています。</li><li><strong>番組 25〜30。再放送。</strong> 放送が終わったあとの深夜に、番組 1〜6 と同じ曲を、すり減ったビデオテープでもう一度流します。少し遅くこもっていて、音が揺れたり、一瞬途切れたりします。絵は色があせて赤と青が少しずれ、テープの帯がゆっくり流れます。曲の頭には、左下にビデオデッキの「▶ 再生」が出ます。番組の名前には「（再）」が付きます。</li></ul>
+<p>夜、朝、放送の終わり、再放送には、曲と曲のあいだに、時間帯ごとのものが入ります。番組に着いたときに入ることもあります。そのときは、番組とチャンネルの番号は、これが終わって曲が始まるときに出ます。</p>
+<ul><li><strong>夜。</strong> 局名です。ベルがゆっくり上がっていき、和音が残ります。絵は、何もないところを回る軌道か、電波塔で、局の名前が出ます。</li><li><p><strong>朝。</strong> 短いコマーシャルです。絵は、何も載っていない台（NEW のバッジ）、浮かぶ球、朝の窓のどれかで、最後に小さく「ら ら ら らー」と歌います。</p><p>コマーシャルの代わりに、天気予報のこともあります。「きょうの天気」に朝・昼・夜が並び、夜の天気だけは、しずか、なつかしい、とおいのどれかです。</p></li><li><strong>放送の終わり。</strong> 無音のあいだに、テストカード（カラーバーか円の模様）と「本日の放送は終了しました」が出ます。</li><li><strong>再放送。</strong> 曲が終わると、ビデオデッキの青い画面になります。テープの、録画のないところです。</li></ul>
+<div class="figs"><figure class="shot"><img src="../img/screen-night.png" alt="夜の時間帯の CH 03 番組 7。夕日の代わりに細い月、暗い空に星、青白い胸像" loading="lazy"><figcaption>夜</figcaption></figure><figure class="shot"><img src="../img/screen-morning.png" alt="朝の時間帯の CH 03 番組 13。左上から斜めに差す光、ばら色の胸像、右上に時計 6:52" loading="lazy"><figcaption>朝</figcaption></figure><figure class="shot"><img src="../img/screen-end.png" alt="放送の終わりの CH 03 番組 19。青緑の色、夕日は沈んで水平線にわずかに残り、全体に薄い砂嵐" loading="lazy"><figcaption>放送の終わり</figcaption></figure><figure class="shot"><img src="../img/screen-rerun.png" alt="再放送の CH 03 番組 25。番組 1 と同じ夕日と胸像が、色あせ、赤と青が少しずれている" loading="lazy"><figcaption>再放送</figcaption></figure></div>
+<h3 id="h3">チャンネル</h3>
+<p>番組の種類は、チャンネルごとに6つあります。下の番号は番組 1〜6 です。夜は +6、朝は +12、放送の終わりは +18、再放送は +24 の番組が、同じ種類です。</p>
+<p>絵が音に答える番組もあります。ベルの音できらめいたり、エレベーター（たとえば CH 09 の番組 3）が音に合わせて階を上がったりします。</p>
+<p><strong>CH 02。</strong> 大きく響く部屋です。</p>
+<ol><li>合わせ鏡の画面</li><li>ゴーストの出る夜景</li><li>アーチの奥の夕方</li><li>逆回しのこだま</li><li>隣りの部屋の番組</li><li>天窓の下のプール</li></ol>
+<p>「天窓の下のプール」では、タイル張りの屋内プールに古いバラードが響き、水がゆっくり寄せては返します。壁には水面の光がゆらぎ、夜は水の中の明かりだけが灯ります。</p>
+<p><strong>CH 03。</strong> NULL CHANNEL の顔です。ゆっくりにした歌が中心です。</p>
+<ol><li>ずっといる歌</li><li>水面とイルカ</li><li>回る円盤</li><li>夜の高速道路</li><li>夢の中で思い出せない歌</li><li>歌詞だけが進むカラオケ</li></ol>
+<p>「歌詞だけが進むカラオケ」では、歌い手の代わりにガイドのメロディーが鳴り、画面の歌詞が、誰も歌わないまま色に染まっていきます。曲の頭に出る作詞と作曲の名前は、空欄です。</p>
+<p><strong>CH 06。</strong> コンピューターの画面と、もやです。</p>
+<ol><li>もやの中の層</li><li>連なるダイアログ</li><li>雲のデスクトップ</li><li>誰も見ていないスクリーンセーバー</li><li>終わらない読み込み</li><li>CD-ROMの中の島</li></ol>
+<p>「CD-ROMの中の島」では、昔のパソコンの窓の中に南の島が映り、矢印のカーソルが島のあちこちを指していきますが、どこも開きません。放送の終わりには、窓が応答しなくなります。</p>
+<p><strong>CH 09。</strong> 人のいないショッピングモールです。</p>
+<ol><li>たどり着けない店</li><li>誰も乗らないエスカレーター</li><li>開かないエレベ</li><li>閉店後の駐車場の屋上</li><li>噴水だけが動いている吹き抜け</li><li>閉店まぎわのワルツ</li></ol>
+<p>「閉店まぎわのワルツ」では、閉店を告げる3拍子の音楽が天井のスピーカーから流れ、シャッターが半分下りた店の上を、お礼の言葉が電光掲示で流れていきます。</p>
+<p><strong>CH 12。</strong> 会社と、オフィスです。</p>
+<ol><li>ありもしない会社</li><li>上がり続けるグラフ</li><li>中身のないスライド</li><li>いつまでも続く電話の保留音</li><li>誰も来ない受付の午後</li><li>防犯カメラに映る夜</li></ol>
+<p>「防犯カメラに映る夜」では、誰もいないビルに音楽が流れ、4つに分かれた防犯カメラの画面に、廊下やエレベーターの前が映ります。ときどきエレベーターの扉が開きますが、誰も出てきません。</p>
+<p><strong>CH 24。</strong> いつも内側から見る、街です。</p>
+<ol><li>終電のあとのホーム</li><li>高層階のラウンジ</li><li>雨のタクシー</li><li>名前の出ない香水のコマーシャル</li><li>深夜のコインランドリー</li><li>古い伝言の残る留守番電話</li></ol>
+<p>エレピとフレットレスベースとサックスの、スムースジャズのような曲から、短い一節をつかまえて何度もくり返します。ホームではときどき発車ベルが鳴り、レールに光が差しますが、電車は来ず、案内板には「本日の運転は終了しました」と出ています。タクシーのラジオの歌は、サビの手前で引っかかってAメロに戻り、メーターだけが上がっていく運転席には、誰もいません。香水のコマーシャルは、4小節ごとに名前へ向かって盛り上がり、画面が暗くなって、最初に戻ります。コインランドリーの乾燥機はいつも残り1分で、留守番電話は4件の伝言が順に低くこもっていき、また1件目に戻ります。</p>
+<p><strong>CH 62。</strong> 終わらない終わりです。</p>
+<ol><li>終わらない最後の和音</li><li>水の底の合唱</li><li>眠りかけのラジオ</li><li>止まりかけのオルゴール</li><li>エンドロールのあとの客席</li><li>夜明けまえのプラネタリウム</li></ol>
+<p>「夜明けまえのプラネタリウム」では、投影機の上で星空がゆっくり回り、ドームの裾に夜明けの光がのぼってきては、また引いていきます。朝は来ません。</p>
+<hr>
+<h2 id="s6"><span class="num">6</span>ひとりでに起きること</h2>
+<p>音楽は、古いテープのようにゆっくりにされ、擦り切れています。揺れ、ときどき引っかかります。</p>
+<p>何もしなくても、セットは次のことをします。どれくらいの頻度かは、番組と、<a href="#seq">SEQ</a> ページで変わります。</p>
+<ul><li><strong>ループ。</strong> 数小節を、何度かくり返して鳴らします。</li><li><strong>刻み。</strong> 2小節を、細かく何度もくり返します。</li><li><strong>断片。</strong> テープのひとかけらに留まります。つかえたり、無音になったり、逆回しになったり、さらに遅くなったり、引き伸ばされたりします。ときどき拍の途中で切り取られ、つんのめったり、音の途中でつながったりします。</li><li><strong>こもり。</strong> ループが、壁の向こうにあるようにこもった音で始まり、少しずつ開いていきます。</li><li><strong>曲の終わり。</strong> 数分で曲が終わり、同じ種類の次の曲になります。</li></ul>
+<p>CH 03 では、ループが曲ごとに決まった順に来ます。並べ方は番組の種類ごとに違います。夢の中で思い出せない歌だけは、決まった順がありません。</p>
+<ul><li><strong>ずっといる歌。</strong> 長いループが先で、そのあとに短いループと 3 拍ずつの刻みが続きます。曲によっては、最後に細かく刻んでから終わります。</li><li><strong>水面とイルカ。</strong> 長いループのあいだに、短いループが 1 つ入ります。</li><li><strong>回る円盤。</strong> 針が飛んだように、1 小節を何度もくり返すところから始まります。たいてい、細かく刻んでから終わります。</li><li><strong>夜の高速道路。</strong> 長いループを何度も回ります。最後に刻むことはありません。</li></ul>
+<p>CH 12 と CH 09 でも、ループは決まった順に来ますが、もっと控えめです。CH 12 では、長いループと短いループが整った順に来ます。保留音は、同じところを何度も回ります。CH 09 では、長いループがときどき来るだけです。</p>
+<p>CH 24 でも、ループは決まった順に来て、どのチャンネルよりも多くなります。終電のあとのホームと雨のタクシーは 1、2 小節を、香水のコマーシャルは 4 小節まるごとを早いうちにつかまえて、何度もくり返します。そのあと、つっかえてから短いループをもう一度回り、3 拍ずつ刻みます。たいていは細かく刻んでから終わります。高層階のラウンジは、曲をほとんどゆっくりにせず、長いループがときどき来るだけです。深夜のコインランドリーは、小節をそのまま何度も回り、細かく刻むことはありません。</p>
+<p>CH 06・CH 02・CH 62 と、夢の中で思い出せない歌、古い伝言の残る留守番電話では、ループはふつう偶然に来ます。ときどき、長いループが決まった順に来る曲が混じります。この度合いは、<a href="#seq">SEQ</a> の「筋書き」で変えられます。</p>
+<p>絵は音楽について行きます。音楽の速さで動き、ループが小節をくり返すときは、絵も同じところへ戻ります（ノイズの線が下から上へ流れます）。曲が終わるときには暗くなり、テープが引っかかるときには横にずれます。</p>
+<p>放っておくと、チャンネルや番組もときどき変わります（<a href="#glo">GLO</a> の「ひとりでに」）。ページの値も、少しずつ勝手に動きます（<a href="#glo">GLO</a> の「気まぐれ」。SEL は除きます。「しない」にすると止まります）。</p>
+<hr>
+<h2 id="s7"><span class="num">7</span>ページ</h2>
+<p>FX、LFO、ENV、SEQ、ARP、EDIT、SEL、GLO の8つのページが、画面の下に開きます。</p>
+<div class="figs"><figure class="shot"><img src="../img/screen-fx.png" alt="FX ページが開いたところ。下に4つの列があり、それぞれに名前とバーがある" loading="lazy"><figcaption>FX 質感</figcaption></figure></div>
+<p>ボタンを押すか、SELECT を回すと開きます。上にページのタイトルが出ます（たとえば FX「質感」）。K1〜K4 の4つのノブに、それぞれ1列ずつ、名前とバーがあります。</p>
+<p>バーの小さな印は、その値が始まる位置（初期値）です。値をその印へ戻すと、ぴたりと止まります。</p>
+<p>ページは、同じボタンをもう一度押すか、HOME を押すか、8秒何も触らないと閉じます。開いている間、セットはひとりでにチャンネルを変えません。</p>
+<p>8本の小さな棒の列が、どのページが開いているかを示します。開いているページの棒が、明るく高くなります。</p>
+<p>ページの値は、SAVE するまで保存されません（GLO を除く）。保存していなければ、電源を入れるたびに初期値で始まります。値は、どのチャンネルにも同じようにかかります。</p>
+<p>音の値は、すぐになめらかに効きます。ループと断片は、次のループから効きます。筋書きは、次の曲から効きます。遅さは、次の小節から効きます。</p>
+<p>ほとんどの値は、絵にも出ます。たいていは初期値より上げると見えてきます。それぞれのページの表のあとに書きます。</p>
+<h3 id="fx">FX</h3>
+<p>FX「質感」は、テープの質感です。</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: FX (ノブ, 名前, 働き)"><table><thead><tr><th>ノブ</th><th>名前</th><th>働き</th></tr></thead><tbody><tr><td>K1</td><td>ざらつき</td><td>音を粗くします。少しローファイな状態から始まります。</td></tr><tr><td>K2</td><td>歪み</td><td>テープで飽和したような歪みです。</td></tr><tr><td>K3</td><td>狭さ</td><td>カセットのように、低音と高音を削ります。</td></tr><tr><td>K4</td><td>ちり</td><td>パチパチという音と、ヒスノイズです。</td></tr></tbody></table></div>
+<p>絵では、ざらつきで色数が減って画素が大きくなり、歪みで色が強くなり、狭さで色が横ににじみ、ちりで白い粒が散ります。</p>
+<h3 id="lfo">LFO</h3>
+<p>LFO「ゆれ」は、音のゆれです。</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: LFO (ノブ, 名前, 働き)"><table><thead><tr><th>ノブ</th><th>名前</th><th>働き</th></tr></thead><tbody><tr><td>K1</td><td>深さ</td><td>ゆっくりした揺れ（ワウ）です。</td></tr><tr><td>K2</td><td>細かさ</td><td>細かい揺れ（フラッター）です。</td></tr><tr><td>K3</td><td>うねり</td><td>和音（エレピやパッド）にかかるコーラスです。二重にずれて揺らぎます。</td></tr><tr><td>K4</td><td>引っかかり</td><td>テープが引っかかる頻度です（ループのつなぎ目でも）。</td></tr></tbody></table></div>
+<p>うねりは、初期値の印のところでは番組ごとの深さです。下げると薄くなり、0 で消えます。上げると深くなり、もともとかかっていない番組にもかかります。</p>
+<p>絵では、深さで行が波打ち、細かさで細かく震え、うねりで絵全体が左右にゆっくり揺れます。引っかかりは、テープが引っかかるときに絵がどれだけ裂けるかを決めます。</p>
+<h3 id="env">ENV</h3>
+<p>ENV「部屋」は、音のいる部屋です。</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: ENV (ノブ, 名前, 働き)"><table><thead><tr><th>ノブ</th><th>名前</th><th>働き</th></tr></thead><tbody><tr><td>K1</td><td>響き</td><td>リバーブです。</td></tr><tr><td>K2</td><td>遠さ</td><td>音の遠さです。遠いほど暗くなります。</td></tr><tr><td>K3</td><td>広がり</td><td>音の広がりです。0 ではモノラルになります。</td></tr><tr><td>K4</td><td>霞</td><td>テープのかすんだエコーです。</td></tr></tbody></table></div>
+<p>絵では、響きで右へ尾を引き、遠さを上げると霧がかかり、下げると少しくっきりします。広がりを上げると赤と青が左右に分かれ、下げると灰色になります（0 で白黒、音はモノラル）。霞では、暗い部分が薄い紫になって浮き上がります。</p>
+<h3 id="seq">SEQ</h3>
+<p>SEQ「流れ」は、音楽の流れです。<a href="#s6">ひとりでに起きること</a> のうち、ループと断片の頻度、筋書き（ループが来る順番）、遅さを決めます。</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: SEQ (ノブ, 名前, 働き)"><table><thead><tr><th>ノブ</th><th>名前</th><th>働き</th></tr></thead><tbody><tr><td>K1</td><td>ループ</td><td>ループがどれくらいの頻度で起きるか。刻みも、これにつれて増えたり減ったりします。</td></tr><tr><td>K2</td><td>筋書き</td><td>ループが、曲ごとに決まった順で来る度合い。</td></tr><tr><td>K3</td><td>断片</td><td>断片がどれくらいの頻度で起きるか。</td></tr><tr><td>K4</td><td>遅さ</td><td>演奏の速さです。およそ ±20 % の間で動きます。</td></tr></tbody></table></div>
+<p>筋書きは、初期値の印のところで、チャンネルや番組の種類ごとに決まった度合いになります。小さくすると、決まった順で来る曲が減り、いちばん小さくすると、ループはどの曲でも偶然に来ます。大きくすると、決まった順で来る曲が増え、いちばん大きくすると、すべての曲がそうなります。</p>
+<h3 id="arp">ARP</h3>
+<p>ARP「こぼれ」では、小節の和音が、分散和音になってこぼれ出ます。</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: ARP (ノブ, 名前, 働き)"><table><thead><tr><th>ノブ</th><th>名前</th><th>働き</th></tr></thead><tbody><tr><td>K1</td><td>こぼれ</td><td>和音がこぼれる頻度です。初期値は 0 で、こぼれません。</td></tr><tr><td>K2</td><td>速さ</td><td>こぼれる速さです。1拍に1音から、とても速いものまで。</td></tr><tr><td>K3</td><td>高さ</td><td>こぼれる音の高さです。</td></tr><tr><td>K4</td><td>余韻</td><td>音が鳴り続ける長さです。</td></tr></tbody></table></div>
+<p>こぼれる音は、番組ごとの楽器（エレピ、ヴィブラフォン、ベル、マリンバ、オルゴールのどれか）で鳴ります。上がるか、下がるか、上がって下がるかです。</p>
+<p>曲そのものは変わらず、こぼれる音が足されるだけです。<a href="#s8">REC</a> のループにも入ります。</p>
+<h3 id="edit">EDIT</h3>
+<p>EDIT「画面」は、絵だけを変えます。音は変わりません。</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: EDIT (ノブ, 名前, 働き)"><table><thead><tr><th>ノブ</th><th>名前</th><th>働き</th></tr></thead><tbody><tr><td>K1</td><td>明るさ</td><td>絵の明るさです。</td></tr><tr><td>K2</td><td>色</td><td>色の濃さです。0 で灰色になります。</td></tr><tr><td>K3</td><td>よれ</td><td>絵の上の端が、古いテープのように横へよれます。初期値は 0 です。</td></tr><tr><td>K4</td><td>すじ</td><td>画面の細い横すじの濃さです。</td></tr></tbody></table></div>
+<p>初期値の印のところでは、絵はいつもの姿のままです。</p>
+<h3 id="sel">SEL</h3>
+<p>SEL「指あと」は、鍵盤を押したときに絵につく跡を決めます。</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: SEL (ノブ, 名前, 働き)"><table><thead><tr><th>ノブ</th><th>名前</th><th>働き</th></tr></thead><tbody><tr><td>K1</td><td>濃さ</td><td>跡の濃さです。0 でも、うっすらと見えます。初期値は真ん中です。</td></tr><tr><td>K2</td><td>速さ</td><td>動く跡が動く速さです。4分の1倍から4倍まで。初期値は真ん中です。</td></tr><tr><td>K3</td><td>音にも</td><td>跡が音にも触れる度合いです。0 では、音には触れません。初期値は3分の1ほどです。</td></tr><tr><td>K4</td><td>余韻</td><td>鍵盤を離したあと、跡が残る長さです。ほんの一瞬から3秒ほどまで。初期値は半秒より短めです。</td></tr></tbody></table></div>
+<p>鍵盤を押すたびに、絵に跡がひとつつきます。跡の種類はたくさんあり、偶然で決まります。たとえば、横に裂ける、波打つ、赤と青がずれる、モザイク、白黒、色のついた霧、ネガ、などです。直前の2つと同じ種類や、すでに出ている種類は選ばれません。</p>
+<p>押している間、跡は残ります（動く跡は動き続けます）。離すと、余韻の長さをかけて消えます。跡は同時に3つまでで、4つめの鍵盤は、いちばん古い跡と入れかわります。</p>
+<p>押した鍵盤は、跡が残っている間、灯ります（<a href="#glo">GLO</a> の「明かり」にかかわらず）。</p>
+<p>音も、ほんの少しだけ変わります。跡はそれぞれ、ページの値のひとつを、その跡に合った向きにわずかに動かします（たとえば、波打つ跡はゆれの深さを少し足し、霧は遠さを少し足します）。跡が消えると、音も戻ります。</p>
+<p>「音にも」を 0 にすると、音にはまったく触れません。鍵盤を押していないときは、このページは絵にも音にも何もしません。<a href="#glo">GLO</a> の「気まぐれ」も、このページの値は動かしません。</p>
+<h3 id="glo">GLO</h3>
+<p>GLO は、設定のページです。</p>
+<div class="figs"><figure class="shot"><img src="../img/screen-glo.png" alt="GLO ページが開いたところ" loading="lazy"><figcaption>GLO</figcaption></figure></div>
+<div class="table" tabindex="0" role="region" aria-label="Table: GLO (ノブ, 名前, 選べるもの, 初期値)"><table><thead><tr><th>ノブ</th><th>名前</th><th>選べるもの</th><th>初期値</th></tr></thead><tbody><tr><td>K1</td><td>ひとりでに</td><td>しない / 1〜8</td><td>4</td></tr><tr><td>K2</td><td>気まぐれ</td><td>しない / 1〜8</td><td>4</td></tr><tr><td>K3</td><td>明かり</td><td>しない / 1〜8</td><td>4</td></tr><tr><td>K4</td><td>英語</td><td>しない / する</td><td>しない</td></tr></tbody></table></div>
+<p>画面では、0 のときは「しない」と出ます。それ以外は、左から右へ高くなる8つの目盛りのうち、設定の数だけが点きます。初期値の目盛りの下には、小さな印があります。</p>
+<p>K4 の「英語」を「する」にすると、画面の日本語の下や横に小さな英語が添えられます。ページの題、ノブの名前、番組の名前と、いくつかのお知らせです。「しない」にすると日本語だけに戻ります。アイキャッチ、カラオケの歌詞、コマーシャル、天気、絵の中の文字は、いつも日本語のままです。</p>
+<p>ここの設定は、SAVE を押さなくても、GLO のページを閉じたときに保存され、電源を切っても残ります。SAVE を押し続けると、次に電源を入れたときから、すべて初期値で始まります（<a href="#s10">SAVE</a> を参照）。</p>
+<p><strong>ひとりでに。</strong> 放っておいたとき、セットがチャンネルや番組を変える頻度です。1 で5分に1回ほど、8 で十数秒ごとです。</p>
+<p>次に変わるまでの時間は、曲が始まったところから数えます。チャンネルや番組を手で変えたときも、その曲が始まったところから数え直します。</p>
+<p>何かを触ると、次に変わるのが遅れます。ページが開いている間や、REC で録っている間は変わりません。ループや断片の途中なら、終わるのを待ってから変わります。REC の区間をとってある間も変わり、そのときは区間が消えます。</p>
+<p><strong>気まぐれ。</strong> セットが、ページの値（SEL は除きます）をひとりでに動かす度合いです。大きいほど、動き始めることが多く、値は初期値から遠くまで動き、一度に動く値も増えます。どの設定でも、値は数十秒かけてゆっくり動き、急には変わりません。</p>
+<p>最後に何かを触ってから20秒たつまでは始まらず、ページを開くと止まります。手で大きく動かした値には触れません。</p>
+<p><strong>明かり。</strong> 鍵盤の明かりが灯る度合いです。大きいほど、よく灯り、同時に灯る鍵盤が増え、明るくなります。小さいうちは、ごく薄くしか灯りません。</p>
+<p>しないにすると、灯りません（押した鍵盤が灯るのは別です。<a href="#sel">SEL</a> を参照）。灯り方は、チャンネルごとに違います。</p>
+<ul><li>CH 02：灯った鍵盤が、少し遅れてもう一度、弱く灯ります。</li><li>CH 03：ふっと灯り、しばらくして消えます。</li><li>CH 06：短くまたたきます。</li><li>CH 09：ゆっくり明るくなって、ゆっくり消えます。</li><li>CH 12：一定の間隔で点滅します。</li><li>CH 24：灯ると、長いこと灯ったままで、それから消えます。窓の明かりのようです。</li><li>CH 62：まれに、弱く、長く灯ります。</li></ul>
+<p>設定の上の「負荷」は、セットがどれくらい働いているかの表示です。気にしなくてかまいません。</p>
+<hr>
+<h2 id="s8"><span class="num">8</span>REC</h2>
+<p>REC は、鳴っている音楽の一区間をつかまえて、とっておきます。</p>
+<p>押すと、その瞬間から、鳴っているもの（曲でも、ループでも、REC 自身のくり返しでも）の一区間をつかまえます。長さはくじで決まり、たいていは短く（つっかえる程度、半拍、1拍）、ときどき2拍、1小節、2小節で、長くても7秒ほどです。つかまえるたびに、画面の左上に「● REC」が少しの間出ます。</p>
+<p>区間が終わるとすぐに、その区間を6回ほどくり返してから、曲に戻ります。ごく短い区間は全部で1秒半ほど、長い区間でも20秒ほどまでです。くり返している間にもう一度押すと、そのくり返しから新しい区間をつかまえます。</p>
+<p>小節の途中で押せば、区間も小節の途中から始まります。つなぎ目では、押したときに鳴っていた音が鳴りなおします。録った直後のくり返しは鳴っているとおりの音で、刻みも、引っかかりも、こもりも入りません。</p>
+<p>とっておいた区間は、そのあとも使われます。セットがひとりでにループするとき、自分の小節の代わりに、この区間をくり返します。くり返す長さや、刻み・引っかかり・こもりのかけ方は、そのときのループのままです。</p>
+<p>セットのループの最中に押したときは、区間がふだんより短くなることがあります。断片の最中、曲の終わり、チャンネルを替えた直後の砂嵐では、すぐにはつかまえられません。そのときは「● REC」が出たまま、つかまえられる次の小節から録ります。</p>
+<p>REC は、区間をつかまえている間と、とっておいている間、光ります。長押しすると区間が消え、REC のくり返しならすぐに曲に戻り、セットのループなら鳴っている回で終わります。チャンネルや番組が変わったときも（ひとりでに変わったときも）消えますが、同じ番組で次のレコードに移ったときは残ります。</p>
+<hr>
+<h2 id="s9"><span class="num">9</span>OCT とアイキャッチ</h2>
+<p>OCT+ は、別のチャンネルのランダムな番組へ跳びます。OCT- は、同じチャンネルの別の番組へ跳びます。</p>
+<p>どちらも、先にアイキャッチが出ます。テレビの番組と番組のあいだにはさまる、短いカードです。短いジングルが鳴り、そのあと番組が始まります。砂嵐は出ません。</p>
+<div class="figs"><figure class="shot"><img src="../img/screen-eyecatch.png" alt="アイキャッチのカードのひとつ。淡いばら色の地にカセットテープ、下に NULL CHANNEL" loading="lazy"><figcaption>アイキャッチ</figcaption></figure></div>
+<p>アイキャッチの間は、前の番組の音は止まります。そのあいだにもう一度押すと、行き先を選び直して、アイキャッチが最初からになります。</p>
+<p>カードは11種類あります。帯の入った太陽、回る図形、読み込み中のウィンドウ、カセットテープ、自分の画面の中に映るテレビ、花瓶の花（「しばらくお待ちください」と出ます）、雲の流れる月、線でできた回る球、市松模様の床に立つ円柱、真上から見た夜のプール、ブラインド越しの夕方の日ざしです。同じカードが続けて出ることはありません。ジングルは6種類です。</p>
+<hr>
+<h2 id="s10"><span class="num">10</span>SAVE</h2>
+<p>SAVE は、押し方で2つのことをします。</p>
+<p><strong>押してすぐ離す。</strong> 離したときに、いまのセットを保存します。チャンネル、番組、ページの値、ページを開かずに K1〜K4 で動かしたものです。前に保存したものは置き換わります。</p>
+<p>番組の番号の下に「保存しました」と出て、SAVE が少し光ります。次に電源を入れたとき、そこから始まります。</p>
+<div class="figs"><figure class="shot"><img src="../img/screen-saved.png" alt="保存したあとの画面。番組の番号の下に 保存しました と出ている" loading="lazy"><figcaption>保存しました</figcaption></figure></div>
+<p><strong>0.7秒押し続ける。</strong> 保存したものを、その場で消します（「保存を消しました」と出て、SAVE が少し光ります）。次に電源を入れると、CH 03 の番組 1 から始まります。</p>
+<p>GLO の設定も、次に電源を入れたときから初期値で始まります。それまでは、今の値のままです。</p>
+<p>GLO の設定は、SAVE を使わなくても保存されます（<a href="#glo">GLO</a> を参照）。</p>
+<hr>
+<h2 id="s11"><span class="num">11</span>画面をコンピューターに映す</h2>
+<p>FM-1 の画面とパネルを、コンピューターのブラウザに映せます。FM-1 を USB でつなぎ、NULL CHANNEL のフォルダで <code>./mirror.sh</code> を実行します。Chrome か Edge で開きます。</p>
+<p>FM-1 がなくても、ブラウザで動かせます。https://hacha.github.io/nullchannel/emu/ を開くと、音つきで鳴ります。ソースからなら、<code>./build.sh --web</code> を実行してから <code>./serve.sh</code> を実行し、http://localhost:8000/ を開きます。</p>
+<hr>
+<h2 id="s12"><span class="num">12</span>ライセンス</h2>
+<p>NULL CHANNEL は全体として GPL-3.0-only です。</p>
+<p>プレートリバーブ（<code>app/dsp/plate.c</code>）と <code>build.sh</code> は、Charles Vestal の AMB-1 に由来し、MPL-2.0 です。<code>base/</code> の fm1-base は Charles Vestal によるもので、Felucca（Leo Kuroshita）の felucca-bsp の上に作られており、MPL-2.0 です。</p>
+<p>フォントは Barlow Semi Condensed と Terminus（OFL 1.1）です。日本語の文字は Noto Sans JP（OFL 1.1）からビットマップに描いています。JieLi の SDK のファイルはビルドのときに読むだけで（Apache-2.0）、ソースには含まれていません。</p>
+<p>M-VAVE と FM-1 はそれぞれの所有者の商標です。NULL CHANNEL は独立したファームウェアです。Bluetooth と Wi-Fi は有効にしません。詳しくは LICENSING.md を参照してください。</p>
+</main>
+</div>
+<script>
+(() => {  // the contents beside the text: the section in view
+  const links = [...document.querySelectorAll('aside.toc a')];
+  const heads = links.map(a => document.getElementById(a.hash.slice(1))).filter(Boolean);
+  if (!heads.length) return;
+  const mark = () => {
+    let i = 0;
+    heads.forEach((h, j) => { if (h.getBoundingClientRect().top < innerHeight * .3) i = j; });
+    links.forEach((a, j) => a.classList.toggle('here', j === i));
+  };
+  addEventListener('scroll', mark, {passive: true}); mark();
+})();
+</script>
+</body>
+</html>
