@@ -14,7 +14,7 @@ pages along the bottom shape the sound and the picture, and SAVE keeps the state
 (英語) adds a small line of English under the words. The manual: [app/docs/MANUAL.md](app/docs/MANUAL.md) (日本語:
 [app/docs/MANUAL.ja.md](app/docs/MANUAL.ja.md)); as a web page: `./site.sh --preview`.
 
-**Version 1.0.** It keeps only its own settings and one saved state. It reads nothing another firmware saved, and
+**Version 1.1.** It keeps only its own settings and one saved state. It reads nothing another firmware saved, and
 that may not be there when you go back to it: back it up first.
 
 ## Get it
