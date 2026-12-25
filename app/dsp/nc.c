@@ -103,8 +103,13 @@ typedef struct {
     float a, d, s, rel, amp;                     /* attack (s), decay (s), sustain (of the peak), release (s), level */
     float vibr, vibd, vibt;                      /* vibrato: rate (Hz), depth (of the pitch), coming in over (s) */
     float trr, trd;                              /* tremolo: rate (Hz), depth */
-    float scd, sct;                              /* coming up into the note: from how far under (of the pitch), over
+    float sct;                                   /* coming up into the note (from how far under: the note's own), over
                                                   * (s); 0: none */
+    float mp, m2p;                               /* the modulators' phases at its start, 1 .. 2 (0: the first by chance,
+                                                  * the second none): the same tone each note, chosen by its partials */
+    float t2s, sv, sk, br;                       /* the second modulator's index held (0: a tine, to nothing); how much
+                                                  * the indices follow the note's strength, its pitch (a high one's
+                                                  * less); a breath in it */
 } patch_t;
 static const patch_t EP = {1, 2.4f, .35f, .3f, 14, .8f, .04f, .004f, 1.1f, 0, .25f, .1f, 0, 0, 0, 0, 0};
 static const patch_t BASS = {1, 5, .7f, .05f, 3, 1.4f, .015f, .003f, .3f, .3f, .06f, .2f, 0, 0, 0, 0, 0};
@@ -117,15 +122,19 @@ static const patch_t MAR = {4, 2.2f, 0, .035f, 10, .4f, .01f, .002f, .22f, 0, .0
 static const patch_t BRASS = {1, .5f, 2.6f, .07f, 0, 0, 0, .05f, .4f, .65f, .14f, .045f, 0, 0, 0, 0, 0};
 static const patch_t BOX = {1, .5f, .05f, .12f, 6.3f, .7f, .012f, .001f, 1.6f, 0, .4f, .06f, 0, 0, 0, 0, 0};   /* a
                                                   * music box's tooth: near a sine, its pluck a moment of metal */
-static const patch_t SAX = {1, 1.1f, 2.3f, .09f, 2, .5f, .05f, .035f, .6f, .82f, .13f, .07f, 5.0f, .008f, .4f, 0, 0,
-                            .05f, .05f};         /* CH 24's saxophone: a reed's edge at its start, up into each note */
-static const patch_t FRET = {1, 1.7f, .75f, .22f, 0, 0, 0, .012f, 1.3f, .5f, .12f, .19f, 4.6f, .005f, .35f, 0, 0,
-                             .045f, .045f};      /* a fretless bass: rounder, sliding up */
-static const patch_t TONE = {1, 0, 0, .1f, 0, 0, 0, .004f, .5f, 1, .02f, .05f, 0, 0, 0, 0, 0, 0, 0};   /* an answering
+static const patch_t SAX = {1, 1.1f, 2.4f, .07f, 2, .7f, .07f, .028f, .9f, .86f, .1f, .088f, 5.0f, .008f, .45f, 0, 0,
+                            .05f, 1.562f, 1.938f, 1.6f, .5f, .45f, .035f};   /* CH 24's saxophone: a reed's
+                                                  * partials (even and odd, falling from the third), brighter the
+                                                  * harder it is blown */
+static const patch_t FRET = {1, 1.8f, .8f, .25f, 0, 0, 0, .008f, 1.4f, .5f, .1f, .19f, 4.6f, .005f, .35f, 0, 0,
+                             .05f, 1, 0, 0, .7f, 0, 0};   /* a fretless bass: rounder, sliding up */
+static const patch_t KEYS = {1, 2.4f, .4f, .35f, 14, .7f, .04f, .003f, 1.3f, 0, .2f, .1f, 0, 0, 0, 0, 0,
+                             0, 0, 0, 0, .9f, 0, 0};   /* its electric piano: struck harder, it barks */
+static const patch_t TONE = {1, 0, 0, .1f, 0, 0, 0, .004f, .5f, 1, .02f, .05f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};   /* an answering
                                                   * machine's: a sine, held */
-enum { P_EP, P_BASS, P_LEAD, P_PAD, P_BELL, P_BASS2, P_VIB, P_MAR, P_BRASS, P_BOX, P_SAX, P_FRET, P_TONE };
-static const patch_t *const PATCH[13] = {&EP, &BASS, &LEAD, &PAD, &BELL, &BASS2, &VIB, &MAR, &BRASS, &BOX, &SAX, &FRET,
-                                         &TONE};
+enum { P_EP, P_BASS, P_LEAD, P_PAD, P_BELL, P_BASS2, P_VIB, P_MAR, P_BRASS, P_BOX, P_SAX, P_FRET, P_TONE, P_KEYS };
+static const patch_t *const PATCH[14] = {&EP, &BASS, &LEAD, &PAD, &BELL, &BASS2, &VIB, &MAR, &BRASS, &BOX, &SAX, &FRET,
+                                         &TONE, &KEYS};
 
 typedef struct {
     float cph, cinc, mph, minc, m2ph, m2inc;
@@ -133,6 +142,9 @@ typedef struct {
     float env, peak, a_inc, d_k, sus, r_k;
     float vph, vinc, vdep, vg, vg_inc, tph, tinc, tdep;
     float sc, sck;                               /* how far under its note still; its closing (a sample) */
+    float t2_t, br, bl, fall;                    /* the second index held at; the breath, its lowpass; let go, how fast
+                                                  * it falls (a sample) */
+    const patch_t *pt;
     uint32_t gate;
     int32_t wait;
     uint8_t on, stage, bus, ens;                 /* ens: the chords, chorused as well (a song that stays) */
@@ -145,6 +157,11 @@ volatile uint32_t nc_steals;
 static uint8_t ens_on, ens_up;                   /* (the programme's chords chorused; うねり above the middle: every
                                                   * programme's) */
 static uint8_t vs_low;                           /* (the voice started now is ARP's) */
+static uint32_t vs_art;                          /* (its way: CH 24's, K_NOTE's aux) */
+/* a note's way: from how far under it is come up into, tenths of a semitone (the low byte); the last one still
+ * sounding taken on to it, no new breath; let go falling */
+#define ART_LEG 256u
+#define ART_FALL 512u
 
 static void voice_start(const patch_t *p, float midi, float vel, float r, uint32_t dur, int32_t wait, int bus,
                         uint32_t sd)
@@ -153,6 +170,26 @@ static void voice_start(const patch_t *p, float midi, float vel, float r, uint32
     float lo = 1e9f;
     uint32_t h = (sd + 1u) * 2654435761u;        /* its chance: the event's own (played again, the same) */
     voice_t *v;
+    if (vs_art & ART_LEG)
+        for (i = 0; i < NC_NVOICE; i++) {        /* the last one of its kind still held: on to this note, gliding, as
+                                                  * strong as it is to be; its tone as it was blown */
+            float ci = mtof(midi) * r * (1.0f / SR), k;
+            v = &vo[i];
+            if (!v->on || v->stage > 1 || v->pt != p || v->bus != bus)
+                continue;
+            k = ci / v->cinc;
+            v->sc = 1.0f - v->cinc * (1.0f - v->sc) / ci;
+            v->cinc = ci;
+            v->minc *= k;
+            v->m2inc *= k;
+            v->sck = r / (0.018f * SR);
+            v->peak = p->amp * vel;
+            v->sus = v->peak * p->s;
+            v->stage = 1;
+            v->gate = dur;
+            v->fall = vs_art & ART_FALL ? 0.16f * r / (0.1f * SR) : 0.0f;
+            return;
+        }
     for (i = 0; i < NC_NVOICE; i++) {            /* a free voice, or the quietest (a released one first, or ARP's) */
         float e = vo[i].on ? vo[i].env + (vo[i].stage < 2 && !vo[i].low ? 1.0f : 0.0f) : -1.0f;
         if (e < lo) {
@@ -199,14 +236,33 @@ static void voice_start(const patch_t *p, float midi, float vel, float r, uint32
     v->tph = 0.0f;
     v->tinc = p->trr * r * (1.0f / SR);
     v->tdep = p->trd;
-    v->sc = p->scd;
-    v->sck = p->scd > 0.0f ? r / (p->sct * SR) : 0.0f;
+    v->pt = p;
+    v->sc = p->sct > 0.0f ? 0.0058f * (float)(vs_art & 255u) : 0.0f;
+    v->sck = p->sct > 0.0f ? r / (p->sct * SR) : 0.0f;
+    v->fall = vs_art & ART_FALL ? 0.16f * r / (0.1f * SR) : 0.0f;
+    v->t2_t = 0.0f;
+    v->br = p->br;
+    v->bl = 0.0f;
+    if (p->mp > 0.0f) {
+        v->mph = p->mp - 1.0f;
+        v->m2ph = p->m2p > 0.0f ? p->m2p - 1.0f : 0.0f;
+    }
+    if (p->sv > 0.0f) {                          /* (its indices, by how hard and how high) */
+        float g = 1.0f + p->sv * (vel - 0.8f);
+        if (p->sk > 0.0f)
+            g *= fm_expf(-0.05776f * p->sk * (midi - 72.0f));   /* (at 1: halved an octave up) */
+        g = fm_clampf(g, 0.4f, 1.1f);
+        v->idx *= g;
+        v->idx_t *= g;
+        v->t2 *= g;
+        v->t2_t = p->t2s * g * (1.0f / FM_TWO_PI);
+    }
     v->gate = dur;
     v->wait = wait;
     v->stage = 0;
     v->bus = (uint8_t)bus;
     v->low = vs_low;
-    v->ens = (uint8_t)((ens_on || ens_up) && !bus && (p == &EP || p == &PAD));
+    v->ens = (uint8_t)((ens_on || ens_up) && !bus && (p == &EP || p == &PAD || p == &KEYS));
     v->on = 1;
 }
 
@@ -239,10 +295,14 @@ static void voices_render(float *src, float *jb, float *en, uint32_t n)
             minc *= w;
             m2inc *= w;
         }
-        if (v->sc > 0.0f) {                      /* coming up into the note, once a chunk */
+        if (v->fall > 0.0f && v->stage == 2) {   /* let go: falling */
+            v->sc = fm_minf(v->sc + v->fall * (float)n, 0.3f);   /* (a fourth or so, no further) */
+            v->sck = 0.0f;
+        }
+        if (v->sc != 0.0f) {                     /* coming up into the note (or down, from the last), once a chunk */
             float w = 1.0f - v->sc;
             v->sc -= v->sc * fm_minf(1.0f, v->sck * (float)n);
-            if (v->sc < 1e-4f)
+            if (fm_fabsf(v->sc) < 1e-4f)
                 v->sc = 0.0f;
             cinc *= w;
             minc *= w;
@@ -253,6 +313,14 @@ static void voices_render(float *src, float *jb, float *en, uint32_t n)
             if (v->tph >= 1.0f)
                 v->tph -= 1.0f;
             tg = 1.0f - 0.5f * v->tdep + 0.5f * v->tdep * sine(v->tph);
+        }
+        if (v->br > 0.0f) {                      /* the breath: over ~2 kHz, as loud as the note */
+            uint32_t k;
+            for (k = j; k < n; k++) {
+                float z = noise();
+                v->bl += 0.25f * (z - v->bl);
+                o[k] += (z - v->bl) * v->br * v->env;
+            }
         }
         for (; j < n; j++) {
             float m = sine(v->mph) * v->idx, x;
@@ -280,7 +348,10 @@ static void voices_render(float *src, float *jb, float *en, uint32_t n)
                     v->stage = 2;
             }
             v->idx += (v->idx_t - v->idx) * v->idx_k;
-            v->t2 *= v->t2_k;
+            if (v->t2_t > 0.0f)
+                v->t2 += (v->t2_t - v->t2) * v->idx_k;
+            else
+                v->t2 *= v->t2_k;
             v->cph += cinc;
             v->mph += minc;
             v->m2ph += m2inc;
@@ -597,16 +668,18 @@ static struct {
     int32_t wait;
     uint8_t hp, on;
 } hit[NHIT];
-enum { H_HAT, H_SNARE, H_BRUSH, H_CLAP, H_CLAP2, H_SHAKER, H_CRASH };
+enum { H_HAT, H_SNARE, H_BRUSH, H_CLAP, H_CLAP2, H_SHAKER, H_CRASH, H_RIM, H_OPEN, H_RIDE };
 static void hit_start(int kind, float r, float g, int32_t wait, uint32_t sd)
 {
     /* the type, the tuning (unslowed), Q, the level, the fall (s), the gate (s, 0 none) */
     static const struct {
         uint8_t hp;
         float fc, q, g, dec, gate;
-    } H[7] = {{1, 6500, .5f, .11f, .022f, 0}, {0, 1900, .8f, .55f, .05f, .15f}, {0, 3200, .5f, .045f, .09f, 0},
+    } H[10] = {{1, 6500, .5f, .11f, .022f, 0}, {0, 1900, .8f, .55f, .05f, .15f}, {0, 3200, .5f, .045f, .09f, 0},
               {0, 1400, 1.2f, .22f, .006f, 0}, {0, 1400, 1.2f, .3f, .06f, 0}, {1, 7500, .7f, .035f, .022f, 0},
-              {1, 4800, .4f, .07f, .9f, 0}};
+              {1, 4800, .4f, .07f, .9f, 0},
+              {0, 1750, 7, .55f, .012f, 0}, {1, 6200, .6f, .07f, .09f, 0}, {1, 7000, .9f, .045f, .16f, 0}};   /* (CH 24's:
+                                                  * a stick on the rim, an open hat, a ride) */
     int i, best = 0;
     float lo = 1e9f;
     for (i = 0; i < NHIT; i++) {                 /* a free one, or the quietest */
@@ -1236,7 +1309,7 @@ static const style_t STYLE[] = {
      {2, 4}, 0},
     /* CH 24: the platform after the last train (a quick record slowed deep, as the song that stays); the lounge (hardly
      * slowed); the taxi's radio (small, its highs gone; the rain for the murmur); the perfume's commercial; the
-     * launderette (its machine for the murmur); the answering machine */
+     * launderette (its machine for the murmur); the answering machine. (Their progressions: CT_PG, not these) */
     {112, 124, 4, {4, 4, 4, 4}, {{3, 2, 1, 4}, {1, 4, 0, 5}, {3, 4, 2, 5}, {5, 1, 3, 4}}, .6f, .72f, .24f, 9500, .1f, 0,
      1.6f, .08f, 1, 3, {1, 1, 2}, 0},
     {88, 96, 4, {8, 8, 4, 8}, {{3, 2, 1, 4, 0, 5, 1, 4}, {1, 4, 0, 3, 1, 4, 0, 0}, {3, 4, 2, 5},
@@ -1258,7 +1331,7 @@ static const float AIR[] = {1, .4f, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 ST_ROWS(AIR);
 static const float LVL[] = {.57f, .68f, .68f, 1.35f, 1.7f, 1.5f, 1, 1, 1.35f, 1, 1, 1.45f, 1.35f, 2, 2, 2.4f, .85f, 1.2f, 1.6f, 1.5f, 1.8f, 3.2f, 2, 2.3f, .62f, 2, 1.95f, 1.5f, 1.15f, 2,
                             1.03f, 1.19f, 2.08f, 1.92f, 1.8f, 1.9f,
-                            1.1f, 1.33f, 1, 1.55f, 1.55f, .92f};
+                            1.05f, 1.33f, 1.15f, 1.5f, 1.7f, 1.2f};
 ST_ROWS(LVL);
 /* and each programme's own (a kind at its hour), on the whole of it (its dust and air too, as it was mixed; not the
  * set's sounds): all as loud as the song that stays at the same hour (BS.1770, gated, ten minutes of each from
@@ -1301,12 +1374,12 @@ static const float LVT[][NC_NHOUR] = {
     {1, 0.977f, 0.944f, 1.047f, 0.955f},
     {1, 0.989f, 1.035f, 0.923f, 0.881f},
     {1, 1.072f, 1.047f, 0.977f, 1.023f},
-    {0.977f, 1.072f, 0.977f, 1.072f, 1.012f},
-    {1.000f, 1.109f, 1.047f, 1.084f, 1.023f},
-    {0.933f, 0.977f, 0.891f, 0.933f, 0.966f},
-    {0.944f, 0.966f, 0.912f, 0.966f, 0.944f},
-    {1.012f, 1.084f, 1.000f, 1.135f, 1.035f},
-    {0.892f, 0.892f, 0.966f, 0.933f, 0.901f},
+    {0.922f, 1.024f, 1.011f, 0.978f, 0.934f},
+    {1.012f, 1.059f, 1.148f, 1.084f, 1.023f},
+    {0.977f, 1.047f, 0.944f, 1.035f, 0.977f},
+    {0.923f, 0.933f, 0.977f, 0.955f, 0.891f},
+    {1.084f, 1.084f, 1.084f, 1.188f, 1.071f},
+    {0.956f, 0.923f, 0.977f, 1.011f, 0.933f},
 };
 ST_ROWS(LVT);
 /* the hand at the controls, a programme: how readily it keeps the bars to come and plays them again (a bar's
@@ -1434,12 +1507,14 @@ typedef struct {
     uint8_t gpat;                                /* (a song that stays) its guitar's (from the seed) */
 } song_t;
 static song_t song;
+static uint32_t ct_sd;                           /* the record's seed (CH 24's own choices: none of the song's drawn) */
 static void song_make(uint32_t seed, const style_t *st)
 {
     int i, d, p;
     rng = seed * 2654435761u + 0x9E3779B9u;
     if (!rng)
         rng = 1;
+    ct_sd = seed;
     song.groove = (uint8_t)((seed * 2246822519u + 0x165667B1u) >> 29);
     {
         static const uint8_t BV[4] = {2, 2, 1, 0};   /* oo (most), oh, ah */
@@ -1597,7 +1672,7 @@ static void note(float b, int patch, int m, float len, float vel)   /* at beat b
                                                   * on the vibraphone (as loud as they were) */
         vel *= patch == P_BRASS ? 0.45f : 1.7f;
         patch = patch == P_BRASS ? P_EP : P_VIB;
-    } else if (hour == 2 && (patch == P_LEAD || patch == P_SAX)) {   /* morning: the line on the vibraphone */
+    } else if (hour == 2 && patch == P_LEAD) {   /* morning: the line on the vibraphone */
         vel *= 1.07f;
         patch = P_VIB;
     }
@@ -1607,14 +1682,14 @@ static void drum(float b, int kind, int p, float vel, float late)   /* late: sec
 {
     if (hour == 1) {                             /* night: half time (the backbeat on the third beat only, the kick
                                                   * at the bar's start and after it, the hats on the beats) */
-        int back = kind == K_SNARE || (kind == K_HIT && (p == H_CLAP || p == H_CLAP2));
+        int back = kind == K_SNARE || (kind == K_HIT && (p == H_CLAP || p == H_CLAP2 || p == H_RIM));
         if (back && b >= 0.75f && b < 1.75f)
             return;
         if (back && b >= 2.75f && b < 3.75f)
             b -= 1.0f;
         if (kind == K_KICK && b > 0.1f && b < 2.4f)
             return;
-        if (kind == K_HIT && (p == H_HAT || p == H_SHAKER || p == H_BRUSH) && b - (float)(int)b > 0.01f)
+        if (kind == K_HIT && (p == H_HAT || p == H_SHAKER || p == H_BRUSH || p == H_OPEN || p == H_RIDE) && b - (float)(int)b > 0.01f)
             return;
         if (kind == K_HIT && p == H_BRUSH && b >= 0.75f) {   /* brushes on the beats: the second and third gone,
                                                   * the fourth's to the third (its backbeat) */
@@ -1626,7 +1701,7 @@ static void drum(float b, int kind, int p, float vel, float late)   /* late: sec
     if (hour) {                                  /* the hour's drums */
         const hour_t *h = &HOUR[hour];
         vel *= kind == K_KICK ? h->kick : kind == K_SNARE ? h->snare : kind != K_HIT ? 1.0f :
-               p == H_CRASH ? h->crash : p == H_HAT || p == H_SHAKER ? h->hat : 1.0f;
+               p == H_CRASH ? h->crash : p == H_HAT || p == H_SHAKER || p == H_OPEN || p == H_RIDE ? h->hat : 1.0f;
         if (vel <= 0.0f)
             return;
     }
@@ -1978,250 +2053,699 @@ static void arr_isle(void)                       /* the island in a CD-ROM: its 
             note(3.0f + 0.25f * (float)i, P_VIB, fold(key + 24 + tone(deg, 2 * i), 67, 86), 0.5f, 0.3f);
 }
 
-/* CH 24, the city: what a smooth record is, and what a hand does with one line of it. Its own parts: the chords with
- * their ninths (not over the third and the seventh degrees: there a ninth is a semitone off the root), a chord a
- * semitone over the next one just before it, a saxophone and a fretless bass that come up into their notes */
-static void ct_chord(float b, int deg, int key, int up, float len, float vel)   /* the electric piano: the third, the
-                                                  * seventh, the ninth (or the fifth); up: semitones */
+/* CH 24, the city: what a smooth record is, and what a hand does with one line of it. Its own harmony: a chord is a
+ * root over the key and a kind (its four notes over the root, none the root itself: the bass has it), a bar may have
+ * two; its progressions written out, eight bars each, with their dominants, their borrowed chords. The tunes: phrases
+ * of two bars, written as a shape (when, how long, how high about), each note then the nearest that fits the chord
+ * under it: a held one a note of the chord, a passing one of its scale. So a shape said again over other chords is
+ * the same tune, elsewhere, and nothing held rubs */
+enum { CQ_M9, CQ_69, CQ_MI9, CQ_MI11, CQ_13, CQ_ALT, CQ_SUS, CQ_HD, CQ_N };
+static const int8_t CQ_T[CQ_N][4] = {{4, 7, 11, 14}, {4, 7, 9, 14}, {3, 7, 10, 14}, {3, 7, 10, 17},
+                                     {4, 9, 10, 14}, {4, 8, 10, 15}, {5, 7, 10, 14}, {3, 6, 10, 12}};
+#define B1(a) (1u << (a))
+static const uint16_t CQ_HELD[CQ_N] = {           /* what a held note may be (bit n: n semitones over the root) */
+    B1(2) | B1(4) | B1(7) | B1(9) | B1(11), B1(0) | B1(2) | B1(4) | B1(7) | B1(9),
+    B1(0) | B1(2) | B1(3) | B1(7) | B1(10), B1(0) | B1(3) | B1(5) | B1(7) | B1(10),
+    B1(2) | B1(4) | B1(7) | B1(9), B1(3) | B1(4) | B1(8) | B1(10), B1(0) | B1(2) | B1(5) | B1(7) | B1(9),
+    B1(0) | B1(3) | B1(6) | B1(10)};
+static const uint16_t CQ_PASS[CQ_N] = {           /* a passing one */
+    B1(0) | B1(2) | B1(4) | B1(7) | B1(9) | B1(11), B1(0) | B1(2) | B1(4) | B1(7) | B1(9) | B1(11),
+    B1(0) | B1(2) | B1(3) | B1(5) | B1(7) | B1(10), B1(0) | B1(3) | B1(5) | B1(7) | B1(10),
+    B1(0) | B1(2) | B1(4) | B1(7) | B1(9) | B1(10), B1(0) | B1(1) | B1(3) | B1(4) | B1(6) | B1(8) | B1(10),
+    B1(0) | B1(2) | B1(5) | B1(7) | B1(9) | B1(10), B1(0) | B1(3) | B1(5) | B1(6) | B1(8) | B1(10)};
+#undef B1
+#define CC(q, r) (uint8_t)(CQ_##q << 4 | (r))
+#define QH 0xFF                                  /* (the bar's second half: the chord held) */
+static const uint8_t CT_PG[][8][2] = {
+    /* 0-4 as written: the fourth down to the second by way of the third, and into the fourth again */
+    {{CC(M9, 5), QH}, {CC(13, 7), QH}, {CC(MI11, 4), QH}, {CC(MI9, 9), QH}, {CC(MI9, 2), QH}, {CC(SUS, 7), CC(13, 7)},
+     {CC(M9, 0), QH}, {CC(MI9, 7), CC(13, 0)}},
+    {{CC(M9, 5), QH}, {CC(ALT, 4), QH}, {CC(MI9, 9), QH}, {CC(MI9, 7), CC(13, 0)}, {CC(M9, 5), QH}, {CC(ALT, 4), QH},
+     {CC(MI9, 9), QH}, {CC(MI9, 2), CC(SUS, 7)}},
+    {{CC(M9, 0), QH}, {CC(MI9, 9), QH}, {CC(MI9, 2), QH}, {CC(SUS, 7), CC(ALT, 7)}, {CC(MI11, 4), QH}, {CC(ALT, 9), QH},
+     {CC(MI9, 2), QH}, {CC(13, 1), QH}},
+    {{CC(MI9, 9), QH}, {CC(MI9, 2), QH}, {CC(13, 7), QH}, {CC(M9, 0), QH}, {CC(M9, 5), QH}, {CC(HD, 11), QH},
+     {CC(ALT, 4), QH}, {CC(MI9, 9), QH}},
+    {{CC(M9, 5), QH}, {CC(MI9, 5), CC(13, 10)}, {CC(MI11, 4), QH}, {CC(ALT, 9), QH}, {CC(MI9, 2), QH}, {CC(SUS, 7), QH},
+     {CC(69, 0), QH}, {CC(MI9, 7), CC(13, 0)}},
+    /* 5, 6 night: about the sixth */
+    {{CC(MI9, 9), QH}, {CC(M9, 5), QH}, {CC(HD, 11), CC(ALT, 4)}, {CC(MI9, 9), QH}, {CC(MI9, 2), QH}, {CC(MI9, 9), QH},
+     {CC(M9, 5), QH}, {CC(ALT, 4), QH}},
+    {{CC(MI9, 9), QH}, {CC(13, 2), QH}, {CC(MI9, 9), QH}, {CC(13, 2), QH}, {CC(M9, 5), QH}, {CC(MI11, 4), QH},
+     {CC(MI9, 2), QH}, {CC(ALT, 4), QH}},
+    /* 7, 8 morning: the tonic and the fourth */
+    {{CC(M9, 0), QH}, {CC(M9, 5), QH}, {CC(M9, 0), QH}, {CC(M9, 5), QH}, {CC(MI9, 2), QH}, {CC(SUS, 7), QH},
+     {CC(MI11, 4), QH}, {CC(MI9, 2), CC(SUS, 7)}},
+    {{CC(M9, 5), QH}, {CC(SUS, 7), QH}, {CC(M9, 0), QH}, {CC(MI9, 9), QH}, {CC(M9, 5), QH}, {CC(SUS, 7), QH},
+     {CC(69, 0), QH}, {CC(69, 0), QH}},
+    /* 9-11 the other section: a third up, and home by its dominant; another way round; night's */
+    {{CC(M9, 8), QH}, {CC(13, 10), QH}, {CC(M9, 3), QH}, {CC(MI9, 0), QH}, {CC(M9, 8), QH}, {CC(13, 10), QH},
+     {CC(SUS, 7), QH}, {CC(ALT, 7), QH}},
+    {{CC(MI9, 2), QH}, {CC(SUS, 7), CC(13, 7)}, {CC(MI11, 4), QH}, {CC(ALT, 9), QH}, {CC(MI9, 2), QH},
+     {CC(MI9, 5), CC(13, 10)}, {CC(M9, 0), QH}, {CC(ALT, 7), QH}},
+    {{CC(MI9, 2), QH}, {CC(MI9, 9), QH}, {CC(M9, 5), QH}, {CC(ALT, 4), QH}, {CC(MI9, 2), QH}, {CC(13, 2), QH},
+     {CC(M9, 5), QH}, {CC(ALT, 4), QH}},
+    /* 12-15 the launderette's: two bars each */
+    {{CC(MI9, 2), QH}, {CC(MI9, 2), QH}, {CC(13, 7), QH}, {CC(13, 7), QH}, {CC(M9, 0), QH}, {CC(M9, 0), QH},
+     {CC(ALT, 9), QH}, {CC(ALT, 9), QH}},
+    {{CC(M9, 5), QH}, {CC(M9, 5), QH}, {CC(MI11, 4), QH}, {CC(MI11, 4), QH}, {CC(M9, 5), QH}, {CC(M9, 5), QH},
+     {CC(MI9, 9), QH}, {CC(MI9, 9), QH}},
+    {{CC(MI9, 9), QH}, {CC(MI9, 9), QH}, {CC(13, 2), QH}, {CC(13, 2), QH}, {CC(MI9, 9), QH}, {CC(MI9, 9), QH},
+     {CC(M9, 5), QH}, {CC(ALT, 4), QH}},
+    {{CC(M9, 5), QH}, {CC(M9, 5), QH}, {CC(13, 10), QH}, {CC(13, 10), QH}, {CC(MI11, 4), QH}, {CC(MI11, 4), QH},
+     {CC(MI9, 9), QH}, {CC(MI9, 9), QH}},
+    /* 16-18 the perfume's: fours, each left on what should go home; the last night's */
+    {{CC(M9, 5), QH}, {CC(MI11, 4), CC(ALT, 9)}, {CC(MI9, 2), QH}, {CC(SUS, 7), QH}, {CC(M9, 5), QH}, {CC(MI9, 5), QH},
+     {CC(MI9, 2), QH}, {CC(13, 1), QH}},
+    {{CC(M9, 0), QH}, {CC(M9, 3), QH}, {CC(M9, 8), QH}, {CC(13, 1), QH}, {CC(M9, 0), QH}, {CC(MI9, 9), QH},
+     {CC(MI9, 2), QH}, {CC(ALT, 7), QH}},
+    {{CC(MI9, 9), QH}, {CC(M9, 5), QH}, {CC(MI9, 2), QH}, {CC(ALT, 4), QH}, {CC(MI9, 9), QH}, {CC(HD, 6), QH},
+     {CC(M9, 5), QH}, {CC(ALT, 4), QH}},
+    /* 19-21 the taxi's: a ballad's, always up to its dominant; the last night's */
+    {{CC(M9, 0), QH}, {CC(HD, 11), CC(ALT, 4)}, {CC(MI9, 9), QH}, {CC(MI9, 7), CC(13, 0)}, {CC(M9, 5), QH},
+     {CC(MI11, 4), CC(ALT, 9)}, {CC(MI9, 2), QH}, {CC(SUS, 7), QH}},
+    {{CC(69, 0), QH}, {CC(MI9, 9), QH}, {CC(MI9, 2), QH}, {CC(13, 7), QH}, {CC(MI11, 4), QH}, {CC(MI9, 9), QH},
+     {CC(M9, 5), CC(MI9, 5)}, {CC(SUS, 7), QH}},
+    {{CC(MI9, 9), QH}, {CC(M9, 5), QH}, {CC(M9, 0), QH}, {CC(ALT, 4), QH}, {CC(MI9, 9), QH}, {CC(13, 2), QH},
+     {CC(MI9, 2), QH}, {CC(ALT, 4), QH}},
+};
+#undef CC
+/* which of them: a kind, at the hour (as written; night; morning), three for its first section, two for its other */
+static const uint8_t CT_SEL[6][3][5] = {
+    {{0, 1, 3, 9, 10}, {5, 6, 5, 11, 11}, {7, 8, 0, 10, 9}},        /* the platform */
+    {{0, 2, 4, 9, 10}, {5, 6, 3, 11, 9}, {8, 7, 4, 10, 9}},         /* the lounge */
+    {{19, 20, 2, 19, 20}, {21, 5, 21, 21, 21}, {20, 19, 8, 20, 19}},   /* the taxi */
+    {{16, 17, 17, 16, 17}, {18, 18, 18, 18, 18}, {17, 16, 17, 17, 16}},   /* the perfume */
+    {{12, 13, 15, 13, 15}, {14, 14, 13, 14, 14}, {13, 15, 12, 13, 13}},   /* the launderette */
+    {{4, 2, 3, 10, 0}, {5, 21, 6, 11, 11}, {8, 7, 20, 0, 10}},      /* the answering machine */
+};
+
+/* the phrases: each note's start and length (sixteenths of two bars), its height (semitones over the tune's lowest) */
+enum { FS_HOOK = 0, FS_ANS = 5, FS_END = 8, FS_HIGH = 10, FS_REPLY = 12, FV_LINE = 13, FV_UP = 16, FV_END = 17,
+       FV_HOOK = 18, F_VIB = 19 };
+typedef struct {
+    uint8_t n, e[10][3];
+} ct_ph_t;
+static const ct_ph_t CT_PH[] = {
+    /* the saxophone's hooks */
+    {8, {{0, 3, 9}, {3, 3, 12}, {6, 2, 14}, {8, 6, 12}, {14, 1, 9}, {15, 1, 7}, {16, 10, 9}, {29, 3, 5}}},
+    {7, {{0, 2, 5}, {2, 2, 7}, {4, 8, 12}, {12, 2, 14}, {14, 2, 12}, {16, 6, 9}, {22, 8, 5}}},
+    {9, {{0, 2, 16}, {2, 2, 17}, {4, 2, 16}, {6, 3, 12}, {9, 3, 9}, {12, 4, 12}, {16, 3, 9}, {19, 3, 7}, {22, 7, 4}}},
+    {9, {{0, 2, 7}, {2, 1, 9}, {3, 3, 12}, {6, 1, 9}, {7, 3, 12}, {10, 4, 14}, {16, 2, 12}, {18, 1, 9}, {19, 9, 7}}},
+    {8, {{0, 2, 12}, {3, 3, 12}, {6, 4, 14}, {10, 2, 12}, {14, 8, 9}, {24, 2, 7}, {26, 2, 9}, {28, 3, 12}}},
+    /* what answers them: down; down, shorter; a run up to a held one */
+    {6, {{2, 2, 12}, {4, 3, 9}, {7, 1, 7}, {8, 5, 5}, {14, 2, 7}, {16, 11, 4}}},
+    {5, {{4, 2, 14}, {6, 2, 12}, {8, 3, 9}, {11, 3, 7}, {14, 11, 9}}},
+    {9, {{8, 1, 4}, {9, 1, 5}, {10, 1, 7}, {11, 1, 9}, {12, 2, 12}, {14, 10, 16}, {24, 2, 14}, {26, 2, 12}, {28, 3, 9}}},
+    /* their ends */
+    {5, {{0, 2, 9}, {2, 2, 7}, {4, 4, 9}, {8, 2, 5}, {10, 14, 7}}},
+    {5, {{0, 3, 14}, {3, 3, 12}, {6, 3, 9}, {9, 3, 7}, {12, 14, 9}}},
+    /* the other section's, high */
+    {7, {{0, 10, 17}, {10, 2, 16}, {12, 2, 14}, {14, 8, 16}, {24, 2, 14}, {26, 2, 12}, {28, 3, 14}}},
+    {8, {{2, 2, 14}, {4, 2, 16}, {6, 6, 19}, {14, 2, 16}, {16, 8, 14}, {26, 1, 9}, {27, 1, 12}, {28, 3, 14}}},
+    /* a reply in one bar (either of the two) */
+    {6, {{8, 2, 9}, {10, 2, 12}, {12, 4, 14}, {24, 2, 14}, {26, 2, 12}, {28, 4, 9}}},
+    /* the singer's lines; up to the chorus; an end; the chorus's */
+    {8, {{0, 3, 5}, {3, 3, 7}, {6, 4, 9}, {10, 2, 7}, {12, 6, 5}, {20, 2, 4}, {22, 2, 5}, {24, 6, 7}}},
+    {7, {{2, 2, 9}, {4, 2, 9}, {6, 2, 12}, {8, 6, 9}, {16, 2, 7}, {18, 2, 5}, {20, 8, 4}}},
+    {5, {{4, 2, 4}, {6, 2, 5}, {8, 4, 7}, {12, 2, 9}, {14, 10, 7}}},
+    {6, {{0, 2, 5}, {2, 2, 7}, {4, 2, 9}, {6, 6, 12}, {14, 2, 9}, {16, 10, 10}}},
+    {4, {{2, 4, 9}, {6, 2, 7}, {8, 2, 5}, {10, 12, 4}}},
+    {7, {{0, 6, 12}, {6, 2, 11}, {8, 4, 9}, {12, 2, 7}, {14, 6, 9}, {22, 2, 7}, {24, 6, 5}}},
+    /* the launderette's vibraphone: a turn, the same each bar */
+    {8, {{0, 3, 12}, {3, 3, 9}, {6, 4, 14}, {11, 3, 9}, {16, 3, 12}, {19, 3, 9}, {22, 4, 16}, {27, 3, 12}}},
+};
+static struct {
+    int pos, b;                                  /* the bar in the form; its other section */
+    float mid;                                   /* the piano's middle (a record slowed more is written higher: half
+                                                  * of what it sinks) */
+} ct;
+static uint32_t ct_mix(uint32_t x)
 {
-    int i, d7 = deg % 7;
-    static const int8_t K[3] = {2, 6, 8};
-    for (i = 0; i < 3; i++)
-        note(b, P_EP, fold(key + 12 + tone(deg, i == 2 && (d7 == 2 || d7 == 6) ? 4 : K[i]), 56, 73) + up, len,
-             vel * (i ? 0.88f : 1.0f));
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    return x ^ x >> 16;
 }
-static void ct_into(int deg, int key, float vel)  /* the bar's last eighth: the next chord's, a semitone over it
-                                                  * (nothing if the chord stays) */
+static int ct_pick(int what, int n)              /* the record's choice of n */
 {
-    int nd = song.prog[(bar + 1) % song.nprog];
-    if (nd != deg)
-        ct_chord(sw(3.5f), nd, key, 1, 0.33f, vel);   /* (let go before the bar's line: eight voices) */
+    return (int)(ct_mix(ct_sd * 2654435761u + (uint32_t)what * 40503u) % (uint32_t)n);
 }
-static void ct_bass(int deg, int key, float vel)  /* the fretless: the root held, the fifth, the octave let go, a
-                                                  * semitone into the next */
+static float ct_rnd(int i)                       /* this bar's chance, the i-th */
 {
-    int root = fold(key - 12 + tone(deg, 0), 33, 45), nd = song.prog[(bar + 1) % song.nprog],
-        nx = fold(key - 12 + tone(nd, 0), 33, 45);
-    note(0, P_FRET, root, 1.4f, vel);
-    note(sw(1.5f), P_FRET, root + tone(deg, 4) - tone(deg, 0), 0.9f, vel * 0.75f);
-    note(sw(2.5f), P_FRET, root + 12, 0.8f, vel * 0.7f);
-    note(sw(3.5f), P_FRET, nd == deg ? root + tone(deg, 4) - tone(deg, 0) : nx + (nx > root ? -1 : 1), 0.36f,
-         vel * 0.75f);
+    return (float)(ct_mix(ct_sd * 2654435761u ^ (uint32_t)(bar * 977 + i * 131071)) >> 8) * (1.0f / 16777216.0f);
 }
-static void ct_line(int patch, int half, int i0, int i1, float b, int base, float vel)   /* the motif's eighths i0 ..
-                                                  * i1-1 of its bar half, from beat b */
+static void ct_begin(int pos, int b)             /* the bar: where in the form, which section */
+{
+    float x = 1.0f / song.r;
+    int o = 0;
+    ct.pos = pos;
+    ct.b = b;
+    while (x > 1.0595f) {                        /* (semitones it sinks) */
+        x *= 0.94387f;
+        o++;
+    }
+    ct.mid = 64.5f + 0.5f * (float)o;
+}
+static uint8_t ct_chd(int pos, int b, int q)     /* the chord at a sixteenth of a bar (a next bar's: q from 16) */
+{
+    const uint8_t *e;
+    int k = st_kind - ST_PLATFORM, h = nc_as(hour);
+    pos += q / 16;
+    e = CT_PG[CT_SEL[k][h == 1 ? 1 : h == 2 ? 2 : 0][b ? 3 + ct_pick(2, 2) : ct_pick(1, 3)]][pos & 7];
+    return q % 16 >= 8 && e[1] != QH ? e[1] : e[0];
+}
+static int ct_two(void)                          /* this bar has two */
+{
+    return ct_chd(ct.pos, ct.b, 0) != ct_chd(ct.pos, ct.b, 8);
+}
+static void ct_voices(uint8_t ch, int *m)        /* the chord on the piano: its four notes, low to high, turned so
+                                                  * they lie about the same place whatever the chord (each voice a
+                                                  * step or none from one to the next); no semitone on top */
+{
+    int s[4], i, j, k, t;
+    float best = 1e9f;
+    for (i = 0; i < 4; i++) {
+        t = CQ_T[ch >> 4][i] % 12;
+        for (j = i; j > 0 && s[j - 1] > t; j--)
+            s[j] = s[j - 1];
+        s[j] = t;
+    }
+    for (k = 0; k < 4; k++)
+        for (j = 0; j < 3; j++) {
+            int v[4], base = c.key + (ch & 15) + 12 * (j - (c.key + (ch & 15) > 59));
+            float x = 0.0f;
+            for (i = 0; i < 4; i++) {
+                v[i] = base + s[(k + i) % 4] + 12 * ((k + i) / 4);
+                x += 0.25f * (float)v[i];
+            }
+            x = fm_fabsf(x - ct.mid) + (v[3] - v[2] == 1 ? 4.0f : 0.0f) + (v[1] - v[0] == 1 ? 1.5f : 0.0f);
+            if (x < best) {
+                best = x;
+                for (i = 0; i < 4; i++)
+                    m[i] = v[i];
+            }
+        }
+}
+static float ct_t(int q)                         /* a sixteenth's place in beats: the odd ones late */
+{
+    return 0.25f * (float)q + (q & 1 ? 0.5f * st_cur->swing : 0.0f);
+}
+static void ct_note(int q, int patch, int m, float len, float vel, uint32_t art, float late)   /* len: beats; late: s */
+{
+    if (hour == 2 && patch == P_SAX) {           /* (morning: the line on the vibraphone, as note()'s) */
+        patch = P_VIB;
+        art = 0;
+        len = fm_maxf(0.1f, len - 0.08f);        /* (each let go before the next: struck, not blown on) */
+    }
+    ev_add(at(ct_t(q)) + (uint32_t)(late / c.r * SR), K_NOTE, patch, m, (uint32_t)(len * c.beat), vel, c.r, art);
+}
+static void ct_ep(int q, int l, uint8_t ch, int up, float vel)   /* the electric piano's: rolled a little, its top
+                                                  * and bottom over the middle */
+{
+    static const float V[4] = {0.9f, 0.76f, 0.8f, 1.0f};
+    int m[4], i;
+    float len = ct_t(q + l) - ct_t(q) - 0.06f;
+    ct_voices(ch, m);
+    for (i = 0; i < 4; i++)
+        ct_note(q, P_KEYS, m[i] + up, len, vel * V[i] * (0.95f + 0.1f * ct_rnd(q * 4 + i)), 0,
+                (float)i * (q ? 0.003f : 0.006f) + 0.004f * ct_rnd(300 + q));
+}
+static void ct_comp(const uint8_t p[4][3], float vel, int into)   /* a bar of its chords: each start, length,
+                                                  * strength (percent); a bar of two chords struck at each; into: the
+                                                  * next one's, a semitone over it, just before it */
+{
+    uint8_t nx = ct_chd(ct.pos, ct.b, 16), ch = ct_chd(ct.pos, ct.b, 8);
+    int i;
+    if (ct_two()) {
+        ct_ep(0, 7, ct_chd(ct.pos, ct.b, 0), 0, vel);
+        ct_ep(8, 6, ch, 0, vel * 0.86f);
+    } else
+        for (i = 0; i < 4 && p[i][2]; i++)
+            ct_ep(p[i][0], into && nx != ch && p[i][0] + p[i][1] > 14 ? 14 - p[i][0] : p[i][1], ch, 0,
+                  vel * 0.01f * (float)p[i][2]);
+    if (into && nx != ch)
+        ct_ep(14, 2, nx, 1, vel * 0.66f);
+}
+/* the fretless: a bar's notes: start, length, which (the root, the fifth, the octave, the seventh or the sixth; into
+ * the next chord), strength (percent) */
+enum { BR, BF, BO, BS, BN };
+typedef struct {
+    uint8_t e[7][4];
+} ct_bs_t;
+static const ct_bs_t CT_BS[] = {
+    {{{0, 6, BR, 100}, {6, 1, BR, 42}, {7, 3, BF, 72}, {10, 3, BO, 78}, {14, 2, BN, 74}}},   /* 0-3 the lounge's */
+    {{{0, 3, BR, 100}, {3, 1, BR, 46}, {6, 5, BR, 86}, {12, 2, BS, 70}, {14, 2, BN, 76}}},
+    {{{0, 7, BR, 100}, {8, 2, BO, 74}, {10, 3, BF, 72}, {14, 2, BN, 74}}},
+    {{{0, 5, BR, 100}, {6, 2, BO, 70}, {8, 2, BS, 72}, {10, 2, BF, 74}, {12, 2, BR, 78}, {14, 2, BN, 80}}},
+    {{{0, 3, BR, 100}, {3, 2, BO, 64}, {6, 4, BR, 88}, {10, 3, BF, 78}, {14, 2, BN, 80}}},   /* 4-7 the platform's */
+    {{{0, 3, BR, 100}, {3, 1, BR, 44}, {4, 2, BO, 66}, {7, 3, BR, 84}, {10, 3, BO, 80}, {13, 1, BF, 50}, {14, 2, BN, 80}}},
+    {{{0, 3, BR, 100}, {3, 2, BO, 64}, {6, 4, BR, 88}, {10, 2, BS, 74}, {12, 2, BF, 74}, {14, 2, BN, 82}}},
+    {{{0, 5, BR, 100}, {6, 1, BR, 46}, {7, 3, BO, 80}, {11, 2, BF, 74}, {14, 2, BN, 80}}},
+    {{{0, 10, BR, 100}, {10, 3, BF, 64}, {14, 2, BN, 66}}},      /* 8, 9 a ballad's */
+    {{{0, 7, BR, 100}, {7, 1, BR, 40}, {8, 5, BO, 70}, {14, 2, BN, 70}}},
+    {{{0, 3, BR, 100}, {3, 2, BR, 62}, {6, 4, BF, 82}, {11, 2, BO, 70}, {14, 2, BF, 62}}},   /* 10 the launderette's */
+    {{{0, 6, BR, 100}, {8, 5, BR, 90}, {14, 2, BN, 74}}},        /* 11 a bar of two chords */
+};
+static void ct_bass(int pat, float vel)
+{
+    const ct_bs_t *p = &CT_BS[ct_two() && pat != 10 ? 11 : pat];
+    int i, lo = (int)(2.0f * (ct.mid - 64.5f)) + 32, root, last = 0;   /* (no lower, heard, than 49 Hz) */
+    for (i = 0; i < 7 && p->e[i][3]; i++) {
+        const uint8_t *e = p->e[i];
+        uint8_t ch = ct_chd(ct.pos, ct.b, e[0]);
+        int q7 = ch >> 4, m, fifth = q7 == CQ_HD ? 6 : q7 == CQ_ALT ? 8 : 7;
+        uint32_t art = 3;
+        root = fold(c.key + (ch & 15) - 12, lo, lo + 11);
+        m = root;
+        if (e[2] == BF)
+            m = root + fifth - (root + fifth > lo + 14 ? 12 : 0);
+        else if (e[2] == BO)
+            m = root + 12;
+        else if (e[2] == BS)                     /* (under the octave: the seventh, a sixth where it is bright) */
+            m = root + (q7 == CQ_M9 || q7 == CQ_69 ? 9 : 10);
+        else if (e[2] == BN) {                   /* (from a semitone over or under, or its fifth; it stays: this one's) */
+            uint8_t nx = ct_chd(ct.pos, ct.b, 16);
+            int nr = fold(c.key + (nx & 15) - 12, lo, lo + 11);
+            m = nx == ch ? root + fifth - (root + fifth > lo + 14 ? 12 : 0) : nr + (nr > root || ct_rnd(40) < 0.3f ? -1 : 1);
+        }
+        if (i == 0)
+            art = ct_rnd(41) < 0.35f ? 18 : 6;   /* (slid into) */
+        else if (e[1] >= 4)
+            art = 12;
+        if (i && last == e[0] && e[2] == BO)     /* (up the string, not struck) */
+            art = ART_LEG;
+        last = e[0] + e[1];
+        ct_note(e[0], P_FRET, m, ct_t(last) - ct_t(e[0]) - (e[1] < 2 ? 0.1f : 0.03f), vel * 0.01f * (float)e[3], art,
+                0.003f * ct_rnd(50 + i));
+    }
+}
+static int ct_arp(int i)                         /* (ARP) the bar's chord's i-th note, over the key */
+{
+    uint8_t ch = ct_chd(ct.pos, ct.b, 0);
+    return (ch & 15) + CQ_T[ch >> 4][i];
+}
+static int ct_fit(uint8_t ch, int want, int held, int prev, int dir)   /* the nearest to want that fits; not the last
+                                                  * one again where the shape moves */
+{
+    uint16_t mask = held ? CQ_HELD[ch >> 4] : CQ_PASS[ch >> 4];
+    int d, s, root = c.key + (ch & 15);
+    for (d = 0; d < 8; d++)
+        for (s = 0; s < 2; s++) {
+            int m = want + ((s == 0) == (dir >= 0) ? d : -d);
+            if ((mask >> ((m - root + 120) % 12) & 1) && !(dir && m == prev))
+                return m;
+        }
+    return want;
+}
+#define CT_VOX 99
+static void ct_say(int who, int ph, int half, int to, int from, int lo, float vel, int orn)   /* one bar (half) of a
+                                                  * phrase, its notes before the sixteenth to, from the sixteenth
+                                                  * from; lo: the tune's lowest; orn: its long notes turned at their
+                                                  * ends */
+{
+    static const int8_t TURN[4][4] = {{2, 4, 2, -2}, {-2, 0, 3, 5}, {3, 1, 0, -3}, {5, 3, 2, 0}};
+    struct {
+        int q, l, m, h;
+    } n[20];
+    const ct_ph_t *f = &CT_PH[ph];
+    int i, j, nn = 0, prev = -1, ph0 = 0;
+    for (i = 0; i < f->n; i++) {
+        int q = f->e[i][0], l = f->e[i][1], h = f->e[i][2], qc = q, m, tl;
+        if (q % 8 >= 6 && q + l >= q / 8 * 8 + 10)   /* (ahead of its chord: the next one's already) */
+            qc = q / 8 * 8 + 8;
+        m = ct_fit(ct_chd(ct.pos - half, ct.b, qc), lo + h, l >= 3 || q % 4 == 0, prev, prev < 0 ? 0 : h - ph0);
+        tl = orn && l >= 8 && ct_mix(ct_sd ^ (uint32_t)((bar - half) * 977 + i * 31)) % 10u < 7u ? 4 : 0;
+        n[nn].q = q;
+        n[nn].l = l - tl;
+        n[nn].h = h;
+        n[nn++].m = prev = m;
+        ph0 = h;
+        for (j = 0; j < tl; j++) {
+            int k = TURN[(ct_pick(9, 4) + i + ct.pos / 2) & 3][j];
+            n[nn].q = q + l - tl + j;
+            n[nn].l = 1;
+            n[nn].h = h + k;
+            n[nn].m = prev = ct_fit(ct_chd(ct.pos - half, ct.b, n[nn].q), m + k, 0, prev, k);
+            nn++;
+        }
+    }
+    for (i = 0; i < nn; i++) {
+        int q = n[i].q, l = n[i].l, leg = i && n[i - 1].q + n[i - 1].l == q && !(q % 8 == 0 && l >= 4) && n[i].m != n[i - 1].m,
+            nleg = i + 1 < nn && q + l == n[i + 1].q && !(n[i + 1].q % 8 == 0 && n[i + 1].l >= 4) && n[i + 1].m != n[i].m;
+        float len, v;
+        uint32_t art;
+        if (q / 16 != half || q % 16 >= to)
+            continue;
+        len = ct_t(q + l) - ct_t(q);
+        q = q % 16 + from;
+        v = vel * (l >= 4 ? 1.0f : q % 4 == 0 ? 0.9f : q & 1 ? 0.72f : 0.8f) * (1.0f + 0.008f * (float)(n[i].h - 10)) *
+            (0.95f + 0.1f * ct_rnd(80 + i));
+        if (who == CT_VOX) {                     /* (the words the phrase's own, the same when it comes again) */
+            static const uint8_t VW[10] = {0, 0, 0, 1, 1, 2, 2, 3, 3, 4};
+            ev_add(at(ct_t(q)), K_VOX, 0, n[i].m, (uint32_t)(len * 0.95f * c.beat), v, c.r,
+                   VW[ct_mix(ct_sd ^ (uint32_t)(ph * 64 + i * 5 + 3)) % 10u]);
+            continue;
+        }
+        art = leg && q != from ? ART_LEG : i == 0 || n[i - 1].q + n[i - 1].l < n[i].q ? 9u + (uint32_t)(ct_rnd(90 + i) * 7.0f) :
+              l >= 6 ? 12u : 3u;
+        if (who != P_SAX)
+            art = 0;
+        else if (i == nn - 1 && l <= 8 && l >= 3 && ct_rnd(99) < 0.4f)
+            art |= ART_FALL;
+        ct_note(q, who, n[i].m, who == P_SAX && nleg ? len + 0.05f : len * (l < 2 ? 0.8f : 0.92f), v, art,
+                who == P_SAX ? 0.008f : 0.0f);   /* (a little behind) */
+    }
+}
+static void ct_up(int patch, int q, int step, int n, int from, float v0, float v1, float len)   /* the chord run up, each
+                                                  * note over the last: from the first at or over from */
+{
+    uint8_t ch = ct_chd(ct.pos, ct.b, q);
+    int i, m = from;
+    for (i = 0; i < n; i++, m++) {
+        for (; !(CQ_HELD[ch >> 4] >> ((m - c.key - (ch & 15) + 120) % 12) & 1); m++)
+            ;
+        ct_note(q + i * step, patch, m, i == n - 1 ? 2.5f * len : len, v0 + (v1 - v0) * (float)i / (float)(n > 1 ? n - 1 : 1),
+                0, 0);
+    }
+}
+static void ct_dr(int q, int kind, int p, float vel, float late)   /* a drum on a sixteenth */
+{
+    drum(ct_t(q), kind, p, vel, late);
+}
+static void ct_hats(const char *s, float vel, int h)   /* a bar of them, a digit each: how hard (0: none) */
 {
     int i;
-    for (i = i0; i < i1; i++) {
-        int d = song.motif[half * 8 + i], k = 1;
-        if (d < 0)
+    for (i = 0; i < 16; i++)
+        if (s[i] > '0')
+            ct_dr(i, K_HIT, h, vel * (float)(s[i] - '0') * (0.19f + 0.03f * ct_rnd(110 + i)), 0.002f * ct_rnd(130 + i));
+}
+static void ct_kick(uint32_t on, float vel)      /* a bar of them: bit n, the sixteenth n */
+{
+    int i;
+    for (i = 0; i < 16; i++)
+        if (on >> i & 1u)
+            ct_dr(i, K_KICK, 0, vel * (i == 0 ? 1.0f : i & 1 ? 0.62f : 0.86f), 0);
+}
+static void ct_gtr(const char *s, float vel)     /* the rhythm guitar's bar: 2 a chop, 1 a scratch */
+{
+    int i, k, j;
+    for (i = 0; i < 16; i++) {
+        uint8_t ch = ct_chd(ct.pos, ct.b, i);
+        int g = hour == 1 ? (i == 8 ? 2 : 0) : s[i] - '0', m[GT_N];
+        uint32_t pk = 0;
+        if (g <= 0)
             continue;
-        while (i + k < i1 && song.motif[half * 8 + i + k] < 0 && k < 4)
-            k++;
-        note(sw(b + 0.5f * (float)(i - i0)), patch, base + PENT[d % 5] + 12 * (d / 5), (float)k * 0.5f * 0.95f, vel);
+        for (k = 0; k < GT_N; k++) {
+            int t = fold(c.key + (ch & 15) + CQ_T[ch >> 4][k], (int)ct.mid - 5, (int)ct.mid + 8);
+            for (j = k; j > 0 && m[j - 1] > t; j--)
+                m[j] = m[j - 1];
+            m[j] = t;
+        }
+        for (k = 0; k < GT_N; k++)
+            pk |= (uint32_t)m[k] << (8 * k);
+        ev_add(at(ct_t(i)), K_GTR, g == 2, m[0], 0, vel * (g == 2 ? 0.85f + 0.15f * ct_rnd(150 + i) : 0.5f), c.r, pk);
     }
 }
-
-static int ct_half(void)                         /* the motif's fuller bar: the one line kept (a bar of rests would
-                                                  * leave nothing to go round) */
+static int ct_theme(int s, int b)                /* the section's phrase in its bars 2s, 2s+1 (b: the other section) */
 {
-    int i, n = 0;
-    for (i = 0; i < 8; i++)
-        n += (song.motif[i] >= 0) * (i < 4 ? 2 : 1) - (song.motif[8 + i] >= 0) * (i < 4 ? 2 : 1);
-    return n < 0;
+    static const uint8_t ANS[3] = {FS_ANS, FS_ANS + 1, FS_ANS + 2};
+    if (b)
+        return s == 3 ? FS_END + 1 : s == 1 ? ANS[ct_pick(5, 2)] : FS_HIGH + ((s >> 1) ^ ct_pick(6, 2));
+    return s == 3 ? FS_END + ct_pick(7, 2) : s == 1 ? ANS[ct_pick(5, 3)] : FS_HOOK + ct_pick(4, 5);
 }
 
-static void arr_platform(void)                   /* the platform after the last train: a whole band, and of its tune
-                                                  * only one bar of the saxophone, over and over: whole, then its
-                                                  * first half twice; every eighth bar the band out from under it;
-                                                  * every sixteenth, the platform's bells for a train there is not */
+static void arr_platform(void)                   /* the platform after the last train: a whole band. Its tune, eight
+                                                  * bars; again, turned; then only the tune's first bar, whole and its
+                                                  * first half twice, over the chords going on; the other section.
+                                                  * Every eighth bar the band out from under it; every sixteenth, the
+                                                  * platform's bells for a train there is not */
 {
     static const int8_t CHIME[6] = {0, 4, 2, 7, 5, 11};
-    int i, deg = c.deg, key = c.key, out = bar % 8 == 7;
-    ct_chord(0, deg, key, 0, 1.3f, 0.62f);
-    if (!out) {
-        ct_chord(sw(1.5f), deg, key, 0, 1.7f, 0.5f);
-        ct_into(deg, key, 0.42f);
-        ct_bass(deg, key, 0.95f);
-        drum(0, K_KICK, 0, 0.75f, 0);
-        drum(1.75f, K_KICK, 0, 0.45f, 0);
-        drum(2.5f, K_KICK, 0, 0.7f, 0);
-        drum(1, K_SNARE, 0, 0.7f, 0);
-        drum(3, K_SNARE, 0, 0.7f, 0);
-        for (i = 0; i < 16; i++)
-            drum(sw16(0.25f * (float)i), K_HIT, H_HAT, i % 4 == 0 ? 0.45f : i & 1 ? 0.2f : 0.36f, 0);
-    } else
-        note(0, P_FRET, fold(key - 12 + tone(deg, 0), 33, 45), 3.6f, 0.8f);
-    if (bar % 2 == 0)
-        ct_line(P_SAX, ct_half(), 0, 8, 0, key + 12, 0.95f);
-    else {
-        ct_line(P_SAX, ct_half(), 0, 4, 0, key + 12, 0.95f);
-        ct_line(P_SAX, ct_half(), 0, 4, 2, key + 12, 0.8f);
+    static const uint8_t CP[4][4][3] = {{{0, 5, 100}, {6, 4, 78}, {11, 2, 62}}, {{0, 3, 84}, {3, 6, 80}, {11, 2, 60}},
+                                        {{0, 5, 100}, {6, 7, 80}}, {{2, 3, 66}, {6, 3, 84}, {10, 3, 70}}};
+    static const char *const HT[2] = {"7253725372537243", "7253726372537052"};
+    static const uint16_t KK[4] = {0x0481, 0x0409, 0x0481, 0x0449};
+    int i, s = bar % 8, f = bar / 8 % 4, lo;
+    ct_begin(bar, f == 3);
+    lo = (int)ct.mid + 1;
+    if (s == 7) {
+        ct_ep(0, ct_two() ? 7 : 14, ct_chd(ct.pos, ct.b, 0), 0, 0.6f);
+        if (ct_two())
+            ct_ep(8, 7, ct_chd(ct.pos, ct.b, 8), 0, 0.5f);
+        ct_bass(ct_two() ? 11 : 8, 0.85f);
+        ct_dr(13, K_HIT, H_SNARE, 0.3f, 0);
+        ct_dr(14, K_HIT, H_SNARE, 0.45f, 0);
+        ct_dr(15, K_HIT, H_SNARE, 0.62f, 0);
+    } else {
+        ct_comp(CP[s % 4], 0.6f, s & 1);
+        ct_bass(4 + (s % 4), 0.95f);
+        ct_kick(KK[s % 4], 0.75f);
+        ct_dr(4, K_SNARE, 0, 0.7f, 0.006f);
+        ct_dr(12, K_SNARE, 0, 0.7f, 0.006f);
+        ct_hats(HT[s & 1], 0.55f, H_HAT);
+        if (s & 1)
+            ct_dr(13, K_HIT, H_OPEN, 0.5f, 0);
+        if (f)
+            ct_gtr(s & 1 ? "0021002000210201" : "0020012000200120", f == 3 ? 0.8f : 0.65f);
     }
+    if (f == 3 && s != 7)                        /* (strings, over the other section) */
+        ct_note(0, P_PAD, ct_fit(ct_chd(ct.pos, 1, 0), (int)ct.mid + 9, 1, -1, 0), 3.7f, 1.7f, 0, 0);
+    if (f == 2) {
+        ct_say(P_SAX, ct_theme(0, 0), 0, s & 1 ? 8 : 16, 0, lo, 0.92f, 0);
+        if (s & 1)
+            ct_say(P_SAX, ct_theme(0, 0), 0, 8, 8, lo, 0.78f, 0);
+    } else
+        ct_say(P_SAX, ct_theme(s / 2, f == 3), s & 1, 16, 0, lo, 0.95f, f == 1);
     if (bar % 16 == 15)
         for (i = 0; i < 6; i++)
-            note(0.5f * (float)i, P_BELL, key + 24 + CHIME[i], 0.9f, 0.4f);
-    if (bar % 8 == 0)
-        drum(0, K_HIT, H_CRASH, 0.45f, 0);
+            ct_note(2 * i, P_BELL, ct_fit(ct_chd(ct.pos, ct.b, 2 * i), c.key + 24 + CHIME[i], 1, -1, 0), 0.9f, 0.5f, 0,
+                    0);
+    if (s == 0)
+        ct_dr(0, K_HIT, H_CRASH, f == 3 ? 0.6f : 0.45f, 0);
 }
 
-static void arr_lounge(void)                     /* the lounge on a high floor: the record itself, hardly touched: the
-                                                  * electric piano, the fretless, the guitar's chops, the saxophone's
-                                                  * tune three bars of four, the piano answering on the fourth */
+static void arr_lounge(void)                     /* the lounge on a high floor: the record itself, hardly touched. Four
+                                                  * bars of the band; the tune; the tune turned, the guitar in; the
+                                                  * other section, on the ride; eight bars the piano's and the
+                                                  * saxophone's by turns; the tune home */
 {
-    int i, deg = c.deg, key = c.key, sb = bar % 4;
-    ct_chord(0, deg, key, 0, 1.4f, 0.55f);
-    ct_chord(sw(1.5f), deg, key, 0, 1.0f, 0.4f);
-    ct_into(deg, key, 0.38f);
-    ct_bass(deg, key, 0.9f);
-    if (chorus())
-        guitar(deg, key);
-    drum(0, K_KICK, 0, 0.65f, 0);
-    drum(2.5f, K_KICK, 0, 0.6f, 0);
-    drum(1, K_HIT, H_CLAP2, 0.55f, 0);           /* (a rim's) */
-    drum(3, K_HIT, H_CLAP2, 0.55f, 0);
-    drum(1, K_HIT, H_BRUSH, 0.7f, 0);
-    drum(3, K_HIT, H_BRUSH, 0.7f, 0);
-    for (i = 0; i < 8; i++)
-        drum(sw(0.5f * (float)i), K_HIT, H_HAT, i & 1 ? 0.24f : 0.42f, 0);
-    if (bar % 8 == 0)
-        drum(0, K_HIT, H_CRASH, 0.4f, 0);
-    if (sb < 3)
-        ct_line(P_SAX, bar & 1, 0, 8, 0, key + 12, chorus() ? 0.95f : 0.8f);
-    else
-        for (i = 0; i < 4; i++)                  /* (up the chord, the last held) */
-            note(sw(1.0f + 0.5f * (float)i), P_VIB, fold(key + 24 + tone(deg, 2 * i), 68, 87), i == 3 ? 1.4f : 0.45f,
-                 0.5f);
+    static const uint8_t CP[4][4][3] = {{{0, 6, 100}, {7, 3, 66}, {11, 3, 74}}, {{0, 3, 86}, {6, 6, 82}},
+                                        {{0, 7, 100}, {8, 2, 60}, {11, 3, 76}}, {{0, 2, 70}, {3, 5, 84}, {10, 3, 66}}};
+    static const char *const HT[2] = {"6142614261426143", "6142615261426032"};
+    static const uint16_t KK[4] = {0x0401, 0x0481, 0x0401, 0x0C01};
+    int pos = bar + 4, s = pos % 8, f = pos < 8 ? -1 : (pos / 8 - 1) % 5, lo;
+    ct_begin(pos, f == 2);
+    lo = (int)ct.mid + 2;
+    ct_comp(CP[s % 4], f == 2 ? 0.56f : 0.52f, s & 1);
+    ct_bass(s % 4, 0.8f);
+    if (f == 1 || f == 2 || f == 4)
+        ct_gtr(f == 2 ? "0020012000200120" : "0000200000002010", 0.75f);
+    ct_kick(KK[s % 4], 0.55f);
+    if (f == 2) {
+        ct_dr(4, K_HIT, H_SNARE, 0.42f, 0.01f);
+        ct_dr(12, K_HIT, H_SNARE, 0.42f, 0.01f);
+        ct_hats("8030803080308030", 0.7f, H_RIDE);
+    } else {
+        ct_dr(4, K_HIT, H_RIM, 0.45f, 0.01f);
+        ct_dr(12, K_HIT, H_RIM, 0.45f, 0.01f);
+        ct_dr(4, K_HIT, H_BRUSH, 0.7f, 0.01f);
+        ct_dr(12, K_HIT, H_BRUSH, 0.7f, 0.01f);
+        ct_hats(HT[s & 1], 0.55f, H_HAT);
+        if (s & 1)
+            ct_dr(13, K_HIT, H_OPEN, 0.35f, 0);
+        if (ct_rnd(1) < 0.5f)                    /* (the snare just touched) */
+            ct_dr(ct_rnd(2) < 0.5f ? 7 : 9, K_HIT, H_SNARE, 0.08f, 0);
+    }
+    if (s == 7 && f != -1) {                     /* into the next section */
+        ct_dr(13, K_HIT, H_SNARE, 0.16f, 0);
+        ct_dr(14, K_HIT, H_SNARE, 0.26f, 0);
+        ct_dr(15, K_HIT, H_SNARE, 0.36f, 0);
+    }
+    if (s == 0 && f != 3)
+        ct_dr(0, K_HIT, H_CRASH, f == 2 ? 0.55f : 0.4f, 0);
+    if (f == -1) {
+        if (s & 1)
+            ct_up(P_VIB, 8, 2, 4, (int)ct.mid + 3, 0.4f, 0.55f, 0.6f);
+    } else if (f == 3) {                         /* the piano two bars, the saxophone two */
+        if (s % 4 < 2)
+            ct_say(P_KEYS, s < 4 ? FS_ANS + 2 : FS_HOOK + 3, s & 1, 16, 0, lo + 5, 0.72f, 1);
+        else
+            ct_say(P_SAX, s < 4 ? FS_ANS : FS_END, s & 1, 16, 0, lo, 0.8f, 1);
+    } else {
+        ct_say(P_SAX, ct_theme(s / 2, f == 2), s & 1, 16, 0, lo, f == 2 ? 0.92f : 0.84f, f == 1 || f == 4);
+        if (s == 7 || (s == 3 && f))             /* (the vibraphone where it breathes) */
+            ct_up(P_VIB, 10, 2, 3, (int)ct.mid + 7, 0.36f, 0.5f, 0.6f);
+    }
 }
 
 static void arr_taxi(void)                       /* the taxi in the rain: a ballad on its radio, sung; always about to
                                                   * come to its chorus: the bar before it caught, its first beat four
-                                                  * times, and the verse again. The wipers, on one and three */
+                                                  * times, and the verse again (the other words; a saxophone after
+                                                  * her). The wipers, on one and three */
 {
-    int i, b, deg = c.deg, key = c.key, sb = bar % 8;
-    drum(0, K_HIT, H_BRUSH, 0.45f, 0);
-    drum(2, K_HIT, H_BRUSH, 0.32f, 0);
-    if (sb == 7) {
-        int m = fold(key - 12 + tone(deg, 0), 33, 45), d = song.vs[0][0][2];
+    static const uint8_t CP[2][4][3] = {{{0, 8, 100}, {8, 7, 80}}, {{0, 6, 96}, {6, 2, 56}, {8, 7, 82}}};
+    int i, s = bar % 8, v = bar / 8 % 2, lo;
+    uint8_t ch;
+    ct_begin(bar, 0);
+    lo = (int)ct.mid - 10;
+    ct_dr(0, K_HIT, H_BRUSH, 0.45f, 0);
+    ct_dr(8, K_HIT, H_BRUSH, 0.32f, 0);
+    ch = ct_chd(ct.pos, 0, 0);
+    if (s == 7) {
         for (i = 0; i < 4; i++) {
-            float v = 1.0f - 0.16f * (float)i;
-            ct_chord((float)i, deg, key, 0, 0.7f, 0.6f * v);
-            note((float)i, P_FRET, m, 0.7f, 0.85f * v);
-            drum((float)i, K_KICK, 0, 0.6f * v, 0);
-            ev_add(at((float)i), K_VOX, 0, key + PENT[d % 5] + 12 * (d / 5), (uint32_t)(0.62f * c.beat), 0.65f * v, c.r,
-                   (uint32_t)song.vs[0][0][3]);
+            float g = 1.0f - 0.14f * (float)i;
+            ct_ep(4 * i, 3, ch, 0, 0.62f * g);
+            ct_note(4 * i, P_FRET, fold(c.key + (ch & 15) - 12, (int)(2.0f * (ct.mid - 64.5f)) + 32,
+                                        (int)(2.0f * (ct.mid - 64.5f)) + 43), 0.7f, 0.85f * g, 3, 0);
+            ct_dr(4 * i, K_KICK, 0, 0.6f * g, 0);
+            ct_dr(4 * i, K_HIT, H_OPEN, 0.4f * g, 0);
+            ev_add(at((float)i), K_VOX, 0, ct_fit(ch, lo + 11, 1, -1, 0), (uint32_t)(0.62f * c.beat), 0.4f * g, c.r, 0);
         }
         return;
     }
-    for (b = 0; b < 2; b++)
-        ct_chord(2.0f * (float)b, deg, key, 0, 1.9f, b ? 0.48f : 0.58f);
-    note(0, P_PAD, fold(key + 12 + tone(deg, 4), 60, 77), 3.8f, sb >= 4 ? 0.95f : 0.6f);
-    ct_bass(deg, key, 0.85f);
-    drum(0, K_KICK, 0, 0.6f, 0);
-    drum(2, K_KICK, 0, 0.5f, 0);
-    drum(1, K_SNARE, 0, 0.55f, 0);
-    drum(3, K_SNARE, 0, 0.55f, 0);
-    if (sb >= 4)                                 /* (on the way up to it) */
-        for (i = 0; i < 8; i++)
-            drum(sw(0.5f * (float)i), K_HIT, H_HAT, i & 1 ? 0.22f : 0.38f, 0);
-    if (sb == 6)
-        for (i = 0; i < 4; i++)
-            drum(2.0f + 0.5f * (float)i, K_HIT, H_SNARE, 0.3f + 0.12f * (float)i, 0);
-    vox(1, key, 0.6f);
+    ct_comp(CP[s & 1], 0.6f, s == 3);
+    ct_note(0, P_PAD, ct_fit(ch, (int)ct.mid + 8, 1, -1, 0), 3.8f, s >= 4 ? 2.2f : 1.5f, 0, 0);
+    ct_bass(8 + (s & 1), 0.85f);
+    ct_kick(s & 1 ? 0x0181 : 0x0101, 0.6f);
+    ct_dr(4, K_SNARE, 0, 0.5f, 0.008f);
+    ct_dr(12, K_SNARE, 0, 0.5f, 0.008f);
+    if (s >= 4)                                  /* (on the way up to it) */
+        ct_hats("6030603060306030", 0.55f, H_HAT);
+    if (s == 6)
+        for (i = 0; i < 6; i++)
+            ct_dr(i < 2 ? 8 + 2 * i : 10 + i, K_HIT, H_SNARE, 0.2f + 0.08f * (float)i, 0);
+    ct_say(CT_VOX, s >= 6 ? FV_UP : s >= 4 ? FV_HOOK : s >= 2 ? FV_LINE + 2 : FV_LINE + (v ^ ct_pick(3, 2)), s & 1, 16, 0, lo,
+           s >= 4 ? 0.42f : 0.37f, 0);
+    if (v && (s == 3 || s == 5))
+        ct_say(P_SAX, FS_REPLY, s == 5, 16, 0, (int)ct.mid + 1, 0.55f, 0);
+    else if (s == 1 || s == 3)
+        ct_up(P_KEYS, 10, 2, 3, (int)ct.mid + 9, 0.3f, 0.4f, 0.5f);
 }
 
 static void arr_perfume(void)                    /* a perfume's commercial that never says its name: four bars: the
-                                                  * strings and the saxophone's line, the line again, the run up
-                                                  * to the name, and where the name would be, nothing; from the top */
+                                                  * strings and the saxophone's line, the run up to the name, and
+                                                  * where the name would be, nothing; from the top. Each time round
+                                                  * more of it, over sixteen bars */
 {
-    int i, deg = c.deg, key = c.key, sb = bar % 4;
-    if (sb == 3) {                               /* (the run's last chord, cut at once; a breath) */
-        ct_chord(0, deg, key, 0, 0.3f, 0.6f);
-        note(0, P_FRET, fold(key - 12 + tone(deg, 0), 33, 45), 0.35f, 0.9f);
+    int i, s = bar % 4, n = bar / 4 % 4, lo;
+    uint8_t ch;
+    ct_begin(bar, 0);
+    lo = (int)ct.mid + 2;
+    ch = ct_chd(ct.pos, 0, 0);
+    if (s == 3) {                                /* (the run's last chord, cut at once; a breath) */
+        ct_ep(0, 1, ch, 0, 0.75f);
+        ct_note(0, P_FRET, fold(c.key + (ch & 15) - 12, (int)(2.0f * (ct.mid - 64.5f)) + 32,
+                                (int)(2.0f * (ct.mid - 64.5f)) + 43), 0.35f, 0.9f, 0, 0);
+        ct_note(0, P_BELL, ct_fit(ch, (int)ct.mid + 19, 1, -1, 0), 0.3f, 0.7f, 0, 0);
+        ct_dr(0, K_KICK, 0, 0.6f, 0);
         return;
     }
     for (i = 0; i < 2; i++)
-        note(0, P_PAD, fold(key + 12 + tone(deg, i ? 6 : 2), 60, 78), 3.7f, 0.85f);
-    note(0, P_FRET, fold(key - 12 + tone(deg, 0), 33, 45), 2.8f, 0.9f);
-    note(sw(3.5f), P_FRET, fold(key - 12 + tone(deg, 4), 33, 47), 0.45f, 0.6f);
-    drum(0, K_KICK, 0, 0.5f, 0);                 /* (a heart's two) */
-    drum(0.5f, K_KICK, 0, 0.3f, 0);
-    drum(2, K_HIT, H_CLAP2, 0.35f, 0);
-    if (sb < 2) {
-        for (i = 0; i < 4; i++)
-            note(1.0f + 0.5f * (float)i, P_EP, fold(key + 12 + tone(deg, 2 * i), 57, 76), 0.9f, 0.36f);
-        ct_line(P_SAX, ct_half(), 0, 8, 0, key + 12, sb ? 1.0f : 0.85f);
-    } else
-        for (i = 0; i < 8; i++)                  /* the run: up through the chord, faster, to its bells */
-            note(2.0f + 0.25f * (float)i, i < 5 ? P_VIB : P_BELL, fold(key + 12 + tone(deg, 2 * (i % 4)), 60, 71) +
-                 12 * (i / 4), 0.4f, i < 5 ? 0.5f : 0.35f);
+        ct_note(0, P_PAD, ct_fit(ch, (int)ct.mid + 2 + 6 * i, 1, -1, 0), s == 2 ? 3.9f : 3.7f, (n ? 0.9f : 0.7f) + 0.2f * (float)s,
+                0, 0);
+    ct_bass(8, 0.72f);
+    ct_kick(0x0005, 0.5f);                       /* (a heart's two) */
+    if (n)
+        ct_dr(8, K_HIT, H_RIM, 0.45f, 0);
+    if (n >= 2) {
+        ct_hats("0030003000300030", 0.4f, H_HAT);
+        ct_gtr("0000000000200000", 0.6f);
+    }
+    if (s < 2) {
+        ct_up(P_KEYS, 2, 2, n & 1 ? 5 : 4, (int)ct.mid - 8, 0.4f, 0.34f, 0.8f);
+        ct_say(P_SAX, n == 3 ? FS_HIGH : n == 1 ? FS_ANS : FS_HOOK + ct_pick(4, 5), s, 16, 0, lo, n == 3 ? 0.85f : 0.72f, n == 2);
+    } else {
+        ct_up(P_VIB, 6, 1, 6, (int)ct.mid - 6, 0.45f, 0.85f, 0.35f);   /* the run: up through the chord, louder, */
+        ct_up(P_BELL, 12, 1, 4, (int)ct.mid + 12, 0.55f, 0.85f, 0.4f);   /* to its bells; a cymbal swelling under it */
+        for (i = 8; i < 16; i++)
+            ct_dr(i, K_HIT, H_RIDE, 0.06f * (float)(i - 6), 0);
+        ct_note(0, P_SAX, ct_fit(ch, lo + (n == 3 ? 16 : 12), 1, -1, 0), 1.4f, 0.6f, 12, 0);
+    }
 }
 
 static void arr_laundry(void)                    /* a launderette late at night: one bar's groove, the same each time
-                                                  * round as the drum is (two bars a chord); the drum's thump on the
-                                                  * one and the three; every sixteenth bar the machine's bell, and
-                                                  * it goes on */
+                                                  * round as the drum is (two bars a chord); over it, by eights, the
+                                                  * vibraphone's turn, then the guitar with it, then neither; every
+                                                  * sixteenth bar the machine's bell, and it goes on */
 {
-    static const float RF[5] = {0, .75f, 1.5f, 2.25f, 3};
-    static const int8_t RT[5] = {2, 6, 4, 8, 6};
-    int i, key = c.key, deg = song.prog[(bar / 2) % song.nprog], d7 = deg % 7,
-        root = fold(key - 12 + tone(deg, 0), 33, 45);
-    sp_deg = deg;
-    for (i = 0; i < 5; i++) {                    /* the riff, turning over */
-        int k = RT[i] == 8 && (d7 == 2 || d7 == 6) ? 4 : RT[i];
-        note(sw16(RF[i]), P_EP, fold(key + 12 + tone(deg, k), 58, 75), 0.7f, i ? 0.5f : 0.64f);
+    static const uint8_t RQ[6] = {0, 3, 6, 8, 11, 14}, RI[6] = {0, 2, 3, 1, 3, 2}, RV[6] = {100, 74, 88, 70, 84, 66};
+    int i, m[4], f = bar / 8 % 4, s = bar % 8;
+    uint8_t ch;
+    ct_begin(bar, 0);
+    ch = ct_chd(ct.pos, 0, 0);
+    ct_voices(ch, m);
+    for (i = 0; i < 6; i++) {                    /* the riff, turning over */
+        ct_note(RQ[i], P_KEYS, m[RI[i]], 0.62f, 0.0062f * (float)RV[i], 0, 0.003f * ct_rnd(i));
         if (i == 0 || i == 2)
-            note(sw16(RF[i]), P_EP, fold(key + 12 + tone(deg, 0), 55, 66), 0.7f, 0.36f);
+            ct_note(RQ[i], P_KEYS, m[1 - i / 2], 0.6f, 0.42f, 0, 0.005f);
     }
-    note(0, P_FRET, root, 0.7f, 1);
-    note(sw16(.75f), P_FRET, root, 0.4f, 0.6f);
-    note(1.5f, P_FRET, root + 7 + (d7 == 6 ? -1 : 0), 0.9f, 0.8f);
-    note(sw16(2.75f), P_FRET, root + 12, 0.5f, 0.65f);
-    note(3.5f, P_FRET, root + 7 + (d7 == 6 ? -1 : 0), 0.4f, 0.6f);
-    drum(0, K_KICK, 0, 0.7f, 0);
-    drum(2, K_KICK, 0, 0.6f, 0);
-    drum(1, K_HIT, H_CLAP2, 0.5f, 0);
-    drum(3, K_HIT, H_CLAP2, 0.5f, 0);
-    for (i = 0; i < 8; i++)
-        drum(0.5f * (float)i, K_HIT, H_SHAKER, i & 1 ? 0.55f : 0.35f, 0);
-    if (bar % 8 >= 4)
-        ct_line(P_VIB, ct_half(), 0, 8, 0, key + 12, 0.5f);
+    if (!(f == 3 && s >= 4))
+        ct_bass(10, 0.8f);
+    ct_kick(0x0901, 0.5f);
+    ct_dr(4, K_HIT, H_CLAP2, 0.5f, 0.007f);
+    ct_dr(12, K_HIT, H_CLAP2, 0.5f, 0.007f);
+    ct_dr(7, K_HIT, H_RIM, 0.32f, 0);
+    ct_dr(10, K_HIT, H_RIM, 0.44f, 0);
+    ct_hats("5274527452745274", 0.8f, H_SHAKER);
+    if (f == 1 || f == 2)
+        ct_say(P_VIB, F_VIB, s & 1, 16, 0, (int)ct.mid + 1, 0.8f, 0);
+    if (f == 2)
+        ct_gtr("0020012000200120", 0.6f);
     if (bar % 16 == 15)
         for (i = 0; i < 3; i++)
-            note(2.0f + 0.5f * (float)i, P_BELL, fold(key + 24, 74, 85), 0.4f, 0.5f);
+            ct_note(8 + 2 * i, P_BELL, ct_fit(ch, (int)ct.mid + 17, 1, -1, 0), 0.4f, 0.55f, 0, 0);
 }
 
-static void arr_tape(void)                       /* the answering machine and its old messages: a tone, then someone's song
-                                                  * left on it, cut off as the tape ran out of message; four messages,
-                                                  * each lower and duller than the last; then the first again */
+static void arr_tape(void)                       /* the answering machine and its old messages: a tone, then someone's
+                                                  * song left on it, cut off as the tape ran out of message; four
+                                                  * messages, each lower and duller than the last (her verse; its
+                                                  * chorus; the saxophone; her voice and the piano, no band); then the
+                                                  * first again */
 {
     static const uint16_t DULL[4] = {5200, 3000, 1700, 1000};
-    int i, deg = c.deg, key = c.key, sb = bar % 8, n = (bar / 8) % 4;
+    static const uint8_t CP[2][4][3] = {{{0, 7, 100}, {8, 7, 80}}, {{0, 5, 92}, {6, 2, 58}, {8, 7, 84}}};
+    int s = bar % 8, n = bar / 8 % 4, lo;
     float r0 = c.r;
-    if (sb == 7) {                               /* the machine's own: a click, its tone, not the message's */
+    uint8_t ch;
+    ct_begin(bar, n == 1);
+    lo = (int)ct.mid - 10;
+    if (s == 7) {                                /* the machine's own: a click, its tone, not the message's */
         drum(0.5f, K_HIT, H_CLAP, 0.3f, 0);
         note(1.5f, P_TONE, 83, 1.2f, 1.3f);
         drum(3.25f, K_HIT, H_CLAP, 0.25f, 0);
         return;
     }
     c.r = r0 * (1.0f - 0.03f * (float)n);        /* (half a semitone lower each) */
-    if (sb == 0)
+    ch = ct_chd(ct.pos, ct.b, 0);
+    if (s == 0)
         ev_add(at(0), K_MUF, 0, 0, 0, 1, 1, DULL[n]);
-    ct_chord(0, deg, key, 0, sb == 6 ? 0.9f : 1.6f, 0.62f);
-    note(0, P_FRET, fold(key - 12 + tone(deg, 0), 33, 45), sb == 6 ? 0.9f : 1.7f, 0.85f);
-    drum(0, K_KICK, 0, 0.55f, 0);
-    if (sb == 6) {                               /* cut, a syllable begun */
-        int d = song.vs[0][0][2];
+    if (s == 6) {                                /* cut, a syllable begun */
+        ct_ep(0, 4, ch, 0, 0.62f);
+        ct_dr(0, K_KICK, 0, 0.55f, 0);
+        if (n < 3)
+            ct_note(0, P_FRET, fold(c.key + (ch & 15) - 12, (int)(2.0f * (ct.mid - 64.5f)) + 32,
+                                    (int)(2.0f * (ct.mid - 64.5f)) + 43), 0.9f, 0.85f, 3, 0);
+        if (n == 2)
+            ct_note(2, P_SAX, ct_fit(ch, (int)ct.mid + 10, 1, -1, 0), 0.45f, 0.7f, 12, 0);
+        else
+            ev_add(at(0.5f), K_VOX, 0, ct_fit(ch, lo + 9, 1, -1, 0), (uint32_t)(0.45f * c.beat), 0.42f, c.r, 0);
         ev_add(at(1.5f), K_MUF, 0, 0, 0, 1, 1, 0);   /* (the room again: open by its tone) */
-        ev_add(at(0.5f), K_VOX, 0, key + PENT[d % 5] + 12 * (d / 5), (uint32_t)(0.45f * c.beat), 0.62f, c.r,
-               (uint32_t)song.vs[0][0][3]);
     } else {
-        ct_chord(2, deg, key, 0, 1.7f, 0.5f);
-        note(sw(2.5f), P_FRET, fold(key - 12 + tone(deg, 4), 33, 47), 1.2f, 0.65f);
-        drum(2, K_HIT, H_SNARE, 0.3f, 0);
-        for (i = 0; i < 4; i++)
-            drum((float)i, K_HIT, H_HAT, 0.28f, 0);
-        vox(sb < 2 ? 1 : 0, key, 0.62f);
+        ct_comp(CP[s & 1], n == 3 ? 0.68f : 0.6f, 0);
+        if (n < 3) {
+            ct_bass(8 + (s & 1), 0.85f);
+            ct_kick(s & 1 ? 0x0401 : 0x0001, 0.55f);
+            ct_dr(8, K_HIT, H_SNARE, 0.3f, 0.008f);
+            ct_hats("6000400060004030", 0.5f, H_HAT);
+        }
+        if (n == 2)
+            ct_say(P_SAX, s >= 4 ? FS_ANS + 1 : s >= 2 ? FS_ANS + 2 : FS_HOOK + ct_pick(4, 5), s & 1, 16, 0,
+                   (int)ct.mid + 1, 0.8f, 1);
+        else
+            ct_say(CT_VOX, n == 1 ? (s >= 4 ? FV_UP : s >= 2 ? FV_LINE + 1 : FV_HOOK) :
+                   s >= 4 ? FV_END : s >= 2 ? FV_LINE + 2 : FV_LINE + ct_pick(3, 2), s & 1, 16, 0, lo, 0.42f, 0);
     }
     c.r = r0;
 }
@@ -3689,7 +4213,7 @@ static void spill(void)
         return;
     for (o = -1; o <= 3; o++)                    /* the chord's tones about its middle, low to high */
         for (k = 0; k < 7; k += 2) {
-            int t = c.key + tone(sp_deg, k) + 12 * o, j;
+            int t = c.key + (st_kind >= ST_PLATFORM ? ct_arp(k / 2) : tone(sp_deg, k)) + 12 * o, j;
             if (t < mid - 8 || t > mid + 15 || nm >= 16)
                 continue;
             for (j = nm; j > 0 && m[j - 1] > t; j--)
@@ -4693,11 +5217,13 @@ static void fire(const ev_t *e, int32_t wait)
             nc_roll = e->note;
         break;
     case K_NOTE:
+        vs_art = e->aux;
         voice_start(PATCH[e->p], e->note, e->vel, e->r, e->dur, wait, 0, e->sd);
+        vs_art = 0;
         nc_notes++;
         if (e->p == P_BELL || e->p == P_BOX)     /* (the music box's notes: its picture's steps) */
             nc_bells++;
-        else if (e->p == P_EP)
+        else if (e->p == P_EP || e->p == P_KEYS)
             nc_keys++;
         else if (e->p == P_LEAD || e->p == P_VIB || e->p == P_SAX)
             nc_leads++;
