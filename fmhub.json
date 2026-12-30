@@ -5,6 +5,7 @@
   "play": "https://hacha.github.io/nullchannel/emu/",
   "cheat": "https://hacha.github.io/nullchannel/manual/",
   "image": "app/docs/img/screen-channel.png",
+  "video": "https://www.youtube.com/watch?v=f3okJTm8ea4",
   "color": "#ff9ad5",
   "sounds": "none – all synthesised",
   "verify": "hub-bc4b63d7"
